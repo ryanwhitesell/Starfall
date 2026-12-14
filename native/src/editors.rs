@@ -470,42 +470,6 @@ enum Preview {
     Ships,
 }
 
-#[derive(Clone, Copy)]
-enum CamAction {
-    TurnLeft,
-    TurnRight,
-    TiltUp,
-    TiltDown,
-    ZoomIn,
-    ZoomOut,
-    Left,
-    Right,
-    Forward,
-    Back,
-}
-impl CamAction {
-    fn apply(self, cam: &mut Camera, dt: f64) {
-        let (s, c) = cam.yaw.sin_cos();
-        let pan = cam.dist * 0.7 * dt;
-        let mut go = |ahead: f64, side: f64| {
-            cam.x += c * ahead - s * side;
-            cam.z += s * ahead + c * side;
-        };
-        match self {
-            CamAction::Left => go(0.0, -pan),
-            CamAction::Right => go(0.0, pan),
-            CamAction::Forward => go(pan, 0.0),
-            CamAction::Back => go(-pan, 0.0),
-            CamAction::TurnLeft => cam.yaw -= dt * 1.4,
-            CamAction::TurnRight => cam.yaw += dt * 1.4,
-            CamAction::TiltUp => cam.pitch = (cam.pitch + dt * 0.9).min(1.45),
-            CamAction::TiltDown => cam.pitch = (cam.pitch - dt * 0.9).max(0.3),
-            CamAction::ZoomIn => cam.want_dist = (cam.want_dist * (-dt * 1.3).exp()).clamp(8.0, 600.0),
-            CamAction::ZoomOut => cam.want_dist = (cam.want_dist * (dt * 1.3).exp()).clamp(8.0, 600.0),
-        }
-    }
-}
-
 pub struct Editors {
     data: Rc<Data>,
     pub store: Store,
@@ -524,10 +488,7 @@ pub struct Editors {
     preview: Option<Preview>,
     /// which editor the camera was last placed for, and how far back
     framed: Option<(Preview, f64)>,
-    /// the camera button being held, the view to return to, and whether the ship turns by itself
-    held: Option<CamAction>,
-    home: (f64, f64, f64),
-    reset: bool,
+    /// the ship preview turns by itself until you take the camera
     spin: bool,
     /// the preview scene needs building again, after this long
     rebuild: Option<(Preview, f64)>,
@@ -540,7 +501,7 @@ pub struct Editors {
 
 impl Editors {
     pub fn new(data: Rc<Data>, store: Store) -> Editors {
-        Editors { data, store, weapon: None, weapon_id: None, ship: None, ship_id: None, map: None, map_tool: "alloy", symmetry: 2, galaxy: None, galaxy_pick: 0, galaxy_mode: "move", dragging: None, share: String::new(), preview: None, framed: None, held: None, home: (-2.3, 0.55, 20.0), reset: false, spin: true, rebuild: None, range: None, dps: String::new(), invading: None, bonus: 0.0 }
+        Editors { data, store, weapon: None, weapon_id: None, ship: None, ship_id: None, map: None, map_tool: "alloy", symmetry: 2, galaxy: None, galaxy_pick: 0, galaxy_mode: "move", dragging: None, share: String::new(), preview: None, framed: None, spin: true, rebuild: None, range: None, dps: String::new(), invading: None, bonus: 0.0 }
     }
 
     fn custom(&self) -> Custom {
@@ -580,33 +541,9 @@ impl Editors {
     }
 
     // ------------------------------------------------ live previews
-    /// buttons for looking around the preview, bottom right; hold one to keep moving
-    fn camera_pad(&mut self, ctx: &egui::Context, turntable: bool) {
-        use CamAction::*;
-        self.held = None;
-        egui::Area::new(egui::Id::new("camera-pad")).anchor(Align2::RIGHT_BOTTOM, [-8.0, -8.0]).show(ctx, |ui| {
-            egui::Frame::popup(ui.style()).show(ui, |ui| {
-                ui.strong("Camera");
-                egui::Grid::new("camera-grid").num_columns(3).spacing([8.0, 5.0]).show(ui, |ui| {
-                    let rows = [("Turn", [("Left", TurnLeft), ("Right", TurnRight)]), ("Tilt", [("Up", TiltUp), ("Down", TiltDown)]), ("Zoom", [("In", ZoomIn), ("Out", ZoomOut)]), ("Move", [("Left", Left), ("Right", Right)]), ("", [("Forward", Forward), ("Back", Back)])];
-                    for (label, buttons) in rows {
-                        ui.label(label);
-                        for (text, action) in buttons {
-                            if ui.add_sized([74.0, 24.0], egui::Button::new(text)).is_pointer_button_down_on() {
-                                self.held = Some(action);
-                            }
-                        }
-                        ui.end_row();
-                    }
-                });
-                if ui.add_sized([220.0, 24.0], egui::Button::new("Reset view")).clicked() {
-                    self.reset = true;
-                }
-                if turntable && ui.add_sized([220.0, 24.0], egui::Button::new(if self.spin { "Turntable: on" } else { "Turntable: off" })).clicked() {
-                    self.spin = !self.spin;
-                }
-            });
-        });
+    /// the mouse has turned or moved the preview camera, so stop turning it
+    pub fn camera_taken(&mut self) {
+        self.spin = false;
     }
 
     pub fn previewing(&self) -> bool {
@@ -617,13 +554,7 @@ impl Editors {
     }
     /// keep the preview camera still or turning, and measure the firing range
     pub fn update_preview(&mut self, m: &Match, cam: &mut Camera, screen: Screen, dt: f64) {
-        if std::mem::take(&mut self.reset) {
-            (cam.x, cam.z) = (0.0, 0.0);
-            (cam.yaw, cam.pitch, cam.want_dist) = self.home;
-        }
-        if let Some(action) = self.held {
-            action.apply(cam, dt);
-        } else if screen == Screen::Ships && self.spin {
+        if screen == Screen::Ships && self.spin {
             cam.yaw += dt * 0.3;
         }
         let Some(info) = &mut self.range else { return };
@@ -710,12 +641,12 @@ impl Editors {
                 cam.shift = -0.42;
                 // the camera is placed when the editor is opened, then left where you put it
                 if self.framed.map(|f| f.0) != Some(Preview::Weapons) {
+                    self.spin = true;
                     (cam.x, cam.z, cam.yaw, cam.pitch) = (0.0, 0.0, -pi / 2.0, 0.7);
                     cam.dist = reach * 1.6 + 40.0;
                     cam.want_dist = cam.dist;
                 }
                 self.framed = Some((Preview::Weapons, 0.0));
-                self.home = (-pi / 2.0, 0.7, reach * 1.6 + 40.0);
             }
             Some(Preview::Ships) => {
                 let ty = m.sim.type_of["s_view"];
@@ -732,13 +663,13 @@ impl Editors {
                         }
                     }
                     _ => {
+                        self.spin = true;
                         (cam.x, cam.z, cam.yaw, cam.pitch) = (0.0, 0.0, -2.3, 0.55);
                         cam.dist = size;
                         cam.want_dist = size;
                     }
                 }
                 self.framed = Some((Preview::Ships, size));
-                self.home = (-2.3, 0.55, size);
                 self.range = None;
             }
             None => {}
@@ -823,7 +754,6 @@ impl Editors {
 
     // ------------------------------------------------ weapon creator
     pub fn weapons(&mut self, ctx: &egui::Context, screen: &mut Screen) {
-        self.camera_pad(ctx, false);
         let data = self.data.clone();
         let fresh = self.weapon.is_none();
         let mut w = self.weapon.clone().unwrap_or_else(|| {
@@ -845,6 +775,7 @@ impl Editors {
         let mut remove = None;
         Self::side(ctx, "weapons", |ui| {
             title(ui, "Weapon creator");
+            ui.label(RichText::new("Right-drag to turn and tilt, middle-drag to move, wheel to zoom.").small().weak());
             ui.horizontal_wrapped(|ui| {
                 for (label, key) in [("Laser bolt", "c_laser"), ("Plasma orb", "d_caster"), ("Autocannon", "r_gun"), ("Beam", "c_lance"), ("Missiles", "r_rocket"), ("Bomb", "r_bomb")] {
                     if ui.button(label).clicked() {
@@ -993,7 +924,6 @@ impl Editors {
 
     // ------------------------------------------------ ship builder
     pub fn ships(&mut self, ctx: &egui::Context, screen: &mut Screen) {
-        self.camera_pad(ctx, true);
         let data = self.data.clone();
         let fresh = self.ship.is_none();
         let mut spec = self.ship.clone().unwrap_or_else(|| ShipSpec { name: "New ship".into(), faction: "concord".into(), role: "interceptor".into(), design: Design::default(), tune: Tune::default(), guns: Vec::new(), systems: Vec::new(), hardpoints: 0 });
@@ -1007,6 +937,7 @@ impl Editors {
         let mut share = std::mem::take(&mut self.share);
         Self::side(ctx, "ships", |ui| {
             title(ui, "Ship builder");
+            ui.label(RichText::new("Right-drag to turn and tilt, middle-drag to move, wheel to zoom.").small().weak());
             ui.horizontal(|ui| {
                 ui.label("Name");
                 ui.add(egui::TextEdit::singleline(&mut spec.name).char_limit(24));

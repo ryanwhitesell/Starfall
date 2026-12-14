@@ -220,49 +220,40 @@ async function openPreview(custom, env = 'void') {
 // the camera is placed when an editor is first opened; after that it stays where you put it
 let framed = null;
 
-// buttons for looking around the preview, bottom right; hold one to keep moving
-const camPad = { held: null, spin: true };
-function camStep(action, dt) {
-  const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw), pan = cam.dist * 0.7 * dt;
-  const move = (ahead, side) => { cam.x += c * ahead - s * side; cam.z += s * ahead + c * side; };
-  if (action === 'turnLeft') cam.yaw -= dt * 1.4;
-  else if (action === 'turnRight') cam.yaw += dt * 1.4;
-  else if (action === 'tiltUp') cam.pitch = clamp(cam.pitch + dt * 0.9, 0.3, 1.45);
-  else if (action === 'tiltDown') cam.pitch = clamp(cam.pitch - dt * 0.9, 0.3, 1.45);
-  else if (action === 'zoomIn') cam.wantDist = clamp(cam.wantDist * Math.exp(-dt * 1.3), 8, 600);
-  else if (action === 'zoomOut') cam.wantDist = clamp(cam.wantDist * Math.exp(dt * 1.3), 8, 600);
-  else if (action === 'left') move(0, -pan);
-  else if (action === 'right') move(0, pan);
-  else if (action === 'forward') move(pan, 0);
-  else if (action === 'back') move(-pan, 0);
-}
-for (const button of document.querySelectorAll('[data-cam]')) {
-  const action = button.dataset.cam;
-  const stop = () => { camPad.held = null; };
-  button.addEventListener('pointerdown', (e) => { e.preventDefault(); camPad.held = action; });
-  button.addEventListener('pointerup', stop);
-  button.addEventListener('pointerleave', stop);
-  button.addEventListener('pointercancel', stop);
-  button.addEventListener('click', (e) => {
-    if (action === 'reset' && framed) Object.assign(cam, framed.home);
-    else if (action === 'spin') { camPad.spin = !camPad.spin; button.textContent = `Turntable: ${camPad.spin ? 'on' : 'off'}`; }
-    else if (e.detail === 0) camStep(action, 0.15); // pressed from the keyboard
-  });
-}
+// looking around the preview with the mouse: right-drag turns and tilts, middle-drag moves,
+// the wheel zooms (input.js). The ship turns by itself until you take the camera.
+const editorCam = { spin: true, drag: null };
+addEventListener('pointerdown', (e) => {
+  if (!G.preview || (e.button !== 1 && e.button !== 2) || e.target.closest?.('#menu .box')) return;
+  e.preventDefault();
+  editorCam.drag = { button: e.button, x: e.clientX, y: e.clientY };
+  editorCam.spin = false;
+});
+addEventListener('pointermove', (e) => {
+  const d = editorCam.drag;
+  if (!d) return;
+  if (d.button === 2) {
+    cam.yaw += (e.clientX - d.x) * 0.005;
+    cam.pitch = clamp(cam.pitch + (e.clientY - d.y) * 0.004, 0.3, 1.45);
+  } else {
+    // the ground stays under the pointer
+    const from = groundAt(d.x, d.y), to = groundAt(e.clientX, e.clientY);
+    if (from && to) cam.x += clamp(from.x - to.x, -80, 80), cam.z += clamp(from.z - to.z, -80, 80);
+  }
+  d.x = e.clientX; d.y = e.clientY;
+});
+for (const type of ['pointerup', 'pointercancel', 'blur']) addEventListener(type, () => { editorCam.drag = null; });
 function frameCamera(editor, size, place) {
-  if (framed?.editor !== editor) Object.assign(cam, place);
+  if (framed?.editor !== editor) { Object.assign(cam, place); editorCam.spin = true; }
   // a much bigger or smaller class of ship: same angle, pulled back or moved in to match
   else if (editor === 'ships' && framed.size !== size) cam.dist = cam.wantDist = cam.wantDist * (size / framed.size);
-  framed = { editor, size, home: { ...place } };
-  $('camPad').hidden = false;
-  $('camSpin').hidden = editor !== 'ships';
+  framed = { editor, size };
 }
 function closePreview() {
   if (!G.preview) return;
   G.preview = false;
   framed = null;
-  camPad.held = null;
-  $('camPad').hidden = true;
+  editorCam.drag = null;
   view.shift = 0;
   menuBattle();
 }
@@ -294,7 +285,6 @@ function firingRange() {
 }
 // damage per second actually landing on the targets
 function updateRange(dt) {
-  if (camPad.held) camStep(camPad.held, dt);
   if (!rangeInfo || !G.sim || G.sim.mode !== 'range') return;
   const targets = G.sim.ships.filter((s) => s.p === 1);
   const hp = targets.reduce((a, s) => a + s.hull, 0);
@@ -313,6 +303,7 @@ screens.weapons = {
     const w = weaponDraft, lib = customContent();
     const uses = (types) => !types || types.includes(w.type);
     return `<h2>Weapon creator</h2>
+      <p class="dim">Right-drag to turn and tilt, middle-drag to move, wheel to zoom.</p>
       <div class="row">${Object.keys(PRESETS).map((n) => `<button data-preset="${n}">${n}</button>`).join('')}</div>
       ${text('name', 'Name', w.name)}
       ${pick('type', 'Weapon type', w.type, WEAPON_TYPES.map((t) => [t, t]))}
@@ -402,6 +393,7 @@ screens.ships = {
     const known = { ...DATA.weapons, ...lib.weapons };
     const guns = Object.entries(known).filter(([id, w]) => !/^(pd|heavy|battery)_/.test(id) && w).map(([id, w]) => [id, `${w.name}${id.startsWith('w_') ? ' (yours)' : ''} · ${Math.round(weaponPoints(w))}`]);
     return `<h2>Ship builder</h2>
+      <p class="dim">Right-drag to turn and tilt, middle-drag to move, wheel to zoom.</p>
       ${text('name', 'Name', s.name)}
       ${pick('faction', 'Faction', s.faction, Object.entries(DATA.factions).map(([id, f]) => [id, f.name]))}
       ${pick('role', 'Class', s.role, Object.entries(ROLE_NAMES))}

@@ -160,7 +160,7 @@ impl Tutorial {
             1 => ("Select your fighters", if touch { "Tap one of your fighters. The whole squadron is selected together.".into() } else { "Click a fighter, or drag a box around several. A squadron is selected together.".into() }),
             2 => ("Give an order", if touch { "With the fighters selected, tap empty space to send them there.".into() } else { "With the fighters selected, right click empty space to send them there.".into() }),
             3 => ("Mine Alloy", format!("Alloy pays for almost everything. {press} Alloy Extractor in the build panel, then {press} the ringed asteroid field.")),
-            4 => ("Build a Shipyard", "The Shipyard builds your small ships. Choose it in the panel and place it near your Command Nexus. Press Back to buildings if the panel shows something else.".into()),
+            4 => ("Build a Shipyard", "The Shipyard builds your small ships. Choose it under Buildings and place it near your Command Nexus.".into()),
             5 => {
                 let fighter = m.sim.type_id(&m.sim.data.factions["concord"].units[0]).map_or(String::new(), |t| m.sim.def(m.me, t).u.name.clone());
                 ("Launch a squadron", format!("{press} your Shipyard, then {fighter} to build another fighter squadron."))
@@ -168,8 +168,8 @@ impl Tutorial {
             6 => ("Take an objective", "Relays earn Data and your faction currency. Send fighters to the ringed Relay and stay there until it takes your colour.".into()),
             7 => ("Build a Laboratory", "Laboratories make Data and research upgrades. Build one.".into()),
             8 => ("Research an upgrade", format!("Open Research & upgrades{} and start any upgrade you can afford. Every unit and building has three tiers.", if touch { "" } else { " (or press U)" })),
-            9 => ("Defend the base", "Build a Point Defence turret. Towers fight on their own, and draw Power from your Nexus and Reactors.".into()),
-            10 => ("Use your commander ability", format!("Your sub-faction gives you Bulwark, a dome that stops incoming fire. {press} it in the panel{}, then {press} near your base.", if touch { "" } else { " (or press R)" })),
+            9 => ("Defend the base", "Build a Point Defence turret, under Defenses. Towers fight on their own, and draw Power from your Nexus and Reactors.".into()),
+            10 => ("Use your commander ability", format!("Your sub-faction gives you Bulwark, a dome that stops incoming fire, found under Powers. {press} it in the panel{}, then {press} near your base.", if touch { "" } else { " (or press R)" })),
             _ => ("Destroy the enemy Nexus", if touch { "Reinforcements have arrived. Press All ships, then Attack-move, then tap the enemy base.".into() } else { "Reinforcements have arrived. Press Z to select your fleet, F, then click the enemy base.".into() }),
         }
     }

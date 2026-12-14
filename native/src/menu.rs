@@ -33,6 +33,8 @@ pub enum AppAction {
     Leave,
     Resume,
     SetQuality(usize),
+    /// make the build menu smaller or larger
+    MenuSize(i32),
     Exit,
 }
 

@@ -72,7 +72,7 @@ function orderAt(sx, sy, attackMove) {
   } else order(attackMove ? 'attackMove' : 'move', g.x, g.z);
 }
 
-function zoom(factor) { cam.wantDist = clamp(cam.wantDist * factor, 28, G.sim ? G.sim.size * 1.7 : 600); }
+function zoom(factor) { cam.wantDist = clamp(cam.wantDist * factor, G.preview ? 8 : 28, G.sim ? G.sim.size * 1.7 : 600); }
 // slide the view so the point under the finger stays under it
 function dragPan(from, to) {
   const a = groundAt(from.x, from.y), b = groundAt(to.x, to.y);

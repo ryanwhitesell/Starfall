@@ -6,6 +6,14 @@ use crate::sim::{Action, Command, Event, OrderKind, Setup, Sim};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum BuildTab {
+    Ships,
+    Buildings,
+    Defenses,
+    Powers,
+}
+
 pub struct Match {
     pub sim: Sim,
     pub looks: Vec<Look>,
@@ -30,6 +38,10 @@ pub struct Match {
     pub attack_armed: bool,
     pub box_mode: bool,
     pub research_open: bool,
+    /// which part of the build menu is showing, the yard it last saw and where to go back to
+    pub tab: BuildTab,
+    pub tab_yard: Option<u32>,
+    pub tab_before: Option<BuildTab>,
     pub accumulator: f64,
     pub alert_at: Option<(f64, f64)>,
     pub alert_until: f64,
@@ -67,6 +79,9 @@ impl Match {
             casting: false,
             attack_armed: false,
             box_mode: false,
+            tab: BuildTab::Buildings,
+            tab_yard: None,
+            tab_before: None,
             research_open: false,
             accumulator: 0.0,
             alert_at: None,
@@ -372,6 +387,30 @@ impl Match {
         }
         cam.x = list.iter().map(|&i| self.sim.ships[i].x).sum::<f64>() / list.len() as f64;
         cam.z = list.iter().map(|&i| self.sim.ships[i].z).sum::<f64>() / list.len() as f64;
+    }
+
+    /// every ship you could build, from any yard
+    pub fn all_units(&self) -> Vec<usize> {
+        let pl = &self.sim.players[self.me];
+        let custom = self.sim.setup.custom.ships.iter().filter(|(_, u)| u.faction == pl.faction).filter_map(|(id, _)| self.sim.type_id(id));
+        pl.roster.iter().copied().chain(custom).collect()
+    }
+    /// the finished yard that would get to this unit soonest
+    pub fn yard_for(&mut self, ty: usize) -> Option<usize> {
+        let built_at = self.sim.base[ty].unit.built_at.clone();
+        let yards: Vec<usize> = (0..self.sim.ships.len()).filter(|&i| {
+            let s = &self.sim.ships[i];
+            s.alive && s.p == self.me && s.progress >= 1.0 && self.sim.base[s.ty].id == built_at
+        }).collect();
+        let queued = |m: &Match, i: usize| m.sim.ships[i].queue.as_ref().map_or(0, |q| q.len());
+        let mut open = Vec::new();
+        for &i in &yards {
+            if self.sim.offer(i, ty).locked.is_empty() && queued(self, i) < 6 {
+                open.push(i);
+            }
+        }
+        let from = if open.is_empty() { yards } else { open };
+        from.into_iter().min_by_key(|&i| queued(self, i))
     }
 
     /// every ship type this yard could ever build: faction units first, then your own designs

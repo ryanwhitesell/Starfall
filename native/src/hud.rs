@@ -1,6 +1,6 @@
 //! In-game interface: resources, build and research panels, selection, minimap (port of hud.js).
 use crate::data::Cost;
-use crate::game::Match;
+use crate::game::{BuildTab, Match};
 use crate::menu::{color32, AppAction};
 use crate::scene::{unseen, Camera, Seen, View, HIDDEN};
 use crate::sim::{Action, OrderKind, STRIKE_FLUX};
@@ -65,13 +65,17 @@ pub struct HudInput<'a> {
     pub waiting: bool,
     pub show_help: bool,
     pub show_fps: bool,
+    /// how large the build menu is drawn
+    pub menu_size: f32,
 }
+
+pub const MENU_SIZES: [f32; 7] = [0.8, 0.9, 1.0, 1.15, 1.3, 1.45, 1.6];
 
 pub fn draw(ctx: &egui::Context, m: &mut Match, cam: &mut Camera, input: &HudInput, actions: &mut Vec<AppAction>) {
     overlay(ctx, m, input);
     top_bar(ctx, m);
     status(ctx, m, input);
-    side_panel(ctx, m);
+    side_panel(ctx, m, input.menu_size, actions);
     research(ctx, m);
     cards(ctx, m);
     minimap(ctx, m, cam, input);
@@ -186,8 +190,8 @@ fn status(ctx: &egui::Context, m: &Match, input: &HudInput) {
     painter.text(at, Align2::CENTER_CENTER, &text, FontId::proportional(15.0), Color32::from_rgb(255, 210, 122));
 }
 
-/// build menu, or the selected yard's ships
-fn side_panel(ctx: &egui::Context, m: &mut Match) {
+/// the build menu: ships, buildings, defenses and powers
+fn side_panel(ctx: &egui::Context, m: &mut Match, size: f32, actions: &mut Vec<AppAction>) {
     if !m.sim.war || !m.sim.players[m.me].alive {
         return;
     }
@@ -200,30 +204,47 @@ fn side_panel(ctx: &egui::Context, m: &mut Match) {
     let rest = (pl.ability_ready - m.sim.time).ceil().max(0.0);
     let strike = pl.has.flags & flag::STRIKE != 0;
     let strike_wait = (pl.strike_ready - m.sim.time).ceil().max(0.0);
-    let yard = m.selected_yard();
+    let yard = m.selected_yard().filter(|&y| m.sim.ships[y].progress >= 1.0);
     let site = m.selected_site();
-    let max_height = ctx.content_rect().height() - 90.0;
+    // a newly selected yard shows its ships; letting go of it goes back to where you were
+    let yard_id = yard.map(|y| m.sim.ships[y].id);
+    if yard_id != m.tab_yard {
+        if yard_id.is_some() && m.tab_yard.is_none() && m.tab != BuildTab::Ships {
+            m.tab_before = Some(m.tab);
+            m.tab = BuildTab::Ships;
+        } else if yard_id.is_none() {
+            if let Some(before) = m.tab_before.take() {
+                m.tab = before;
+            }
+        }
+        m.tab_yard = yard_id;
+    }
+    // the whole panel is scaled about the screen's bottom right corner
+    let corner = ctx.content_rect().right_bottom() - vec2(8.0, 8.0);
+    let layer = egui::LayerId::new(egui::Order::Middle, egui::Id::new("side"));
+    ctx.set_transform_layer(layer, egui::emath::TSTransform::new(corner.to_vec2() * (1.0 - size), size));
+    let max_height = (ctx.content_rect().height() - 90.0) / size;
     egui::Area::new(egui::Id::new("side")).anchor(Align2::RIGHT_BOTTOM, [-8.0, -8.0]).show(ctx, |ui| {
         frame().show(ui, |ui| {
             ui.set_width(296.0);
+            ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
+            ui.horizontal(|ui| {
+                ui.add_space(176.0);
+                ui.label(RichText::new("Menu size").small().weak());
+                if ui.small_button(" − ").clicked() {
+                    actions.push(AppAction::MenuSize(-1));
+                }
+                if ui.small_button(" + ").clicked() {
+                    actions.push(AppAction::MenuSize(1));
+                }
+            });
             egui::ScrollArea::vertical().max_height(max_height).show(ui, |ui| {
-                ui.spacing_mut().item_spacing = vec2(4.0, 4.0);
                 if card_button(ui, "Research & upgrades", "U", "", false, m.research_open, 296.0).clicked() {
                     m.research_open = !m.research_open;
                     m.placing = None;
                     m.aiming = false;
                     m.casting = false;
                     m.warping = None;
-                }
-                let sub = if rest > 0.0 { format!("Ready in {rest}s") } else { format!("{} Flux", power.flux) };
-                if card_button(ui, &power.name, "R", &sub, rest > 0.0 || flux < power.flux, m.casting, 296.0).on_hover_text(&power.text).clicked() {
-                    m.toggle_cast();
-                }
-                if strike {
-                    let sub = if strike_wait > 0.0 { format!("Ready in {strike_wait}s") } else { format!("{STRIKE_FLUX} Flux") };
-                    if card_button(ui, "Orbital Lance", "Y", &sub, strike_wait > 0.0 || flux < STRIKE_FLUX, m.aiming, 296.0).clicked() {
-                        m.toggle_aim();
-                    }
                 }
                 let mut waiting: Vec<(usize, usize)> = Vec::new();
                 for &(ty, _) in &m.sim.players[me].reserve {
@@ -249,27 +270,97 @@ fn side_panel(ctx: &egui::Context, m: &mut Match) {
                     if card_button(ui, "Cancel", "Del", "75% refund", false, false, 296.0).clicked() {
                         m.issue(Action::Cancel { id });
                     }
-                } else if let Some(yard) = yard.filter(|&y| m.sim.ships[y].progress >= 1.0) {
-                    yard_panel(ui, m, yard, &favor, &poor);
-                } else {
-                    ui.strong("Build");
-                    egui::Grid::new("build").num_columns(2).spacing([4.0, 4.0]).show(ui, |ui| {
-                        for (i, (name, _, key)) in BUILD_MENU.iter().enumerate() {
-                            let ty = m.sim.type_of[*name];
-                            let def = m.sim.def(me, ty);
-                            let cost = def.u.cost.unwrap_or_default();
-                            if card_button(ui, &def.u.name, key, &cost_text(&cost, &favor), poor(&cost), m.placing == Some(ty), 146.0).on_hover_text(&def.u.info).clicked() {
-                                m.start_placing(ty);
-                            }
-                            if i % 2 == 1 {
-                                ui.end_row();
-                            }
+                }
+                ui.horizontal(|ui| {
+                    for (tab, label) in [(BuildTab::Ships, "Ships"), (BuildTab::Buildings, "Buildings"), (BuildTab::Defenses, "Defenses"), (BuildTab::Powers, "Powers")] {
+                        let fill = if m.tab == tab { Color32::from_rgb(23, 107, 82) } else { Color32::from_rgb(15, 62, 92) };
+                        if ui.add_sized([71.0, 24.0], egui::Button::new(RichText::new(label).size(12.0)).fill(fill)).clicked() {
+                            m.tab = tab;
+                            m.tab_before = None;
                         }
-                    });
+                    }
+                });
+                match m.tab {
+                    BuildTab::Buildings | BuildTab::Defenses => {
+                        let defence = m.tab == BuildTab::Defenses;
+                        egui::Grid::new("build").num_columns(2).spacing([4.0, 4.0]).show(ui, |ui| {
+                            let mut shown = 0;
+                            for (name, _, key) in BUILD_MENU.iter() {
+                                let ty = m.sim.type_of[*name];
+                                let def = m.sim.def(me, ty);
+                                if (def.u.kind == "defence") != defence {
+                                    continue;
+                                }
+                                let cost = def.u.cost.unwrap_or_default();
+                                if card_button(ui, &def.u.name, key, &cost_text(&cost, &favor), poor(&cost), m.placing == Some(ty), 146.0).on_hover_text(&def.u.info).clicked() {
+                                    m.start_placing(ty);
+                                }
+                                shown += 1;
+                                if shown % 2 == 0 {
+                                    ui.end_row();
+                                }
+                            }
+                        });
+                    }
+                    BuildTab::Powers => {
+                        let sub = if rest > 0.0 { format!("Ready in {rest}s") } else { format!("{} Flux", power.flux) };
+                        if card_button(ui, &power.name, "R", &sub, rest > 0.0 || flux < power.flux, m.casting, 296.0).on_hover_text(&power.text).clicked() {
+                            m.toggle_cast();
+                        }
+                        if strike {
+                            let sub = if strike_wait > 0.0 { format!("Ready in {strike_wait}s") } else { format!("{STRIKE_FLUX} Flux") };
+                            if card_button(ui, "Orbital Lance", "Y", &sub, strike_wait > 0.0 || flux < STRIKE_FLUX, m.aiming, 296.0).clicked() {
+                                m.toggle_aim();
+                            }
+                        } else {
+                            ui.label(RichText::new("The Orbital Lance appears here once your Command Nexus has it (third upgrade).").small().weak());
+                        }
+                    }
+                    BuildTab::Ships => match yard {
+                        Some(yard) => yard_panel(ui, m, yard, &favor, &poor),
+                        None => all_ships(ui, m, &favor, &poor),
+                    },
                 }
             });
         });
     });
+}
+
+/// every ship, built at whichever yard is free soonest
+fn all_ships(ui: &mut egui::Ui, m: &mut Match, favor: &str, poor: &dyn Fn(&Cost) -> bool) {
+    let me = m.me;
+    let units = m.all_units();
+    egui::Grid::new("all-ships").num_columns(2).spacing([4.0, 4.0]).show(ui, |ui| {
+        for (i, &ty) in units.iter().enumerate() {
+            let def = m.sim.def(me, ty);
+            let at = m.yard_for(ty);
+            let order = at.map(|y| m.sim.offer(y, ty));
+            let (locked, n, cost) = match &order {
+                Some(o) if o.locked.is_empty() => (String::new(), o.n, o.cost),
+                Some(o) => (o.locked.clone(), o.n, def.u.cost.unwrap_or_default()),
+                None => {
+                    let yard = m.sim.data.structures.get(&def.u.built_at).map_or("yard", |s| s.name.as_str());
+                    (format!("Needs a {yard}"), 0.0, def.u.cost.unwrap_or_default())
+                }
+            };
+            let name = if n > 1.0 { format!("{} ×{n}", def.u.name) } else { def.u.name.clone() };
+            let sub = if locked.is_empty() { cost_text(&cost, favor) } else { locked.clone() };
+            if card_button(ui, &name, "", &sub, !locked.is_empty() || poor(&cost), false, 146.0).clicked() {
+                if let Some(y) = at {
+                    let (id, unit) = (m.sim.ships[y].id, m.sim.base[ty].id.clone());
+                    m.issue(Action::Produce { id, unit });
+                }
+            }
+            if i % 2 == 1 {
+                ui.end_row();
+            }
+        }
+    });
+    let queues: Vec<(String, Vec<usize>)> = m.sim.ships.iter().filter(|s| s.alive && s.p == me).filter_map(|s| s.queue.as_ref().filter(|q| !q.is_empty()).map(|q| (s.def.u.name.clone(), q.iter().map(|q| q.ty).collect()))).collect();
+    for (yard, queue) in queues {
+        let names: Vec<String> = queue.into_iter().map(|ty| m.sim.base[ty].unit.name.clone()).collect();
+        ui.label(RichText::new(format!("{yard}: {}", names.join(" → "))).small());
+    }
 }
 
 fn yard_panel(ui: &mut egui::Ui, m: &mut Match, yard: usize, favor: &str, poor: &dyn Fn(&Cost) -> bool) {
@@ -308,7 +399,7 @@ fn yard_panel(ui: &mut egui::Ui, m: &mut Match, yard: usize, favor: &str, poor: 
         }
     }
     ui.label(RichText::new("Right click the ground to set the rally point.").small().weak());
-    if card_button(ui, "Back to buildings", "Esc", "", false, false, 296.0).clicked() {
+    if card_button(ui, "Deselect yard", "Esc", "", false, false, 296.0).clicked() {
         m.selected.clear();
     }
 }

@@ -35,6 +35,8 @@ struct Pointer {
     /// left-button drag that may become a selection box
     drag: Option<(f64, f64)>,
     rotating: Option<(f64, f64)>,
+    /// middle-drag in an editor preview
+    panning: Option<(f64, f64)>,
     last_click: (f64, f64, f64),
     last_tap: (f64, f64, f64),
     fingers: HashMap<u64, Finger>,
@@ -272,6 +274,12 @@ impl Shell {
             }
             AppAction::Leave => self.leave(),
             AppAction::Resume => self.toggle_pause(),
+            AppAction::MenuSize(step) => {
+                let now: f32 = self.menu.store.get_or("menuSize", 1.0);
+                let at = hud::MENU_SIZES.iter().position(|&s| s == now).unwrap_or(2) as i32;
+                let next = (at + step).clamp(0, hud::MENU_SIZES.len() as i32 - 1);
+                self.menu.store.set("menuSize", &hud::MENU_SIZES[next as usize]);
+            }
             AppAction::SetQuality(q) => {
                 self.quality = q;
                 self.menu.store.set("quality", &q);
@@ -984,6 +992,7 @@ impl Shell {
                     waiting: self.game.online && self.net.as_ref().is_some_and(|n| n.waiting),
                     show_help: self.show_help,
                     show_fps: self.menu.store.get_or("fps", true),
+                    menu_size: self.menu.store.get_or("menuSize", 1.0),
                 };
                 hud::draw(&ctx, &mut self.game, &mut self.cam, &input, &mut actions);
                 if let Some(net) = self.net.as_mut().filter(|_| self.game.online) {
@@ -1211,21 +1220,49 @@ impl ApplicationHandler for App {
                     s.cam.pitch = (s.cam.pitch + (pos.1 - from.1) * 0.004).clamp(0.3, 1.45);
                     s.pointer.rotating = Some(pos);
                 }
+                if let Some(from) = s.pointer.panning {
+                    s.drag_pan(from, pos);
+                    s.pointer.panning = Some(pos);
+                }
             }
             WindowEvent::MouseInput { state, button, .. } => {
                 let down = state == ElementState::Pressed;
                 // presses over the interface belong to the interface; releases always count
+                if !down {
+                    s.pointer.panning = None;
+                    if button == MouseButton::Right {
+                        s.pointer.rotating = None;
+                    }
+                }
+                let preview = !s.game.started && s.editors.previewing();
                 if !down || !s.egui.is_pointer_over_egui() {
-                    s.mouse_button(button, down);
+                    if preview && down && matches!(button, MouseButton::Right | MouseButton::Middle) {
+                        let at = Some(s.pointer.pos);
+                        if button == MouseButton::Right {
+                            s.pointer.rotating = at;
+                        } else {
+                            s.pointer.panning = at;
+                        }
+                        s.editors.camera_taken();
+                    } else {
+                        s.mouse_button(button, down);
+                    }
                 }
             }
             WindowEvent::MouseWheel { delta, .. } => {
-                if s.playing() && !s.egui.is_pointer_over_egui() {
+                let preview = !s.game.started && s.editors.previewing();
+                if (s.playing() || preview) && !s.egui.is_pointer_over_egui() {
                     let y = match delta {
                         MouseScrollDelta::LineDelta(_, y) => -y as f64 * 100.0,
                         MouseScrollDelta::PixelDelta(p) => -p.y,
                     };
-                    s.zoom((y * 0.0012).exp());
+                    let factor = (y * 0.0012).exp();
+                    if preview {
+                        // small ships need to be looked at from closer than the battlefield allows
+                        s.cam.want_dist = (s.cam.want_dist * factor).clamp(8.0, 600.0);
+                    } else {
+                        s.zoom(factor);
+                    }
                 }
             }
             WindowEvent::Touch(t) => {

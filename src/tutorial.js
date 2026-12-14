@@ -38,7 +38,7 @@ const TUTORIAL_STEPS = [
   },
   {
     title: 'Build a Shipyard',
-    text: () => `The Shipyard builds your small ships. Choose it in the panel and place it near your Command Nexus. Press <b>Back to buildings</b> if the panel shows something else.`,
+    text: () => `The Shipyard builds your small ships. Choose it under <b>Buildings</b> in the panel and place it near your Command Nexus.`,
     enter: () => atLeast('alloy', 700),
     done: () => built('shipyard'),
     waiting: () => ownAll('shipyard').length > 0 && 'Under construction…',
@@ -72,14 +72,14 @@ const TUTORIAL_STEPS = [
   },
   {
     title: 'Defend the base',
-    text: () => 'Build a <b>Point Defence</b> turret. Towers fight on their own, and draw Power from your Nexus and Reactors.',
+    text: () => 'Build a <b>Point Defence</b> turret, under <b>Defenses</b>. Towers fight on their own, and draw Power from your Nexus and Reactors.',
     enter: () => atLeast('alloy', 500),
     done: () => built('pdturret'),
     waiting: () => ownAll('pdturret').length > 0 && 'Under construction…',
   },
   {
     title: 'Use your commander ability',
-    text: () => `Your sub-faction gives you <b>Bulwark</b>, a dome that stops incoming fire. ${press()} it in the panel${G.touch ? '' : ' (or press <b>R</b>)'}, then ${press()} near your base.`,
+    text: () => `Your sub-faction gives you <b>Bulwark</b>, a dome that stops incoming fire. ${press()} it under <b>Powers</b> in the panel${G.touch ? '' : ' (or press <b>R</b>)'}, then ${press()} near your base.`,
     enter: () => { atLeast('flux', 300); G.sim.players[G.me].abilityReady = 0; },
     done: () => G.sim.players[G.me].abilityReady > G.sim.time,
   },

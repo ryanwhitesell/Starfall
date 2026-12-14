@@ -7,6 +7,10 @@ const BUILD_MENU = [
   ['pdturret', 'KeyC'], ['bastion', 'KeyB'], ['battery', 'KeyN'], ['pylon', 'Comma'], ['disruptor', 'Period'],
 ];
 const UNIT_KEYS = ['KeyI', 'KeyO', 'KeyP', 'BracketLeft', 'BracketRight', 'Semicolon'];
+const MENU_TABS = [['ships', 'Ships'], ['buildings', 'Buildings'], ['defenses', 'Defenses'], ['powers', 'Powers']];
+const MENU_SIZES = [0.8, 0.9, 1, 1.15, 1.3, 1.45, 1.6];
+// which part of the build menu is showing; selecting a yard switches to its ships and back again
+const buildMenu = { tab: 'buildings', yard: 0, before: null };
 
 const hud = { alertAt: null, alertUntil: 0, toast: '', toastUntil: 0, timer: 0, miniTimer: 0, cache: {} };
 const keyName = (code) => ({ Comma: ',', Period: '.', BracketLeft: '[', BracketRight: ']', Semicolon: ';' })[code] || code.replace('Key', '');
@@ -35,6 +39,7 @@ function yardUnits(yard) {
 }
 
 function resetHud() {
+  Object.assign(buildMenu, { tab: 'buildings', yard: 0, before: null });
   G.placing = null; G.aiming = false; G.casting = false; G.attackArmed = false; G.warping = null;
   Object.assign(hud, { alertAt: null, alertUntil: 0, toast: '', toastUntil: 0, cache: {} });
   for (const id of ['research', 'alert', 'end']) $(id).hidden = true;
@@ -93,6 +98,20 @@ function castAt(sx, sy) {
   G.casting = false;
 }
 
+// every ship you could build, from any yard
+function allUnits() {
+  const mine = G.setup.players[G.me].faction, roster = G.sim.players[G.me].roster;
+  const custom = Object.entries(G.sim.data.ships).filter(([, d]) => d.custom && d.faction === mine).map(([id]) => id);
+  return [...roster, ...custom];
+}
+// the finished yard that would get to this unit soonest
+function yardFor(unit) {
+  const type = G.sim.base[unit].builtAt;
+  const yards = G.sim.ships.filter((s) => s.alive && s.p === G.me && s.type === type && s.progress >= 1);
+  const open = yards.filter((s) => !G.sim.order(s, unit).locked && s.queue.length < 6);
+  return (open.length ? open : yards).sort((a, b) => a.queue.length - b.queue.length)[0];
+}
+
 function panelAction(act, arg) {
   const yard = selectedYard(), site = selectedSite();
   if (act === 'build') startPlacing(arg);
@@ -100,6 +119,12 @@ function panelAction(act, arg) {
   else if (act === 'unqueue' && yard) issue({ kind: 'unqueue', id: yard.id });
   else if (act === 'cancel' && site) issue({ kind: 'cancel', id: site.id });
   else if (act === 'warp') startWarp(arg);
+  else if (act === 'tab') { buildMenu.tab = arg; buildMenu.before = null; }
+  else if (act === 'size') {
+    const at = MENU_SIZES.indexOf(store.get('menuSize', 1));
+    store.set('menuSize', MENU_SIZES[clamp((at < 0 ? 2 : at) + Number(arg), 0, MENU_SIZES.length - 1)]);
+  }
+  else if (act === 'produceAny') { const at = yardFor(arg); if (at) issue({ kind: 'produce', id: at.id, unit: arg }); }
   else if (act === 'open') { $('research').hidden = !$('research').hidden; G.warping = null; G.placing = null; G.aiming = false; G.casting = false; hud.timer = 0; }
   else if (act === 'close') $('research').hidden = true;
   else if (act === 'research') issue({ kind: 'research', type: arg });
@@ -153,13 +178,21 @@ function updateBuildPanel() {
   const poor = (c) => me.alloy < (c.alloy || 0) || me.flux < (c.flux || 0) || me.favor < (c.favor || 0);
   const button = (act, arg, name, key, sub, off, title, active) =>
     `<button data-act="${act}" data-arg="${arg}" class="${off ? 'poor' : ''} ${active ? 'active' : ''}" title="${esc(title || '')}"><b>${esc(name)}</b><em>${key}</em><small>${sub}</small></button>`;
-  let html = '<button data-act="open" class="wide"><b>Research &amp; upgrades</b><em>U</em></button>';
-  const power = myPower(), rest = Math.max(0, Math.ceil(me.abilityReady - sim.time));
-  html += `<button data-act="cast" class="wide ${rest || me.flux < power.flux ? 'poor' : ''} ${G.casting ? 'active' : ''}" title="${esc(power.text)}"><b>${power.name}</b><em>R</em><small>${rest ? `Ready in ${rest}s` : `${power.flux} Flux`}</small></button>`;
-  if (me.has.strike) {
-    const wait = Math.max(0, Math.ceil(me.strikeReady - sim.time));
-    html += `<button data-act="aim" class="wide ${wait || me.flux < STRIKE.flux ? 'poor' : ''} ${G.aiming ? 'active' : ''}"><b>Orbital Lance</b><em>Y</em><small>${wait ? `Ready in ${wait}s` : `${STRIKE.flux} Flux`}</small></button>`;
+  // a newly selected yard shows its ships; letting go of it goes back to where you were
+  const yardId = yard && yard.progress >= 1 ? yard.id : 0;
+  if (yardId !== buildMenu.yard) {
+    if (yardId && !buildMenu.yard && buildMenu.tab !== 'ships') { buildMenu.before = buildMenu.tab; buildMenu.tab = 'ships'; }
+    else if (!yardId && buildMenu.before) { buildMenu.tab = buildMenu.before; buildMenu.before = null; }
+    buildMenu.yard = yardId;
   }
+  const size = store.get('menuSize', 1);
+  const side = $('side');
+  if (side.style.zoom !== String(size)) {
+    side.style.zoom = size;
+    side.style.maxHeight = `calc((100vh - 76px) / ${size})`;
+  }
+  let html = '<div class="sizer"><span>Menu size</span><button data-act="size" data-arg="-1" aria-label="Smaller menu">−</button><button data-act="size" data-arg="1" aria-label="Larger menu">+</button></div>';
+  html += '<button data-act="open" class="wide"><b>Research &amp; upgrades</b><em>U</em></button>';
   const waiting = new Map();
   for (const r of me.reserve) waiting.set(r.type, (waiting.get(r.type) || 0) + 1);
   if (G.warping && !waiting.has(G.warping)) G.warping = null;
@@ -168,25 +201,44 @@ function updateBuildPanel() {
     html += button('warp', type, `Warp in ${sim.def(G.me, type).name}${count > 1 ? ` ×${count}` : ''}`, first ? '0' : '', 'Ready in hyperspace', false, 'Choose where it drops out of light speed', G.warping === type).replace('class="', 'class="wide ');
     first = false;
   }
-  if (site) {
-    html += `<h3>${site.def.name}: building</h3><button data-act="cancel" class="wide"><b>Cancel</b><em>Del</em><small>75% refund</small></button>`;
-  } else if (yard && yard.progress >= 1) {
-    html += `<h3>${yard.def.name}</h3><div class="grid">` + yardUnits(yard).map((u, i) => {
-      const def = sim.def(G.me, u), o = sim.order(yard, u);
-      const cost = o.locked ? def.cost : o.cost;
-      return button('produce', u, `${def.name}${o.n > 1 ? ` ×${o.n}` : ''}`, keyName(UNIT_KEYS[i] || ''), o.locked || costText(cost), o.locked || poor(cost), `${def.role} · ${[...new Set(def.guns.map((g) => g.w.name))].join(', ')}`);
-    }).join('') + '</div>';
+  if (site) html += `<h3>${site.def.name}: building</h3><button data-act="cancel" class="wide"><b>Cancel</b><em>Del</em><small>75% refund</small></button>`;
+  html += `<div class="tabs">${MENU_TABS.map(([id, label]) => `<button data-act="tab" data-arg="${id}" class="${buildMenu.tab === id ? 'active' : ''}">${label}</button>`).join('')}</div>`;
+
+  const shipButton = (u, o, key, act) => {
+    const def = sim.def(G.me, u);
+    const cost = o.locked ? def.cost : o.cost;
+    return button(act, u, `${def.name}${o.n > 1 ? ` ×${o.n}` : ''}`, key, o.locked || costText(cost), o.locked || poor(cost), `${def.role} · ${[...new Set(def.guns.map((g) => g.w.name))].join(', ')}`);
+  };
+  const structures = (defence) => '<div class="grid">' + BUILD_MENU.filter(([type]) => (sim.def(G.me, type).kind === 'defence') === defence).map(([type, key]) => {
+    const def = sim.def(G.me, type);
+    return button('build', type, def.name, keyName(key), costText(def.cost), poor(def.cost), def.info, G.placing === type);
+  }).join('') + '</div>';
+
+  if (buildMenu.tab === 'buildings') html += structures(false);
+  else if (buildMenu.tab === 'defenses') html += structures(true);
+  else if (buildMenu.tab === 'powers') {
+    const power = myPower(), rest = Math.max(0, Math.ceil(me.abilityReady - sim.time));
+    html += `<button data-act="cast" class="wide ${rest || me.flux < power.flux ? 'poor' : ''} ${G.casting ? 'active' : ''}" title="${esc(power.text)}"><b>${power.name}</b><em>R</em><small>${rest ? `Ready in ${rest}s` : `${power.flux} Flux`}</small></button>`;
+    if (me.has.strike) {
+      const wait = Math.max(0, Math.ceil(me.strikeReady - sim.time));
+      html += `<button data-act="aim" class="wide ${wait || me.flux < STRIKE.flux ? 'poor' : ''} ${G.aiming ? 'active' : ''}"><b>Orbital Lance</b><em>Y</em><small>${wait ? `Ready in ${wait}s` : `${STRIKE.flux} Flux`}</small></button>`;
+    } else html += '<small class="hint">The Orbital Lance appears here once your Command Nexus has it (third upgrade).</small>';
+  } else if (yardId) {
+    html += `<h3>${yard.def.name}</h3><div class="grid">${yardUnits(yard).map((u, i) => shipButton(u, sim.order(yard, u), keyName(UNIT_KEYS[i] || ''), 'produce')).join('')}</div>`;
     if (yard.queue.length) {
       html += `<div class="queue">${yard.queue.map((q) => sim.def(G.me, q.type).name).join(' → ')}<i><u id="progress"></u></i></div>` +
         '<button data-act="unqueue" class="wide"><b>Remove last</b><em>Del</em></button>';
     }
     html += `<small class="hint">${G.touch ? 'Tap the ground' : 'Right click'} to set the rally point.</small>` +
-      '<button data-act="deselect" class="wide"><b>Back to buildings</b><em>Esc</em></button>';
+      '<button data-act="deselect" class="wide"><b>Deselect yard</b><em>Esc</em></button>';
   } else {
-    html += '<h3>Build</h3><div class="grid">' + BUILD_MENU.map(([type, key]) => {
-      const def = sim.def(G.me, type);
-      return button('build', type, def.name, keyName(key), costText(def.cost), poor(def.cost), def.info, G.placing === type);
-    }).join('') + '</div>';
+    html += `<div class="grid">${allUnits().map((u) => {
+      const at = yardFor(u);
+      return shipButton(u, at ? sim.order(at, u) : { locked: `Needs a ${sim.def(G.me, sim.base[u].builtAt).name}`, n: 0 }, '', 'produceAny');
+    }).join('')}</div>`;
+    for (const s of sim.ships) {
+      if (s.alive && s.p === G.me && s.queue?.length) html += `<div class="queue">${s.def.name}: ${s.queue.map((q) => sim.def(G.me, q.type).name).join(' → ')}</div>`;
+    }
   }
   setHtml('build', html);
   const bar = $('progress');
