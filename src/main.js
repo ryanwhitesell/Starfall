@@ -149,7 +149,7 @@ function frame(now) {
   if (steps) simMs += ((performance.now() - t0) / steps - simMs) * 0.05;
 
   if (G.started) panKeys(real);
-  else if (G.preview) { updateRange(real); cam.yaw += real * (currentScreen === 'ships' ? 0.3 : 0); }
+  else if (G.preview) { updateRange(real); cam.yaw += real * (currentScreen === 'ships' && camPad.spin && !camPad.held ? 0.3 : 0); }
   else {
     cam.yaw += real * 0.02;
     if (G.sim.winner !== -1 || G.sim.time > 90) { menuBattle(); return; }

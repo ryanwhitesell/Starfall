@@ -219,16 +219,50 @@ async function openPreview(custom, env = 'void') {
 }
 // the camera is placed when an editor is first opened; after that it stays where you put it
 let framed = null;
+
+// buttons for looking around the preview, bottom right; hold one to keep moving
+const camPad = { held: null, spin: true };
+function camStep(action, dt) {
+  const c = Math.cos(cam.yaw), s = Math.sin(cam.yaw), pan = cam.dist * 0.7 * dt;
+  const move = (ahead, side) => { cam.x += c * ahead - s * side; cam.z += s * ahead + c * side; };
+  if (action === 'turnLeft') cam.yaw -= dt * 1.4;
+  else if (action === 'turnRight') cam.yaw += dt * 1.4;
+  else if (action === 'tiltUp') cam.pitch = clamp(cam.pitch + dt * 0.9, 0.3, 1.45);
+  else if (action === 'tiltDown') cam.pitch = clamp(cam.pitch - dt * 0.9, 0.3, 1.45);
+  else if (action === 'zoomIn') cam.wantDist = clamp(cam.wantDist * Math.exp(-dt * 1.3), 8, 600);
+  else if (action === 'zoomOut') cam.wantDist = clamp(cam.wantDist * Math.exp(dt * 1.3), 8, 600);
+  else if (action === 'left') move(0, -pan);
+  else if (action === 'right') move(0, pan);
+  else if (action === 'forward') move(pan, 0);
+  else if (action === 'back') move(-pan, 0);
+}
+for (const button of document.querySelectorAll('[data-cam]')) {
+  const action = button.dataset.cam;
+  const stop = () => { camPad.held = null; };
+  button.addEventListener('pointerdown', (e) => { e.preventDefault(); camPad.held = action; });
+  button.addEventListener('pointerup', stop);
+  button.addEventListener('pointerleave', stop);
+  button.addEventListener('pointercancel', stop);
+  button.addEventListener('click', (e) => {
+    if (action === 'reset' && framed) Object.assign(cam, framed.home);
+    else if (action === 'spin') { camPad.spin = !camPad.spin; button.textContent = `Turntable: ${camPad.spin ? 'on' : 'off'}`; }
+    else if (e.detail === 0) camStep(action, 0.15); // pressed from the keyboard
+  });
+}
 function frameCamera(editor, size, place) {
   if (framed?.editor !== editor) Object.assign(cam, place);
   // a much bigger or smaller class of ship: same angle, pulled back or moved in to match
   else if (editor === 'ships' && framed.size !== size) cam.dist = cam.wantDist = cam.wantDist * (size / framed.size);
-  framed = { editor, size };
+  framed = { editor, size, home: { ...place } };
+  $('camPad').hidden = false;
+  $('camSpin').hidden = editor !== 'ships';
 }
 function closePreview() {
   if (!G.preview) return;
   G.preview = false;
   framed = null;
+  camPad.held = null;
+  $('camPad').hidden = true;
   view.shift = 0;
   menuBattle();
 }
@@ -260,6 +294,7 @@ function firingRange() {
 }
 // damage per second actually landing on the targets
 function updateRange(dt) {
+  if (camPad.held) camStep(camPad.held, dt);
   if (!rangeInfo || !G.sim || G.sim.mode !== 'range') return;
   const targets = G.sim.ships.filter((s) => s.p === 1);
   const hp = targets.reduce((a, s) => a + s.hull, 0);
