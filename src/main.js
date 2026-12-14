@@ -1,0 +1,212 @@
+// ============================================================================
+// Start-up, starting matches and the frame loop.
+// ============================================================================
+const canvas = $('view'), overlay = $('overlay'), ov = overlay.getContext('2d');
+const mini = $('mini'), mc = mini.getContext('2d');
+
+G.renderer = await createRenderer(canvas, qualityName());
+G.fx = createFx(G.renderer);
+loadMeshes();
+
+let accumulator = 0, loading = false, resolutionScale = 1;
+
+// ships designed in the builder need their own meshes
+function loadCustomMeshes(custom) {
+  for (const [id, ship] of Object.entries(custom?.ships || {})) addShipMesh(id, customModel(ship.design), ship.radius);
+}
+
+async function prepare(setup) {
+  G.setup = setup;
+  G.sim = createSim(DATA, setup);
+  loadCustomMeshes(setup.custom);
+  G.fx.clear();
+  dodges.clear();
+  G.selected = new Set(); G.groups = {}; G.commands = []; G.markers = []; G.paused = false; G.speed = 1;
+  accumulator = 0;
+  resetHud();
+  makeScenery();
+  await G.renderer.setEnvironment(setup.map.env);
+}
+
+// a battle that plays itself behind the menu
+async function menuBattle() {
+  const map = DATA.maps.duel;
+  const factions = Object.keys(DATA.factions);
+  const a = factions[(Math.random() * 3) | 0];
+  const b = factions.filter((f) => f !== a)[(Math.random() * 2) | 0];
+  const env = ['azure', 'ringed', 'ember', 'void'][(Math.random() * 4) | 0];
+  G.me = 0;
+  const prepared = prepare({ mode: 'fleet', map: { ...map, env }, seed: (Math.random() * 1e6) | 0, cap: 100, fleetSize: 60, players: [a, b].map((f, i) => ({ faction: f, sub: Object.keys(DATA.factions[f].subs)[(Math.random() * 3) | 0], team: i, color: i, control: 'ai', name: '' })) });
+  await prepared;
+  // a match may have been started while the sky was being painted
+  if (loading || G.started) return;
+  Object.assign(cam, { x: 0, z: 0, dist: 150, wantDist: 150, yaw: -Math.PI / 2, pitch: 0.55 });
+}
+
+async function startMatch(setup, after = null, net = null) {
+  if (loading) return;
+  loading = true;
+  G.preview = false;
+  view.shift = 0;
+  G.started = false;
+  G.after = after;
+  G.net = net;
+  G.me = net ? net.me : Math.max(0, setup.players.findIndex((p) => p.control === 'human'));
+  screens.loading = { html: () => '<h2>Charting the sector…</h2>' };
+  showScreen('loading');
+  await new Promise((r) => setTimeout(r, 30));
+  try {
+    await prepare(setup);
+  } catch (error) {
+    // a map or design that cannot be loaded must not leave the game stuck on this screen
+    console.error(error);
+    loading = false;
+    G.net?.leave();
+    G.net = G.after = null;
+    await menuBattle();
+    screens.loading = { html: () => `<h2>That match could not be loaded</h2><p>${esc(error.message)}</p><button data-go="main">Back</button>` };
+    showScreen('loading');
+    return;
+  }
+  const at = setup.map.starts[G.me];
+  const war = setup.mode === 'war';
+  cam.yaw = G.sim.facing(G.me);
+  // look from behind your own base towards the middle
+  cam.x = at.x * (war ? 0.9 : 0.75); cam.z = at.z * (war ? 0.9 : 0.75);
+  cam.dist = cam.wantDist = war ? 210 : 260;
+  cam.pitch = 0.92;
+  G.started = true;
+  hud.ended = false;
+  $('hud').hidden = false;
+  $('chat').hidden = !net;
+  $('log').innerHTML = '';
+  for (const el of document.querySelectorAll('[data-mode]')) el.hidden = el.dataset.mode !== setup.mode;
+  $('help').hidden = G.touch || innerWidth < 900 || store.get('seenHelp', false);
+  store.set('seenHelp', true);
+  showScreen(null);
+  stopTutorial();
+  if (setup.tutorial) startTutorial();
+  loading = false;
+}
+
+async function leaveMatch() {
+  G.net?.leave();
+  G.net = null;
+  G.started = false;
+  stopTutorial();
+  $('hud').hidden = true;
+  const after = G.after;
+  G.after = null;
+  // an abandoned conquest battle must not be won later by some other match
+  G.onResult = null;
+  await menuBattle();
+  showScreen(after || 'main');
+}
+
+function stepSim(commands) {
+  G.sim.step(commands);
+  G.fx.handle(G.sim.events, G.sim, lookOf);
+  SOUND.events(G.sim.events, G.sim);
+  if (G.started) notice(G.sim.events);
+}
+
+// ---------------------------------------------------------------- loop
+let last = performance.now(), fps = 60, simMs = 0, slowFor = 0, miniTimer = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
+  last = now;
+  if (loading || !G.sim) return;
+  if (real > 0) fps += (1 / real - fps) * 0.05;
+  const time = now / 1000;
+  const Q = G.renderer.quality;
+
+  // weak devices trade resolution for frame rate
+  slowFor = fps < 42 ? slowFor + real : fps > 56 ? Math.min(0, slowFor) - real : 0;
+  if (slowFor > 3 && resolutionScale > 0.5) { resolutionScale -= 0.1; slowFor = 0; }
+  if (slowFor < -12 && resolutionScale < 1) { resolutionScale += 0.1; slowFor = 0; }
+  const scale = Math.min(Math.min(devicePixelRatio || 1, 2) * Q.scale * resolutionScale, Q.maxWidth / innerWidth);
+  view.w = Math.max(2, Math.round(innerWidth * scale));
+  view.h = Math.max(2, Math.round(innerHeight * scale));
+  G.renderer.resize(view.w, view.h);
+
+  const t0 = performance.now();
+  let steps = 0;
+  if (G.net && G.started) {
+    steps = G.net.frame(real, stepSim);
+    accumulator = G.net.phase;
+  } else if (!G.paused) {
+    accumulator = Math.min(accumulator + real * G.speed, 0.25 * Math.max(1, G.speed));
+    // never spend so long catching up that the screen stops updating
+    while (accumulator >= DT && steps < 12) {
+      stepSim(G.commands);
+      G.commands.length = 0;
+      accumulator -= DT;
+      steps++;
+      if (performance.now() - t0 > 40) { accumulator = 0; break; }
+    }
+  }
+  if (steps) simMs += ((performance.now() - t0) / steps - simMs) * 0.05;
+
+  if (G.started) panKeys(real);
+  else if (G.preview) { updateRange(real); cam.yaw += real * (currentScreen === 'ships' ? 0.3 : 0); }
+  else {
+    cam.yaw += real * 0.02;
+    if (G.sim.winner !== -1 || G.sim.time > 90) { menuBattle(); return; }
+  }
+  updateCamera(real, time);
+  SOUND.update(real);
+  const counts = buildScene(G.paused ? 1 : clamp(accumulator / DT, 0, 1), real, time);
+  G.renderer.draw(counts);
+  if (G.started) {
+    drawOverlay(ov, overlay);
+    miniTimer -= real;
+    if (miniTimer <= 0) { miniTimer = 0.1; drawMini(mini, mc); }
+    updateHud(real, fps);
+    updateTutorial();
+  }
+}
+
+// ---------------------------------------------------------------- wiring
+bindInput(overlay, mini);
+wireMenu();
+$('tutorial').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-tut]');
+  if (b) { tutorialAction(b.dataset.tut); b.blur(); }
+});
+for (const id of ['side', 'research', 'alert', 'actions']) {
+  $(id).addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    if (id === 'actions') actionButton(b.dataset.act);
+    else panelAction(b.dataset.act, b.dataset.arg);
+    b.blur();
+  });
+}
+$('chatForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  G.net?.chat($('chatInput').value);
+  $('chatInput').value = '';
+  $('chatInput').blur();
+});
+$('again').onclick = () => startMatch({ ...G.setup, seed: (Math.random() * 1e9) | 0 }, G.after);
+$('quit').onclick = leaveMatch;
+$('watch').onclick = () => { $('end').hidden = true; };
+
+await menuBattle();
+$('boot').hidden = true;
+showScreen('main');
+requestAnimationFrame(frame);
+
+// hook for testing from the browser console
+window.game = {
+  get sim() { return G.sim; }, get lobby() { return lobby; }, G, data: DATA, cam, errors: G.renderer.errors,
+  stats: () => ({ fps: +fps.toFixed(1), simMs: +simMs.toFixed(2), scale: resolutionScale, tris: Math.round(G.renderer.stats.triangles), instances: G.renderer.stats.instances, sprites: G.fx.count(), sound: SOUND.ctx?.state, sounds: SOUND.played, level: +SOUND.level().toFixed(3) }),
+  screen: (x, z) => project(x, 0, z),
+  start: startMatch,
+  setup(mode, changes) {
+    const d = { ...draft(mode), ...changes };
+    d.slots = defaultSlots(allMaps()[d.map], d.slots);
+    return makeSetup(d);
+  },
+};

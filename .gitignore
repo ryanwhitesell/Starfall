@@ -1,0 +1,6 @@
+# build output and local files
+native/target/
+releases/
+starfall-save/
+*.exe
+__pycache__/

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starfall Reach designer</title>
+<style>
+  :root { --bg: #101215; --surface: #191919; --line: #33363c; --ink: #f2f3f5; --dim: #a4a9b2; --need: #f2b13c; --open: #5fd3f3;
+    --concord: #338ced; --dominion: #e76624; --corsairs: #00a888; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 16px; margin: 0 8px 0 0; }
+  h2 { font-size: 15px; margin: 18px 0 8px; }
+  button, select, input[type=number] { background: #23262c; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font: inherit; }
+  button { cursor: pointer; }
+  button:hover, button.on { border-color: var(--open); }
+  button.on { background: #1d3a47; }
+  main { padding: 0 16px 40px; }
+  .dim { color: var(--dim); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 12px 0; }
+  .split { display: flex; gap: 16px; align-items: flex-start; }
+  .grow { flex: 1; min-width: 0; }
+  aside { width: 320px; flex: none; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow: auto; }
+  @media (max-width: 900px) { .split { flex-direction: column; } aside { width: 100%; position: static; max-height: none; } }
+
+  /* tech tree */
+  #treeWrap { position: relative; overflow-x: auto; }
+  #tree { display: grid; grid-template-columns: 90px repeat(5, minmax(128px, 1fr)); gap: 10px 26px; min-width: 860px; position: relative; }
+  #wires { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .head { color: var(--dim); font-size: 12px; }
+  .lane { color: var(--dim); font-size: 12px; align-self: center; }
+  .cell { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+  .node { text-align: left; background: var(--surface); border: 2px solid var(--line); border-radius: 8px; padding: 6px 8px; position: relative; z-index: 1; }
+  .node small { display: block; color: var(--dim); font-size: 11px; }
+  .node.sel { border-color: var(--ink); }
+  .node.need { border-color: var(--need); }
+  .node.opens { border-color: var(--open); }
+  .node.off { opacity: .35; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border-bottom: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; }
+  th { color: var(--dim); font-weight: 500; font-size: 12px; }
+  #research td.cellbtn { cursor: pointer; }
+  #research td.cellbtn:hover, #research td.on { background: #1d3a47; }
+  #research small { display: block; color: var(--dim); }
+  .key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 2px solid; vertical-align: -1px; margin-right: 4px; }
+
+  /* balance */
+  .stat { display: grid; grid-template-columns: 76px 1fr 66px; gap: 8px; align-items: center; margin: 5px 0; }
+  .stat input[type=number] { width: 66px; padding: 2px 4px; }
+  .stat.changed span { color: var(--need); }
+  #chart { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .bar { display: grid; grid-template-columns: 190px 1fr 110px; gap: 10px; align-items: center; padding: 1px 0; cursor: pointer; border-radius: 4px; }
+  .bar:hover, .bar.sel { background: #262a31; }
+  .bar .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
+  .track { position: relative; height: 18px; }
+  .fill { position: absolute; left: 0; top: 3px; height: 12px; border-radius: 0 4px 4px 0; }
+  .base { position: absolute; top: 0; height: 18px; width: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--surface); }
+  .val { font-variant-numeric: tabular-nums; }
+  .val em { font-style: normal; color: var(--dim); font-size: 12px; margin-left: 4px; }
+  .legend span { margin-right: 14px; }
+  .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
+  #tip { position: fixed; display: none; z-index: 5; background: #000d; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; pointer-events: none; font-size: 12px; white-space: pre; }
+  textarea { width: 100%; height: 140px; background: #0c0d0f; color: var(--dim); border: 1px solid var(--line); border-radius: 6px; font: 11px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Starfall Reach designer</h1>
+  <button id="tabTree" class="on">Tech tree</button>
+  <button id="tabBalance">Balance</button>
+</header>
+
+<main id="pageTree">
+  <div class="row">
+    <label>Faction <select id="faction"></select></label>
+    <label>Sub-faction <select id="sub"></select></label>
+    <span class="dim"><i class="key" style="border-color:var(--need)"></i>needed first
+      &nbsp; <i class="key" style="border-color:var(--open)"></i>leads to</span>
+    <span class="dim">Click anything to follow its chain; click it again to clear.</span>
+  </div>
+  <div class="split">
+    <div class="grow">
+      <div id="treeWrap"><svg id="wires"></svg><div id="tree"></div></div>
+      <h2>Research grid</h2>
+      <p class="dim">Everything that can be upgraded. Each tier needs the one before it. Click a tier for its cost.</p>
+      <div style="overflow-x:auto"><table id="research"></table></div>
+    </div>
+    <aside id="detail"></aside>
+  </div>
+</main>
+
+<main id="pageBalance" hidden>
+  <div class="row">
+    <label>Show <select id="fFaction"></select></label>
+    <label><select id="fKind"><option value="ships">Ships</option><option value="structures">Structures</option></select></label>
+    <label>Measure <select id="fMetric"></select></label>
+    <label><select id="fPer"><option value="squad">Per build order (whole squad)</option><option value="ship">Per single ship</option></select></label>
+    <label>Upgrades <select id="fLevel"><option value="0">None</option><option value="1">Tier I</option><option value="2">Tier II</option><option value="3">Tier III</option></select></label>
+    <button id="asTable">Table view</button>
+  </div>
+  <div class="split">
+    <div class="grow">
+      <div class="legend dim" id="legend"></div>
+      <div id="chart"></div>
+      <p class="dim" id="metricNote"></p>
+    </div>
+    <aside>
+      <label>Change <select id="scope" style="width:100%"></select></label>
+      <p class="dim">100 means unchanged. Changes for everything, a faction and a single unit multiply together.</p>
+      <div id="sliders"></div>
+      <div class="row"><button id="resetScope">Reset these</button><button id="resetAll">Reset all</button></div>
+      <h2>Config file</h2>
+      <div class="row"><button id="save">Download balance.json</button><label class="dim">Open a file <input type="file" id="open" accept=".json"></label></div>
+      <p class="dim" id="status">Windows version: put balance.json beside Starfall Reach.exe. Browser version: Settings, Balance file.</p>
+      <textarea id="json" readonly></textarea>
+    </aside>
+  </div>
+</main>
+<div id="tip"></div>
+
+<script>
+/*SCRIPT*/
+</script>
+</body>
+</html>

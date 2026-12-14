@@ -1,0 +1,769 @@
+// ============================================================================
+// In-game editors: weapons, ships, maps and the galaxy (with conquest mode).
+// Everything is saved in this browser and can be exported as text.
+// ============================================================================
+const num = (v, lo, hi, fallback) => (Number.isFinite(+v) ? clamp(+v, lo, hi) : fallback);
+const word = (v, fallback) => cleanText(v).slice(0, 24) || fallback;
+const oneOf = (v, list) => (list.includes(v) ? v : list[0]);
+const newId = (prefix) => `${prefix}_${Date.now().toString(36)}${((Math.random() * 1296) | 0).toString(36)}`;
+const safeId = (id, prefix) => new RegExp(`^${prefix}_[a-z0-9]{3,24}$`).test(id);
+const rgb = (c, fallback) => (Array.isArray(c) && c.length === 3 ? c.map((v) => num(v, 0, 1, 1)) : fallback);
+const hex = (c) => '#' + c.map((v) => Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, '0')).join('');
+const unhex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+
+// ---------------------------------------------------------------- weapons
+const WEAPON_TYPES = ['pulse', 'plasma', 'bullet', 'beam', 'missile', 'bomb'];
+const DAMAGE_TYPES = ['thermal', 'plasma', 'kinetic', 'explosive', 'ion'];
+// [label, min, max, step, which types use it]
+const WEAPON_FIELDS = {
+  damage: ['Damage per hit', 1, 400, 1], cooldown: ['Seconds between attacks', 0.2, 10, 0.1], range: ['Range', 30, 170, 1],
+  burst: ['Shots per burst', 1, 8, 1, ['pulse', 'plasma', 'bullet', 'missile', 'bomb']],
+  speed: ['Projectile speed', 30, 380, 5, ['pulse', 'plasma', 'bullet', 'missile', 'bomb']],
+  spread: ['Spread', 0, 0.6, 0.01, ['pulse', 'plasma', 'bullet', 'missile', 'bomb']],
+  splash: ['Blast radius', 0, 18, 0.5, ['plasma', 'bullet', 'missile', 'bomb']],
+  tracking: ['Homing strength', 0.2, 4, 0.1, ['missile']],
+  duration: ['Beam duration', 0.3, 3, 0.1, ['beam']],
+  arc: ['Firing arc', 0.2, 3.2, 0.1],
+  burstGap: ['Seconds between shots in a burst', 0.03, 0.5, 0.01, ['pulse', 'plasma', 'bullet', 'missile', 'bomb']],
+};
+const EFFECT_FIELDS = { burn: ['Burn (damage over time)', 6], slow: ['Slows the target', 0.45], armorShred: ['Strips armour', 0.3], pierce: ['Pierces armour', true], jam: ['Jams enemy guns briefly', 0.8], drain: ['Drains shields', 1.35] };
+// what a weapon is best against: multipliers for small, medium, large ships and structures
+const FOCUS = { balanced: ['All-round', [1, 1, 1, 1]], hunter: ['Fighter hunter', [1.45, 1.05, 0.7, 0.6]], breaker: ['Capital breaker', [0.55, 0.9, 1.4, 1]], siege: ['Siege', [0.45, 0.7, 1, 1.8]] };
+const focusOf = (vs) => Object.keys(FOCUS).find((k) => FOCUS[k][1].every((v, i) => v === vs?.[i])) || 'balanced';
+const LOOK_FIELDS = { glow: ['Glow', 1, 6, 0.1], width: ['Thickness', 0.1, 3.5, 0.05], length: ['Length', 0.5, 20, 0.5], impact: ['Impact size', 0.5, 12, 0.5] };
+
+function cleanWeapon(w) {
+  const type = oneOf(w?.type, WEAPON_TYPES), v = w?.visual || {};
+  const out = {
+    name: word(w?.name, 'New weapon'), type, damageType: oneOf(w?.damageType, DAMAGE_TYPES), vs: [...FOCUS[focusOf(w?.vs)][1]], effects: {},
+    visual: { color: rgb(v.color, [0.3, 0.8, 1]), light: 14 },
+  };
+  for (const [key, [, lo, hi]] of Object.entries(WEAPON_FIELDS)) out[key] = num(w?.[key], lo, hi, key === 'arc' ? 3.2 : key === 'burstGap' ? 0.1 : lo);
+  if (w?.through && type !== 'beam') out.through = true;
+  for (const [key, [, lo, hi]] of Object.entries(LOOK_FIELDS)) out.visual[key] = num(v[key], lo, hi, lo);
+  out.burst = Math.round(out.burst);
+  if (type === 'beam') out.speed = 0;
+  if (type === 'missile') out.visual.trail = rgb(v.trail, out.visual.color);
+  else delete out.tracking;
+  for (const [key, [, value]] of Object.entries(EFFECT_FIELDS)) if (w?.effects?.[key]) out.effects[key] = value;
+  return out;
+}
+
+// a single number for how strong a weapon is: this sets the price of ships that carry it
+function weaponPoints(w) {
+  const shots = w.type === 'beam' ? 1 : w.burst || 1;
+  let p = (w.damage * shots) / w.cooldown;
+  p *= (w.range / 70) ** 0.7;
+  if (w.splash && w.type !== 'beam') p *= 1 + w.splash / 9;
+  if (w.type === 'missile') p *= 1.15 + Math.min(1, w.tracking || 0) * 0.15;
+  if (w.type === 'beam') p *= 1.15;
+  if (w.type === 'bullet' || w.type === 'pulse' || w.type === 'plasma') p *= 1 - Math.min(0.3, (w.spread || 0) * 0.8);
+  const e = w.effects || {};
+  p *= 1 + (e.burn ? 0.2 : 0) + (e.slow ? 0.2 : 0) + (e.armorShred ? 0.15 : 0) + (e.pierce ? 0.2 : 0) + (e.jam ? 0.3 : 0) + (e.drain ? 0.15 : 0) + (w.through ? 0.25 : 0);
+  // a gun that can only fire ahead is worth less
+  p *= 0.8 + (0.2 * Math.min(3.2, w.arc ?? 3.2)) / 3.2;
+  return p;
+}
+
+const PRESETS = {
+  'Laser bolt': () => DATA.weapons.c_laser, 'Plasma orb': () => DATA.weapons.d_caster, Autocannon: () => DATA.weapons.r_gun,
+  Beam: () => DATA.weapons.c_lance, Missiles: () => DATA.weapons.r_rocket, Bomb: () => DATA.weapons.r_bomb,
+};
+
+// ---------------------------------------------------------------- ships
+const HULLS = ['needle', 'blade', 'slab', 'hexframe', 'saucer', 'dagger', 'hammerhead', 'manta', 'catamaran', 'reaper'];
+const WINGS = ['swept', 'forward', 'delta', 'ring', 'spikes', 'sails', 'talons', 'scythe', 'bat', 'none'];
+const PROWS = ['none', 'ram', 'mandibles', 'lance', 'trident', 'cannons'];
+const FINS = ['none', 'dorsal', 'twin', 'crown', 'keel'];
+const PAINTS = { faction: ['Faction colours'], obsidian: ['Obsidian', [0.022, 0.022, 0.03]], blood: ['Blood red', [0.13, 0.012, 0.016]], bone: ['Bone', [0.34, 0.29, 0.2]], steel: ['Bare steel', [0.2, 0.23, 0.27]], venom: ['Venom green', [0.03, 0.1, 0.035]], cobalt: ['Cobalt', [0.022, 0.05, 0.17]] };
+// special equipment: [label, how much dearer it makes the ship]
+const SYSTEMS = { evade: ['Evasive thrusters (dodges missiles)', 0.2], mend: ['Self-repair', 0.15], lurk: ['Cloaks while holding still', 0.15], lastStand: ['Survives one killing blow', 0.25], intercept: ['First gun shoots down missiles', 0.2], explode: ['Explodes when destroyed', 0.1] };
+const MAX_SYSTEMS = 2;
+const cleanSystems = (list) => Object.keys(SYSTEMS).filter((k) => Array.isArray(list) && list.includes(k)).slice(0, MAX_SYSTEMS);
+const ROLE_NAMES = { interceptor: 'Fighter', bomber: 'Bomber', gunship: 'Corvette', frigate: 'Frigate', capital: 'Capital ship' };
+
+function cleanDesign(d) {
+  return {
+    hull: oneOf(d?.hull, HULLS), wings: oneOf(d?.wings, WINGS), prow: oneOf(d?.prow, PROWS), fins: oneOf(d?.fins, FINS), paint: oneOf(d?.paint, Object.keys(PAINTS)),
+    engines: Math.round(num(d?.engines, 1, 6, 2)), engineSize: num(d?.engineSize, 0.7, 1.4, 1),
+    length: num(d?.length, 0.7, 1.4, 1), width: num(d?.width, 0.6, 1.6, 1), height: num(d?.height, 0.7, 1.6, 1),
+    turrets: Math.round(num(d?.turrets, 0, 3, 0)), detail: Math.round(num(d?.detail, 0, 3, 1)),
+    spikes: Math.round(num(d?.spikes, 0, 3, 0)), plates: Math.round(num(d?.plates, 0, 3, 0)), trim: Math.round(num(d?.trim, 0, 1, 1)),
+  };
+}
+
+// geometry is drawn about 2 units in radius and scaled to the ship class
+function customModel(design, radius = 2) {
+  const d = cleanDesign(design);
+  return (m) => {
+    const L = d.length, W = d.width, H = d.height;
+    const part = (name) => m.stretched(L, H, W, 0, () => PARTS[name](m));
+    part(`hull_${d.hull}`);
+    part('cockpit');
+    if (d.wings !== 'none') part(`wings_${d.wings}`);
+    if (d.prow !== 'none') part(`prow_${d.prow}`);
+    if (d.fins !== 'none') part(`fins_${d.fins}`);
+    if (d.spikes) part(`spikes${d.spikes}`);
+    if (d.plates) part(`plates${d.plates}`);
+    if (d.trim) part('trim');
+    const spots = [[0], [0.42, -0.42], [0, 0.65, -0.65], [0.35, -0.35, 1, -1], [0, 0.45, -0.45, 1, -1], [0.28, -0.28, 0.74, -0.74, 1.2, -1.2]][d.engines - 1];
+    const size = [0.42, 0.3, 0.27, 0.23, 0.2, 0.18][d.engines - 1] * d.engineSize;
+    for (const z of spots) m.nozzle(-2.15 * L, 0, z * W, size, 0.7);
+    for (let i = 0; i < d.turrets; i++) m.turret(0.9 - i * 0.9, 0.55 * H, (i % 2 ? -0.35 : 0.35) * (i > 0), 0.55, 1);
+    for (let i = 0; i < d.detail; i++) m.greeble(300 + i, -1.5 * L, 0.6 * L, -0.5 * W, 0.5 * W, 0.36 * H + i * 0.03, 10, 0.2);
+    if (d.detail > 1) m.antenna(-1.2, 0.45 * H, -0.25, 0.9);
+    // scale to the ship's size
+    const k = radius / 2.4;
+    for (let i = 0; i < m.out.length; i += 7) { m.out[i] *= k; m.out[i + 1] *= k; m.out[i + 2] *= k; }
+    for (const e of m.engines) for (let i = 0; i < 4; i++) e[i] *= k;
+  };
+}
+
+// turn a design into the stats the simulation uses; better stats and guns cost more
+function makeShip(spec, weapons) {
+  const faction = Object.hasOwn(DATA.factions, spec.faction) ? spec.faction : 'concord';
+  const role = oneOf(spec.role, Object.keys(ROLE_NAMES));
+  const roleIndex = Object.keys(ROLE_NAMES).indexOf(role);
+  const base = DATA.ships[DATA.factions[faction].units[roleIndex]];
+  const tune = Object.fromEntries(['armor', 'shield', 'speed', 'agility', 'sensors'].map((k) => [k, num(spec.tune?.[k], 0.7, 1.4, 1)]));
+  const systems = cleanSystems(spec.systems);
+  const hardpoints = Math.round(num(spec.hardpoints, 0, 2, 0));
+  const known = { ...DATA.weapons, ...weapons };
+  // extra hardpoints sit out on the wings
+  const mounts = [...base.weapons];
+  for (let i = 0; i < hardpoints; i++) mounts.push({ weapon: base.weapons[0].weapon, at: [0.25 * base.radius, 0.1, (i ? -0.5 : 0.5) * base.radius] });
+  const guns = mounts.map((m, i) => ({ weapon: Object.hasOwn(known, spec.guns?.[i]) ? spec.guns[i] : m.weapon, at: m.at }));
+  // faction guns are stored without their faction suffix
+  const points = guns.reduce((a, g) => a + weaponPoints(known[g.weapon] || DATA.weapons[`${g.weapon}_${faction}`]), 0);
+  const standard = base.weapons.reduce((a, g) => a + weaponPoints(DATA.weapons[g.weapon] || DATA.weapons[`${g.weapon}_${faction}`]), 0);
+  const equipment = systems.reduce((a, s) => a + SYSTEMS[s][1], 0);
+  const power = (0.4 + 0.6 * (points / standard)) * tune.armor ** 0.55 * tune.shield ** 0.45 * tune.speed ** 0.35 * tune.agility ** 0.15 * tune.sensors ** 0.1 * (1 + equipment);
+  const k = Math.max(0.5, power);
+  const cost = { alloy: Math.round((base.cost.alloy * k * 1.05) / 10) * 10, flux: Math.round((base.cost.flux * k) / 10) * 10 };
+  return {
+    ...base, name: word(spec.name, 'New ship'), faction, role, custom: true,
+    hull: Math.round(base.hull * tune.armor), armor: Math.round(base.armor * tune.armor), shield: Math.round(base.shield * tune.shield),
+    speed: Math.round(base.speed * tune.speed * 10) / 10, turn: base.turn * tune.speed * tune.agility, accel: base.accel * tune.speed * tune.agility,
+    sight: Math.round(base.sight * tune.sensors), systems, hardpoints,
+    cost, buildTime: Math.round(base.buildTime * k), weapons: guns, design: cleanDesign(spec.design), tune, power: k,
+  };
+}
+
+// content that came from a file, another player or an old version is rebuilt field by field
+function cleanCustom(custom) {
+  const out = { weapons: {}, ships: {} };
+  for (const [id, w] of Object.entries(custom?.weapons || {}).slice(0, 40)) if (safeId(id, 'w')) out.weapons[id] = cleanWeapon(w);
+  for (const [id, s] of Object.entries(custom?.ships || {}).slice(0, 24)) {
+    if (!safeId(id, 's')) continue;
+    const ship = makeShip({ ...s, guns: s.weapons?.map((g) => g.weapon) }, out.weapons);
+    out.ships[id] = { ...ship, model: id };
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- maps
+const ENV_NAMES = { azure: 'Azure (living world)', ringed: 'Ringed giant', ember: 'Ember (lava world)', void: 'Void (ice world)' };
+function cleanMap(m) {
+  const size = num(m?.size, 250, 850, 420);
+  const point = (p) => ({ x: Math.round(num(p?.x, -size, size, 0)), z: Math.round(num(p?.z, -size, size, 0)) });
+  const starts = (Array.isArray(m?.starts) ? m.starts : []).slice(0, 8).map(point);
+  while (starts.length < 2) starts.push(point({ x: starts.length ? size * 0.7 : -size * 0.7, z: 0 }));
+  return {
+    id: word(m?.id, 'map'), name: word(m?.name, 'Custom map'), size, env: oneOf(m?.env, Object.keys(ENV_NAMES)), seed: num(m?.seed, 0, 1e9, 1) | 0, starts,
+    nodes: (Array.isArray(m?.nodes) ? m.nodes : []).slice(0, 90).map((n) => ({ ...point(n), kind: oneOf(n?.kind, ['alloy', 'flux']), amount: num(n?.amount, 500, 30000, 6000) })),
+    objectives: (Array.isArray(m?.objectives) ? m.objectives : []).slice(0, 30).map((o) => ({ ...point(o), kind: oneOf(o?.kind, ['relay', 'derelict']) })),
+  };
+}
+
+// ---------------------------------------------------------------- shared pieces
+function slider(key, label, value, lo, hi, step) {
+  return `<label class="slider"><span>${label}</span><input type="range" data-key="${key}" min="${lo}" max="${hi}" step="${step}" value="${value}"><output>${value}</output></label>`;
+}
+const pick = (key, label, value, choices) => `<label class="slider"><span>${label}</span><select data-key="${key}">${choices.map(([v, l]) => option(v, l, value)).join('')}</select></label>`;
+const text = (key, label, value) => `<label class="slider"><span>${label}</span><input type="text" maxlength="24" data-key="${key}" value="${esc(value)}"></label>`;
+
+// saved items of one kind, with load and delete buttons
+function library(entries, current) {
+  if (!entries.length) return '<p class="dim">Nothing saved yet.</p>';
+  return `<div class="library">${entries.map(([id, item]) => `<span class="${id === current ? 'active' : ''}"><button data-load="${id}">${esc(item.name)}</button><button data-remove="${id}" title="Delete">×</button></span>`).join('')}</div>`;
+}
+const shareBox = '<details><summary>Export / import as text</summary><textarea id="shareText" placeholder="Paste here to import"></textarea><div class="row"><button id="exportBtn">Export</button><button id="importBtn">Import</button></div></details>';
+function wireShare(root, exportValue, importValue) {
+  const box = root.querySelector('#shareText');
+  root.querySelector('#exportBtn').onclick = () => { box.value = JSON.stringify(exportValue()); box.select(); };
+  root.querySelector('#importBtn').onclick = () => {
+    try {
+      if (box.value.length > 200000) throw new Error('too large');
+      importValue(JSON.parse(box.value));
+    } catch { box.value = 'That text could not be read.'; }
+  };
+}
+// sliders, selects and text boxes write straight into the item being edited
+function wireFields(root, apply) {
+  const panel = root.querySelector('.box');
+  panel.addEventListener('input', (e) => {
+    const key = e.target.dataset.key;
+    if (!key) return;
+    if (e.target.type === 'range') e.target.nextElementSibling.textContent = e.target.value;
+    apply(key, e.target.type === 'checkbox' ? e.target.checked : e.target.value, e.type);
+  });
+}
+
+// ---------------------------------------------------------------- live previews
+async function openPreview(custom, env = 'void') {
+  const map = { ...DATA.maps.duel, env, nodes: [], objectives: [], starts: [{ x: 0, z: 0 }, { x: 60, z: 0 }] };
+  const players = [0, 1].map((i) => ({ faction: 'concord', team: i, color: i, control: 'none', name: '' }));
+  G.preview = true;
+  G.me = 0;
+  await prepare({ mode: 'range', map, seed: 7, cap: 500, custom, players });
+}
+function closePreview() {
+  if (!G.preview) return;
+  G.preview = false;
+  view.shift = 0;
+  menuBattle();
+}
+
+// ---------------------------------------------------------------- weapon creator
+let weaponDraft = null, weaponId = null, rangeInfo = null;
+
+function firingRange() {
+  const w = { ...weaponDraft };
+  const dummy = (name, size, radius, cls) => ({ ...DATA.ships.resolve, name, size, fighter: false, squad: 1, radius, weapons: [], speed: 0, turn: 0, accel: 0, hull: 1e6, armor: 0, shield: 0, shieldRegen: 0, sight: 0, model: cls, custom: false });
+  const custom = {
+    weapons: { w_test: w },
+    ships: {
+      s_gun: { ...DATA.ships.sentinel, squad: 1, speed: 0, turn: 3, sight: 250, radius: 4.4, weapons: [{ weapon: 'w_test', at: [2.5, 0.8, 0] }], model: 'sentinel' },
+      s_big: dummy('Target hulk', 'large', 10, 'marauder'), s_mid: dummy('Target barge', 'medium', 4.4, 'brawler'),
+    },
+  };
+  openPreview(custom).then(() => {
+    const sim = G.sim;
+    const reach = w.range * 0.7;
+    sim.spawn(0, 's_gun', -reach / 2, 0, 0);
+    sim.spawn(1, 's_big', reach / 2, 0, Math.PI);
+    sim.spawn(1, 's_mid', reach / 2 - 6, 16, Math.PI);
+    sim.spawn(1, 's_mid', reach / 2 - 6, -16, Math.PI);
+    rangeInfo = { start: 0, last: 3e6, total: 0, time: 0 };
+    view.shift = -0.42;
+    Object.assign(cam, { x: 0, z: 0, yaw: -Math.PI / 2, pitch: 0.7, dist: reach * 1.6 + 40, wantDist: reach * 1.6 + 40 });
+  });
+}
+// damage per second actually landing on the targets
+function updateRange(dt) {
+  if (!rangeInfo || !G.sim || G.sim.mode !== 'range') return;
+  const targets = G.sim.ships.filter((s) => s.p === 1);
+  const hp = targets.reduce((a, s) => a + s.hull, 0);
+  const out = $('dps');
+  if (!out || !targets.length) return;
+  if (hp < rangeInfo.last) rangeInfo.total += rangeInfo.last - hp;
+  rangeInfo.last = hp;
+  rangeInfo.time += dt;
+  if (rangeInfo.time > 1) out.textContent = `${Math.round(rangeInfo.total / rangeInfo.time)} damage per second on the targets`;
+}
+
+screens.weapons = {
+  side: true,
+  html() {
+    weaponDraft ||= cleanWeapon({ ...DATA.weapons.c_laser, name: 'New weapon' });
+    const w = weaponDraft, lib = customContent();
+    const uses = (types) => !types || types.includes(w.type);
+    return `<h2>Weapon creator</h2>
+      <div class="row">${Object.keys(PRESETS).map((n) => `<button data-preset="${n}">${n}</button>`).join('')}</div>
+      ${text('name', 'Name', w.name)}
+      ${pick('type', 'Weapon type', w.type, WEAPON_TYPES.map((t) => [t, t]))}
+      ${pick('damageType', 'Damage type', w.damageType, DAMAGE_TYPES.map((t) => [t, t]))}
+      <p class="dim">Against shields / armour / hull: ${DAMAGE_TABLE[w.damageType].map((v) => `${Math.round(v * 100)}%`).join(' / ')}</p>
+      ${Object.entries(WEAPON_FIELDS).filter(([, f]) => uses(f[4])).map(([k, [label, lo, hi, step]]) => slider(k, label, w[k] ?? lo, lo, hi, step)).join('')}
+      ${pick('focus', 'Best against', focusOf(w.vs), Object.entries(FOCUS).map(([k, [label]]) => [k, label]))}
+      <h3>Effects</h3>
+      <div class="checks">${Object.entries(EFFECT_FIELDS).map(([k, [label]]) => `<label><input type="checkbox" data-key="fx.${k}" ${w.effects[k] ? 'checked' : ''}> ${label}</label>`).join('')}${w.type === 'beam' ? '' : `<label><input type="checkbox" data-key="through" ${w.through ? 'checked' : ''}> Shots pass through targets</label>`}</div>
+      <h3>Appearance</h3>
+      <label class="slider"><span>Colour</span><input type="color" data-key="color" value="${hex(w.visual.color)}"></label>
+      ${w.type === 'missile' ? `<label class="slider"><span>Trail colour</span><input type="color" data-key="trail" value="${hex(w.visual.trail || w.visual.color)}"></label>` : ''}
+      ${Object.entries(LOOK_FIELDS).map(([k, [label, lo, hi, step]]) => slider(`v.${k}`, label, w.visual[k], lo, hi, step)).join('')}
+      <p><b id="points">Power ${Math.round(weaponPoints(w))}</b> <span class="dim">A standard fighter gun is about 13. Stronger weapons make ships dearer.</span></p>
+      <p id="dps" class="dim">Measuring…</p>
+      <div class="row"><button id="save">Save weapon</button><button data-go="editors">Back</button></div>
+      <h3>Your weapons</h3>${library(Object.entries(lib.weapons), weaponId)}${shareBox}`;
+  },
+  wire(root) {
+    const redraw = () => { showScreen('weapons'); };
+    if (!G.preview) firingRange();
+    let pending = 0;
+    const refire = () => { clearTimeout(pending); pending = setTimeout(firingRange, 250); };
+    wireFields(root, (key, value) => {
+      const w = weaponDraft;
+      if (key === 'color' || key === 'trail') w.visual[key] = unhex(value);
+      else if (key.startsWith('fx.')) w.effects[key.slice(3)] = value ? EFFECT_FIELDS[key.slice(3)][1] : 0;
+      else if (key.startsWith('v.')) w.visual[key.slice(2)] = +value;
+      else if (key === 'focus') w.vs = [...FOCUS[value][1]];
+      else if (key === 'through') w.through = !!value;
+      else w[key] = key === 'name' || key === 'type' || key === 'damageType' ? value : +value;
+      if (key === 'name') return;
+      weaponDraft = cleanWeapon(w);
+      root.querySelector('#points').textContent = `Power ${Math.round(weaponPoints(weaponDraft))}`;
+      refire();
+      if (key === 'type' || key === 'damageType') redraw();
+    });
+    root.querySelectorAll('[data-preset]').forEach((b) => (b.onclick = () => { weaponDraft = cleanWeapon({ ...PRESETS[b.dataset.preset](), name: weaponDraft.name }); weaponId = null; redraw(); refire(); }));
+    root.querySelector('#save').onclick = () => {
+      const lib = customContent();
+      weaponId ||= newId('w');
+      lib.weapons[weaponId] = cleanWeapon(weaponDraft);
+      store.set('custom', lib);
+      redraw();
+    };
+    root.querySelectorAll('[data-load]').forEach((b) => (b.onclick = () => { weaponId = b.dataset.load; weaponDraft = cleanWeapon(customContent().weapons[weaponId]); redraw(); refire(); }));
+    root.querySelectorAll('[data-remove]').forEach((b) => (b.onclick = () => {
+      const lib = customContent();
+      delete lib.weapons[b.dataset.remove];
+      store.set('custom', cleanCustom(lib));
+      if (weaponId === b.dataset.remove) weaponId = null;
+      redraw();
+    }));
+    wireShare(root, () => ({ weapon: weaponDraft }), (data) => { weaponDraft = cleanWeapon(data.weapon); weaponId = null; redraw(); refire(); });
+  },
+};
+
+// ---------------------------------------------------------------- ship builder
+let shipSpec = null, shipId = null;
+const freshShip = () => ({ name: 'New ship', faction: 'concord', role: 'interceptor', design: cleanDesign({ detail: 1 }), tune: { armor: 1, shield: 1, speed: 1, agility: 1, sensors: 1 }, guns: [], systems: [], hardpoints: 0 });
+// a random shape, for inspiration
+function randomDesign() {
+  const any = (list) => list[(Math.random() * list.length) | 0];
+  const between = (lo, hi) => Math.round((lo + Math.random() * (hi - lo)) * 20) / 20;
+  return cleanDesign({ hull: any(HULLS), wings: any(WINGS), prow: any(PROWS), fins: any(FINS), paint: any(Object.keys(PAINTS)), engines: 1 + ((Math.random() * 4) | 0), engineSize: between(0.8, 1.25),
+    length: between(0.85, 1.25), width: between(0.8, 1.3), height: between(0.85, 1.25), turrets: (Math.random() * 3) | 0, detail: 1 + ((Math.random() * 2) | 0), spikes: (Math.random() * 4) | 0, plates: (Math.random() * 4) | 0, trim: 1 });
+}
+
+function showShip() {
+  const lib = customContent();
+  const ship = makeShip(shipSpec, lib.weapons);
+  const custom = { weapons: lib.weapons, ships: { s_view: { ...ship, squad: 1, speed: 0, turn: 0, weapons: [], model: 's_view' } } };
+  openPreview(custom, 'azure').then(() => {
+    addShipMesh('s_view', customModel(ship.design, ship.radius), ship.radius);
+    G.sim.spawn(0, 's_view', 0, 0, 0);
+    view.shift = -0.42;
+    Object.assign(cam, { x: 0, z: 0, yaw: -2.3, pitch: 0.55, dist: ship.radius * 6 + 4, wantDist: ship.radius * 6 + 4 });
+  });
+}
+
+screens.ships = {
+  side: true,
+  html() {
+    shipSpec ||= freshShip();
+    const s = shipSpec, lib = customContent(), ship = makeShip(s, lib.weapons);
+    const d = ship.design;
+    const known = { ...DATA.weapons, ...lib.weapons };
+    const guns = Object.entries(known).filter(([id, w]) => !/^(pd|heavy|battery)_/.test(id) && w).map(([id, w]) => [id, `${w.name}${id.startsWith('w_') ? ' (yours)' : ''} · ${Math.round(weaponPoints(w))}`]);
+    return `<h2>Ship builder</h2>
+      ${text('name', 'Name', s.name)}
+      ${pick('faction', 'Faction', s.faction, Object.entries(DATA.factions).map(([id, f]) => [id, f.name]))}
+      ${pick('role', 'Class', s.role, Object.entries(ROLE_NAMES))}
+      <h3>Shape</h3>
+      <div class="row"><button id="random">Random shape</button></div>
+      ${pick('d.hull', 'Hull', d.hull, HULLS.map((h) => [h, h]))}
+      ${pick('d.wings', 'Wings', d.wings, WINGS.map((h) => [h, h]))}
+      ${pick('d.prow', 'Prow', d.prow, PROWS.map((h) => [h, h]))}
+      ${pick('d.fins', 'Fins', d.fins, FINS.map((h) => [h, h]))}
+      ${pick('d.paint', 'Hull paint', d.paint, Object.entries(PAINTS).map(([k, [label]]) => [k, label]))}
+      ${slider('d.length', 'Length', d.length, 0.7, 1.4, 0.05)}${slider('d.width', 'Width', d.width, 0.6, 1.6, 0.05)}${slider('d.height', 'Height', d.height, 0.7, 1.6, 0.05)}
+      ${slider('d.engines', 'Engines', d.engines, 1, 6, 1)}${slider('d.engineSize', 'Engine size', d.engineSize, 0.7, 1.4, 0.05)}
+      ${slider('d.spikes', 'Spines', d.spikes, 0, 3, 1)}${slider('d.plates', 'Armour plating', d.plates, 0, 3, 1)}${slider('d.trim', 'Running lights', d.trim, 0, 1, 1)}
+      ${slider('d.turrets', 'Turret fittings', d.turrets, 0, 3, 1)}${slider('d.detail', 'Surface detail', d.detail, 0, 3, 1)}
+      <h3>Performance</h3>
+      ${slider('t.armor', 'Armour', s.tune.armor, 0.7, 1.4, 0.05)}${slider('t.shield', 'Shields', s.tune.shield, 0.7, 1.4, 0.05)}${slider('t.speed', 'Speed', s.tune.speed, 0.7, 1.4, 0.05)}
+      ${slider('t.agility', 'Agility', s.tune.agility ?? 1, 0.7, 1.4, 0.05)}${slider('t.sensors', 'Sensor range', s.tune.sensors ?? 1, 0.7, 1.4, 0.05)}
+      <h3>Systems (up to ${MAX_SYSTEMS})</h3>
+      <div class="checks">${Object.entries(SYSTEMS).map(([k, [label]]) => `<label><input type="checkbox" data-key="s.${k}" ${s.systems?.includes(k) ? 'checked' : ''} ${!s.systems?.includes(k) && s.systems?.length >= MAX_SYSTEMS ? 'disabled' : ''}> ${label}</label>`).join('')}</div>
+      <h3>Weapons</h3>
+      ${slider('hardpoints', 'Extra gun mounts', s.hardpoints || 0, 0, 2, 1)}
+      ${ship.weapons.map((g, i) => pick(`g.${i}`, `Mount ${i + 1}`, g.weapon, guns)).join('')}
+      <p><b>${ship.cost.alloy} Alloy${ship.cost.flux ? ` · ${ship.cost.flux} Flux` : ''}</b> · ${ship.buildTime}s · squad of ${ship.squad}<br><span class="dim">Hull ${ship.hull} · armour ${ship.armor} · shield ${ship.shield} · speed ${ship.speed}. Built at the ${DATA.structures[ship.builtAt].name}.</span></p>
+      <div class="row"><button id="save">Save ship</button><button data-go="editors">Back</button></div>
+      <h3>Your ships</h3>${library(Object.entries(lib.ships), shipId)}${shareBox}
+      <p class="dim">Saved ships appear in the build panel for that faction.</p>`;
+  },
+  wire(root) {
+    const redraw = () => showScreen('ships');
+    if (!G.preview) showShip();
+    let pending = 0;
+    const reshow = () => { clearTimeout(pending); pending = setTimeout(showShip, 200); };
+    wireFields(root, (key, value, type) => {
+      const s = shipSpec;
+      const [group, field] = key.includes('.') ? key.split('.') : ['', key];
+      if (group === 'd') s.design[field] = ['hull', 'wings', 'prow', 'fins', 'paint'].includes(field) ? value : +value;
+      else if (group === 's') s.systems = cleanSystems(value ? [...(s.systems || []), field] : (s.systems || []).filter((k) => k !== field));
+      else if (field === 'hardpoints') s.hardpoints = +value;
+      else if (group === 't') s.tune[field] = +value;
+      else if (group === 'g') s.guns[+field] = value;
+      else s[field] = value;
+      if (field === 'name') return;
+      if (field === 'faction' || field === 'role') s.guns = [];
+      reshow();
+      // sliders redraw the numbers once released
+      clearTimeout(screens.ships.later);
+      screens.ships.later = setTimeout(redraw, 350);
+    });
+    root.querySelector('#save').onclick = () => {
+      const lib = customContent();
+      shipId ||= newId('s');
+      lib.ships[shipId] = { ...makeShip(shipSpec, lib.weapons), model: shipId };
+      store.set('custom', lib);
+      redraw();
+    };
+    const load = (ship) => { shipSpec = { name: ship.name, faction: ship.faction, role: ship.role, design: cleanDesign(ship.design), tune: { ...ship.tune }, guns: ship.weapons.map((g) => g.weapon), systems: cleanSystems(ship.systems), hardpoints: ship.hardpoints || 0 }; };
+    root.querySelector('#random').onclick = () => { shipSpec.design = randomDesign(); redraw(); reshow(); };
+    root.querySelectorAll('[data-load]').forEach((b) => (b.onclick = () => { shipId = b.dataset.load; load(customContent().ships[shipId]); redraw(); reshow(); }));
+    root.querySelectorAll('[data-remove]').forEach((b) => (b.onclick = () => {
+      const lib = customContent();
+      delete lib.ships[b.dataset.remove];
+      store.set('custom', lib);
+      if (shipId === b.dataset.remove) shipId = null;
+      redraw();
+    }));
+    wireShare(root, () => ({ ship: makeShip(shipSpec, customContent().weapons), weapons: customContent().weapons }), (data) => {
+      const lib = customContent();
+      Object.assign(lib.weapons, cleanCustom({ weapons: data.weapons }).weapons);
+      store.set('custom', lib);
+      load(makeShip({ ...data.ship, guns: data.ship.weapons?.map((g) => g.weapon) }, lib.weapons));
+      shipId = null;
+      redraw(); reshow();
+    });
+  },
+};
+
+// ---------------------------------------------------------------- map editor
+let mapDraft = null, mapTool = 'alloy', mapSymmetry = 2;
+const freshMap = () => cleanMap({ id: newId('map'), name: 'My map', size: 420, env: 'azure', starts: [{ x: -300, z: 0 }, { x: 300, z: 0 }], nodes: [], objectives: [{ kind: 'relay', x: 0, z: 0 }] });
+
+// the point and its rotated copies
+function mirrored(x, z) {
+  const out = [];
+  for (let i = 0; i < mapSymmetry; i++) {
+    const a = (i / mapSymmetry) * TAU;
+    const p = { x: Math.round(x * Math.cos(a) - z * Math.sin(a)), z: Math.round(x * Math.sin(a) + z * Math.cos(a)) };
+    if (!out.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 30)) out.push(p);
+  }
+  return out;
+}
+function drawMapCanvas(canvas) {
+  const c = canvas.getContext('2d'), m = mapDraft, w = canvas.width, to = (v) => ((v + m.size) / (2 * m.size)) * w;
+  c.fillStyle = '#060c18'; c.fillRect(0, 0, w, w);
+  c.strokeStyle = '#14243f'; c.lineWidth = 1;
+  for (let v = -m.size; v <= m.size; v += 100) { c.beginPath(); c.moveTo(to(v), 0); c.lineTo(to(v), w); c.moveTo(0, to(v)); c.lineTo(w, to(v)); c.stroke(); }
+  for (const n of m.nodes) {
+    c.fillStyle = n.kind === 'alloy' ? '#ffaa46' : '#b46eff';
+    c.beginPath(); c.arc(to(n.x), to(n.z), 9, 0, TAU); c.fill();
+  }
+  c.lineWidth = 3;
+  for (const o of m.objectives) {
+    c.strokeStyle = o.kind === 'relay' ? '#dff' : '#8fdc7a';
+    c.strokeRect(to(o.x) - 9, to(o.z) - 9, 18, 18);
+  }
+  c.font = 'bold 14px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  m.starts.forEach((s, i) => {
+    c.fillStyle = PLAYER_COLORS[i].css;
+    c.beginPath(); c.arc(to(s.x), to(s.z), 15, 0, TAU); c.fill();
+    c.fillStyle = '#000'; c.fillText(i + 1, to(s.x), to(s.z));
+  });
+}
+function editMap(x, z) {
+  const m = mapDraft;
+  if (mapTool === 'start') {
+    const spots = mirrored(x, z);
+    if (spots.length > 1) m.starts = spots.slice(0, 8);
+    else {
+      let best = 0;
+      m.starts.forEach((s, i) => { if (Math.hypot(s.x - x, s.z - z) < Math.hypot(m.starts[best].x - x, m.starts[best].z - z)) best = i; });
+      m.starts[best] = spots[0];
+    }
+  } else if (mapTool === 'erase') {
+    for (const p of mirrored(x, z)) {
+      const near = (q) => Math.hypot(q.x - p.x, q.z - p.z) < m.size * 0.06;
+      m.nodes = m.nodes.filter((n) => !near(n));
+      m.objectives = m.objectives.filter((o) => !near(o));
+    }
+  } else {
+    for (const p of mirrored(x, z)) {
+      if (mapTool === 'alloy' || mapTool === 'flux') m.nodes.push({ kind: mapTool, amount: mapTool === 'alloy' ? 7000 : 3500, ...p });
+      else m.objectives.push({ kind: mapTool, ...p });
+    }
+  }
+  mapDraft = cleanMap(m);
+}
+function mapWarnings(m) {
+  const list = [];
+  m.starts.forEach((s, i) => {
+    if (!m.nodes.some((n) => n.kind === 'alloy' && Math.hypot(n.x - s.x, n.z - s.z) < 150)) list.push(`Start ${i + 1} has no Alloy within reach`);
+    if (m.starts.some((t, j) => j > i && Math.hypot(t.x - s.x, t.z - s.z) < 200)) list.push(`Start ${i + 1} is very close to another start`);
+  });
+  if (!m.objectives.length) list.push('No objectives: factions cannot earn their special units quickly');
+  return list.slice(0, 4);
+}
+function saveMap() {
+  const maps = store.get('maps', {});
+  maps[mapDraft.id] = cleanMap({ ...mapDraft, seed: mapDraft.seed || ((Math.random() * 1e6) | 0) });
+  store.set('maps', maps);
+}
+
+screens.maps = {
+  wide: true,
+  html() {
+    mapDraft ||= freshMap();
+    const m = mapDraft, warnings = mapWarnings(m);
+    return `<h2>Map editor</h2>
+      <div class="editor"><div><canvas id="mapCanvas" width="600" height="600"></canvas></div>
+      <div class="tools">
+        ${text('name', 'Name', m.name)}
+        ${pick('env', 'Environment', m.env, Object.entries(ENV_NAMES))}
+        ${slider('size', 'Map size', m.size, 250, 850, 10)}
+        ${pick('symmetry', 'Mirror placement', mapSymmetry, [[1, 'Off'], [2, '2-way'], [3, '3-way'], [4, '4-way'], [6, '6-way'], [8, '8-way']])}
+        <p class="dim">Choose a tool, then tap the map. With mirroring on, “Start” places one start per copy.</p>
+        <div class="row">${[['alloy', 'Asteroids'], ['flux', 'Nebula'], ['relay', 'Relay'], ['derelict', 'Derelict'], ['start', 'Start'], ['erase', 'Erase']].map(([v, l]) => `<button data-tool="${v}" class="${mapTool === v ? 'active' : ''}">${l}</button>`).join('')}</div>
+        <p class="error">${warnings.map(esc).join('<br>')}</p>
+        <div class="row"><button id="save">Save</button><button id="play">Save and play</button><button id="new">New</button><button data-go="editors">Back</button></div>
+        <h3>Your maps</h3>${library(Object.entries(store.get('maps', {})), m.id)}
+        <div class="row">${Object.entries(DATA.maps).map(([id, v]) => `<button data-copy-map="${id}">Copy ${esc(v.name)}</button>`).join('')}</div>${shareBox}
+      </div></div>`;
+  },
+  wire(root) {
+    const redraw = () => showScreen('maps');
+    const canvas = root.querySelector('#mapCanvas');
+    drawMapCanvas(canvas);
+    canvas.onpointerdown = (e) => {
+      const b = canvas.getBoundingClientRect(), size = mapDraft.size;
+      editMap(((e.clientX - b.left) / b.width) * 2 * size - size, ((e.clientY - b.top) / b.height) * 2 * size - size);
+      redraw();
+    };
+    wireFields(root, (key, value) => {
+      if (key === 'symmetry') { mapSymmetry = +value; return; }
+      mapDraft[key] = key === 'size' ? +value : value;
+      if (key === 'name') return;
+      mapDraft = cleanMap(mapDraft);
+      drawMapCanvas(canvas);
+    });
+    root.querySelectorAll('[data-tool]').forEach((b) => (b.onclick = () => { mapTool = b.dataset.tool; redraw(); }));
+    root.querySelector('#save').onclick = () => { saveMap(); redraw(); };
+    root.querySelector('#new').onclick = () => { mapDraft = freshMap(); redraw(); };
+    root.querySelector('#play').onclick = () => {
+      saveMap();
+      const d = draft('skirmish');
+      d.map = mapDraft.id;
+      d.slots = defaultSlots(mapDraft, d.slots);
+      store.set('setup.skirmish', { map: d.map, cap: d.cap, slots: d.slots });
+      startMatch(makeSetup(d), 'maps');
+    };
+    root.querySelectorAll('[data-load]').forEach((b) => (b.onclick = () => { mapDraft = cleanMap(store.get('maps', {})[b.dataset.load]); redraw(); }));
+    root.querySelectorAll('[data-remove]').forEach((b) => (b.onclick = () => {
+      const maps = store.get('maps', {});
+      delete maps[b.dataset.remove];
+      store.set('maps', maps);
+      redraw();
+    }));
+    root.querySelectorAll('[data-copy-map]').forEach((b) => (b.onclick = () => {
+      const source = DATA.maps[b.dataset.copyMap];
+      mapDraft = cleanMap({ ...structuredClone(source), id: newId('map'), name: `${source.name} copy` });
+      redraw();
+    }));
+    wireShare(root, () => ({ map: mapDraft }), (data) => { mapDraft = cleanMap({ ...data.map, id: newId('map') }); redraw(); });
+  },
+};
+
+// ---------------------------------------------------------------- galaxy editor and conquest
+function cleanGalaxy(g) {
+  const systems = (Array.isArray(g?.systems) ? g.systems : []).slice(0, 40).map((s, i) => ({
+    name: word(s?.name, `System ${i + 1}`), x: num(s?.x, 0, 1, 0.5), y: num(s?.y, 0, 1, 0.5),
+    owner: oneOf(s?.owner, ['neutral', 'player', ...Object.keys(DATA.factions)]), level: oneOf(s?.level, ['easy', 'normal', 'hard']),
+    map: word(s?.map, 'duel'), env: oneOf(s?.env, Object.keys(ENV_NAMES)),
+  }));
+  const lanes = (Array.isArray(g?.lanes) ? g.lanes : []).filter((l) => Array.isArray(l) && Number.isInteger(l[0]) && Number.isInteger(l[1]) && l[0] !== l[1] && systems[l[0]] && systems[l[1]]).slice(0, 100);
+  return { id: word(g?.id, 'galaxy'), name: word(g?.name, 'Galaxy'), faction: oneOf(g?.faction, Object.keys(DATA.factions)), sub: String(g?.sub || ''), systems, lanes };
+}
+function defaultGalaxy() {
+  const at = (name, x, y, owner, level, map, env) => ({ name, x, y, owner, level, map, env });
+  return cleanGalaxy({
+    id: 'default', name: 'The Shattered Reach', faction: 'concord',
+    systems: [
+      at('Haven', 0.1, 0.55, 'player', 'easy', 'duel', 'azure'), at('Cinder Gate', 0.3, 0.3, 'corsairs', 'easy', 'duel', 'ember'),
+      at('Mirrorfall', 0.3, 0.78, 'corsairs', 'easy', 'rings', 'ringed'), at('Anvil', 0.52, 0.52, 'corsairs', 'normal', 'duel', 'void'),
+      at('Pale Choir', 0.72, 0.28, 'dominion', 'normal', 'rings', 'void'), at('Scour', 0.72, 0.76, 'dominion', 'normal', 'duel', 'ember'),
+      at('Hollow Throne', 0.9, 0.5, 'dominion', 'hard', 'rings', 'ringed'),
+    ],
+    lanes: [[0, 1], [0, 2], [1, 3], [2, 3], [3, 4], [3, 5], [4, 6], [5, 6], [1, 4], [2, 5]],
+  });
+}
+const galaxies = () => ({ default: defaultGalaxy(), ...store.get('galaxies', {}) });
+let galaxyDraft = null, galaxyPick = 0, galaxyMode = 'move';
+
+function drawGalaxy(canvas, g, chosen, reachable) {
+  const c = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
+  c.fillStyle = '#050a16'; c.fillRect(0, 0, w, h);
+  const r = makeRng(9);
+  for (let i = 0; i < 260; i++) { c.fillStyle = `rgba(200,215,255,${0.1 + r() * 0.5})`; c.fillRect(r() * w, r() * h, 1.5, 1.5); }
+  const at = (s) => [s.x * (w - 80) + 40, s.y * (h - 80) + 40];
+  c.strokeStyle = '#2b4470'; c.lineWidth = 3;
+  for (const [a, b] of g.lanes) { c.beginPath(); c.moveTo(...at(g.systems[a])); c.lineTo(...at(g.systems[b])); c.stroke(); }
+  c.textAlign = 'center'; c.font = '13px sans-serif';
+  g.systems.forEach((s, i) => {
+    const [x, y] = at(s);
+    const color = s.owner === 'neutral' ? '#8a96ad' : PLAYER_COLORS[s.owner === 'player' ? DATA.factions[g.faction].color : (DATA.factions[s.owner].color === DATA.factions[g.faction].color ? 4 : DATA.factions[s.owner].color)].css;
+    c.fillStyle = color;
+    c.beginPath(); c.arc(x, y, s.owner === 'player' ? 14 : 11, 0, TAU); c.fill();
+    if (i === chosen || reachable?.has(i)) { c.strokeStyle = i === chosen ? '#fff' : '#ffd27a'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 20, 0, TAU); c.stroke(); }
+    c.fillStyle = '#cfe0ff'; c.fillText(s.name, x, y + 33);
+  });
+}
+function galaxyHit(e, canvas, g) {
+  const b = canvas.getBoundingClientRect();
+  const px = ((e.clientX - b.left) / b.width) * canvas.width, py = ((e.clientY - b.top) / b.height) * canvas.height;
+  const index = g.systems.findIndex((s) => Math.hypot(s.x * (canvas.width - 80) + 40 - px, s.y * (canvas.height - 80) + 40 - py) < 24);
+  return { index, x: clamp((px - 40) / (canvas.width - 80), 0, 1), y: clamp((py - 40) / (canvas.height - 80), 0, 1) };
+}
+
+// conquest: the saved campaign is a galaxy whose owners change as you win
+const campaign = () => cleanGalaxy(store.get('campaign', defaultGalaxy()));
+function reachableSystems(g) {
+  const out = new Set();
+  for (const [a, b] of g.lanes) {
+    if (g.systems[a].owner === 'player' && g.systems[b].owner !== 'player') out.add(b);
+    if (g.systems[b].owner === 'player' && g.systems[a].owner !== 'player') out.add(a);
+  }
+  return out;
+}
+function invade(g, index) {
+  const s = g.systems[index];
+  const maps = allMaps(), map = { ...(maps[s.map] || maps.duel), env: s.env };
+  const mine = DATA.factions[g.faction];
+  const enemy = s.owner === 'neutral' ? 'corsairs' : s.owner;
+  // ground you already hold next door gives a head start
+  const support = g.lanes.filter(([a, b]) => (a === index && g.systems[b].owner === 'player') || (b === index && g.systems[a].owner === 'player')).length;
+  const players = map.starts.map((_, i) => (i === 0
+    ? { faction: g.faction, sub: g.sub, team: 0, color: mine.color, level: 'normal', control: 'human', name: 'You' }
+    : i === 1 ? { faction: enemy, sub: Object.keys(DATA.factions[enemy].subs)[index % 3], team: 1, color: DATA.factions[enemy].color === mine.color ? 4 : DATA.factions[enemy].color, level: s.level, control: 'ai', name: s.name }
+      : { faction: enemy, team: i, color: i, level: 'normal', control: 'closed', name: '' }));
+  const setup = { mode: 'war', map, cap: 100, seed: (Math.random() * 1e9) | 0, custom: customContent(), balance: cleanBalance(store.get('balance', null)), players, support };
+  G.onResult = (won) => {
+    if (!won) return;
+    g.systems[index].owner = 'player';
+    store.set('campaign', g);
+    G.onResult = null;
+  };
+  startMatch(setup, 'conquest').then(() => {
+    if (support > 1) { G.sim.players[0].alloy += 250 * (support - 1); toast(`Supply lines: +${250 * (support - 1)} Alloy`); }
+  });
+}
+
+screens.conquest = {
+  wide: true,
+  html() {
+    const g = campaign();
+    const left = g.systems.filter((s) => s.owner !== 'player').length;
+    const s = g.systems[galaxyPick];
+    const can = reachableSystems(g).has(galaxyPick);
+    return `<h2>Galaxy conquest</h2><p>${left ? `${esc(g.name)}: take a system next to one you hold. ${left} to go.` : 'The galaxy is yours.'}</p>
+      <canvas id="galaxyCanvas" width="800" height="420"></canvas>
+      ${s ? `<p><b>${esc(s.name)}</b>: ${s.owner === 'player' ? 'yours' : s.owner === 'neutral' ? 'unclaimed' : DATA.factions[s.owner].name}${s.owner === 'player' ? '' : ` · ${s.level}`}</p>` : ''}
+      <div class="row"><button id="attack" ${can ? '' : 'disabled'} class="${can ? '' : 'poor'}">Attack</button>
+      <label>Your faction <select id="myFaction">${FACTION_IDS().map((f) => option(f, DATA.factions[f].name, g.faction)).join('')}</select></label>
+      <label>Sub-faction <select id="mySub">${subOptions(g.faction, g.sub)}</select></label>
+      <label>Galaxy <select id="which">${Object.entries(galaxies()).map(([id, v]) => option(id, esc(v.name), g.id)).join('')}</select></label>
+      <button id="reset">Start over</button><button data-go="main">Back</button></div>`;
+  },
+  wire(root) {
+    const g = campaign(), canvas = root.querySelector('#galaxyCanvas');
+    const redraw = () => showScreen('conquest');
+    drawGalaxy(canvas, g, galaxyPick, reachableSystems(g));
+    canvas.onpointerdown = (e) => { const hit = galaxyHit(e, canvas, g); if (hit.index >= 0) { galaxyPick = hit.index; redraw(); } };
+    root.querySelector('#attack').onclick = () => { if (reachableSystems(g).has(galaxyPick)) invade(g, galaxyPick); };
+    root.querySelector("#myFaction").onchange = (e) => { g.faction = e.target.value; store.set('campaign', g); redraw(); };
+    root.querySelector('#mySub').onchange = (e) => { g.sub = e.target.value; store.set('campaign', g); };
+    const restart = (id) => { store.set('campaign', { ...galaxies()[id], faction: g.faction, sub: g.sub }); galaxyPick = 0; redraw(); };
+    root.querySelector('#which').onchange = (e) => restart(e.target.value);
+    root.querySelector('#reset').onclick = () => restart(Object.hasOwn(galaxies(), g.id) ? g.id : 'default');
+  },
+};
+
+screens.galaxy = {
+  wide: true,
+  html() {
+    galaxyDraft ||= cleanGalaxy({ ...defaultGalaxy(), id: newId('galaxy'), name: 'My galaxy' });
+    const g = galaxyDraft, s = g.systems[galaxyPick];
+    return `<h2>Galaxy editor</h2>
+      <div class="editor"><div><canvas id="galaxyCanvas" width="800" height="520"></canvas></div>
+      <div class="tools">
+        ${text('name', 'Galaxy name', g.name)}
+        <div class="row">${[['move', 'Select / move'], ['add', 'Add system'], ['lane', 'Link'], ['remove', 'Remove']].map(([v, l]) => `<button data-mode-tool="${v}" class="${galaxyMode === v ? 'active' : ''}">${l}</button>`).join('')}</div>
+        <p class="dim">“Link” joins the selected system to the next one you tap (again to unlink).</p>
+        ${s ? `<h3>Selected system</h3>${text('s.name', 'Name', s.name)}
+          ${pick('s.owner', 'Held by', s.owner, [['player', 'You'], ['neutral', 'Nobody'], ...Object.entries(DATA.factions).map(([id, f]) => [id, f.name])])}
+          ${pick('s.level', 'Defence', s.level, [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']])}
+          ${pick('s.map', 'Battle map', s.map, Object.entries(allMaps()).map(([id, m]) => [id, esc(m.name)]))}
+          ${pick('s.env', 'Sky', s.env, Object.entries(ENV_NAMES))}` : ''}
+        <div class="row"><button id="save">Save</button><button id="playIt">Save and conquer</button><button id="new">New</button><button data-go="editors">Back</button></div>
+        <h3>Your galaxies</h3>${library(Object.entries(store.get('galaxies', {})), g.id)}${shareBox}
+      </div></div>`;
+  },
+  wire(root) {
+    const redraw = () => showScreen('galaxy');
+    const canvas = root.querySelector('#galaxyCanvas');
+    drawGalaxy(canvas, galaxyDraft, galaxyPick);
+    let dragging = -1;
+    canvas.onpointerdown = (e) => {
+      const g = galaxyDraft, hit = galaxyHit(e, canvas, g);
+      if (galaxyMode === 'add' && hit.index < 0) { g.systems.push({ name: `System ${g.systems.length + 1}`, x: hit.x, y: hit.y, owner: 'neutral', level: 'normal', map: 'duel', env: 'azure' }); galaxyPick = g.systems.length - 1; }
+      else if (hit.index < 0) return;
+      else if (galaxyMode === 'lane') {
+        const i = g.lanes.findIndex(([a, b]) => (a === galaxyPick && b === hit.index) || (b === galaxyPick && a === hit.index));
+        if (i >= 0) g.lanes.splice(i, 1); else if (hit.index !== galaxyPick) g.lanes.push([galaxyPick, hit.index]);
+        galaxyPick = hit.index;
+      } else if (galaxyMode === 'remove') {
+        g.systems.splice(hit.index, 1);
+        g.lanes = g.lanes.filter(([a, b]) => a !== hit.index && b !== hit.index).map((l) => l.map((v) => (v > hit.index ? v - 1 : v)));
+        galaxyPick = 0;
+      } else { galaxyPick = hit.index; dragging = hit.index; try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic */ } return; }
+      galaxyDraft = cleanGalaxy(g);
+      redraw();
+    };
+    canvas.onpointermove = (e) => {
+      if (dragging < 0) return;
+      const hit = galaxyHit(e, canvas, galaxyDraft);
+      Object.assign(galaxyDraft.systems[dragging], { x: hit.x, y: hit.y });
+      drawGalaxy(canvas, galaxyDraft, galaxyPick);
+    };
+    canvas.onpointerup = () => { if (dragging >= 0) { dragging = -1; redraw(); } };
+    wireFields(root, (key, value) => {
+      if (key.startsWith('s.')) galaxyDraft.systems[galaxyPick][key.slice(2)] = value;
+      else galaxyDraft[key] = value;
+      if (!key.endsWith('name')) galaxyDraft = cleanGalaxy(galaxyDraft);
+      drawGalaxy(canvas, galaxyDraft, galaxyPick);
+    });
+    root.querySelectorAll('[data-mode-tool]').forEach((b) => (b.onclick = () => { galaxyMode = b.dataset.modeTool; redraw(); }));
+    const save = () => { const all = store.get('galaxies', {}); all[galaxyDraft.id] = cleanGalaxy(galaxyDraft); store.set('galaxies', all); };
+    root.querySelector('#save').onclick = () => { save(); redraw(); };
+    root.querySelector('#playIt').onclick = () => { save(); store.set('campaign', cleanGalaxy(galaxyDraft)); galaxyPick = 0; showScreen('conquest'); };
+    root.querySelector('#new').onclick = () => { galaxyDraft = cleanGalaxy({ id: newId('galaxy'), name: 'New galaxy', systems: [], lanes: [] }); galaxyPick = 0; galaxyMode = 'add'; redraw(); };
+    root.querySelectorAll('[data-load]').forEach((b) => (b.onclick = () => { galaxyDraft = cleanGalaxy(store.get('galaxies', {})[b.dataset.load]); galaxyPick = 0; redraw(); }));
+    root.querySelectorAll('[data-remove]').forEach((b) => (b.onclick = () => {
+      const all = store.get('galaxies', {});
+      delete all[b.dataset.remove];
+      store.set('galaxies', all);
+      redraw();
+    }));
+    wireShare(root, () => ({ galaxy: galaxyDraft }), (data) => { galaxyDraft = cleanGalaxy({ ...data.galaxy, id: newId('galaxy') }); galaxyPick = 0; redraw(); });
+  },
+};
+
+screens.editors = {
+  html: () => `
+    <h2>Editors</h2>
+    <div class="stack">
+      <button data-go="weapons">Weapon creator</button>
+      <button data-go="ships">Ship builder</button>
+      <button data-go="maps">Map editor</button>
+      <button data-go="galaxy">Galaxy editor</button>
+      <button data-go="main">Back</button>
+    </div>
+    <p class="dim">Your creations are saved in this browser. Export anything you want to keep.</p>`,
+};

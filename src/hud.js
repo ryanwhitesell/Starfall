@@ -1,0 +1,361 @@
+// ============================================================================
+// In-game interface: resources, build and research panels, selection, minimap.
+// ============================================================================
+const BUILD_MENU = [
+  ['extractor', 'KeyX'], ['siphon', 'KeyV'], ['reactor', 'KeyK'], ['salvage', 'KeyJ'],
+  ['shipyard', 'KeyG'], ['drydock', 'KeyH'], ['lab', 'KeyL'], ['forge', 'KeyM'], ['bay', 'KeyP'],
+  ['pdturret', 'KeyC'], ['bastion', 'KeyB'], ['battery', 'KeyN'], ['pylon', 'Comma'], ['disruptor', 'Period'],
+];
+const UNIT_KEYS = ['KeyI', 'KeyO', 'KeyP', 'BracketLeft', 'BracketRight', 'Semicolon'];
+
+const hud = { alertAt: null, alertUntil: 0, toast: '', toastUntil: 0, timer: 0, miniTimer: 0, cache: {} };
+const keyName = (code) => ({ Comma: ',', Period: '.', BracketLeft: '[', BracketRight: ']', Semicolon: ';' })[code] || code.replace('Key', '');
+const costText = (c) => [c.alloy && `${c.alloy} Alloy`, c.flux && `${c.flux} Flux`, c.data && `${c.data} Data`, c.favor && `${c.favor} ${favorName()}`].filter(Boolean).join(' · ') || 'Free';
+const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const myFaction = () => DATA.factions[G.setup.players[G.me].faction];
+const favorName = () => (G.setup ? myFaction().favor : 'Favor');
+const setHtml = (id, html) => { if (hud.cache[id] !== html) $(id).innerHTML = hud.cache[id] = html; };
+const toast = (text, seconds = 4) => { hud.toast = text; hud.toastUntil = performance.now() / 1000 + seconds; };
+
+function selectedOwn(test) {
+  for (const id of G.selected) {
+    const s = G.sim.byId.get(id);
+    if (s && s.p === G.me && test(s)) return s;
+  }
+  return null;
+}
+const selectedYard = () => selectedOwn((s) => s.queue);
+const selectedSite = () => selectedOwn((s) => s.def.structure && s.progress < 1);
+
+// every unit this yard could ever build, faction units first then your own designs
+function yardUnits(yard) {
+  const mine = G.setup.players[G.me].faction, roster = G.sim.players[G.me].roster;
+  const custom = Object.entries(G.sim.data.ships).filter(([, d]) => d.custom && d.faction === mine).map(([id]) => id);
+  return [...roster, ...custom].filter((u) => G.sim.base[u].builtAt === yard.type);
+}
+
+function resetHud() {
+  G.placing = null; G.aiming = false; G.casting = false; G.attackArmed = false; G.warping = null;
+  Object.assign(hud, { alertAt: null, alertUntil: 0, toast: '', toastUntil: 0, cache: {} });
+  for (const id of ['research', 'alert', 'end']) $(id).hidden = true;
+  for (const id of ['build', 'cards']) $(id).innerHTML = '';
+}
+
+// Escape closes whatever is open; true if it did something
+function closePanels() {
+  if (G.placing) G.placing = null;
+  else if (G.aiming) G.aiming = false;
+  else if (G.warping) G.warping = null;
+  else if (G.casting) G.casting = false;
+  else if (!$('research').hidden) $('research').hidden = true;
+  else return false;
+  return true;
+}
+
+function startPlacing(type) {
+  if (G.sim.mode !== 'war') return;
+  G.placing = G.placing === type ? null : type;
+  G.attackArmed = false; G.aiming = false; G.casting = false; G.warping = null;
+  $('research').hidden = true;
+}
+function placeAt(sx, sy, keep) {
+  const g = groundAt(sx, sy);
+  if (!g) return;
+  const at = G.sim.placement(G.me, G.placing, g.x, g.z);
+  if (!at.ok) { toast(at.reason, 2); return; }
+  issue({ kind: 'build', type: G.placing, x: g.x, z: g.z });
+  if (!keep) G.placing = null;
+}
+function strikeAt(sx, sy) {
+  const g = groundAt(sx, sy);
+  if (!g) return;
+  issue({ kind: 'strike', x: g.x, z: g.z });
+  G.aiming = false;
+}
+function startWarp(type) {
+  G.warping = G.warping === type ? null : type;
+  G.placing = null; G.aiming = false; G.casting = false; G.attackArmed = false;
+  $('research').hidden = true;
+}
+// drop a waiting ship out of light speed at a point on the battlefield
+function warpAt(x, z, keep) {
+  const at = G.sim.warpSpot(G.me, x, z);
+  if (!at.ok) { toast(at.reason, 2); return; }
+  const waiting = G.sim.players[G.me].reserve.filter((r) => r.type === G.warping).length;
+  issue({ kind: 'warpin', type: G.warping, x: at.x, z: at.z });
+  if (!keep || waiting <= 1) G.warping = null;
+}
+const myPower = () => subOf(G.sim.data, G.sim.players[G.me].faction, G.sim.players[G.me].sub).ability;
+function castAt(sx, sy) {
+  const g = groundAt(sx, sy);
+  if (!g) return;
+  issue({ kind: 'ability', x: g.x, z: g.z });
+  G.casting = false;
+}
+
+function panelAction(act, arg) {
+  const yard = selectedYard(), site = selectedSite();
+  if (act === 'build') startPlacing(arg);
+  else if (act === 'produce' && yard) issue({ kind: 'produce', id: yard.id, unit: arg });
+  else if (act === 'unqueue' && yard) issue({ kind: 'unqueue', id: yard.id });
+  else if (act === 'cancel' && site) issue({ kind: 'cancel', id: site.id });
+  else if (act === 'warp') startWarp(arg);
+  else if (act === 'open') { $('research').hidden = !$('research').hidden; G.warping = null; G.placing = null; G.aiming = false; G.casting = false; hud.timer = 0; }
+  else if (act === 'close') $('research').hidden = true;
+  else if (act === 'research') issue({ kind: 'research', type: arg });
+  else if (act === 'unresearch') issue({ kind: 'unresearch', type: arg });
+  else if (act === 'aim') { G.aiming = !G.aiming; G.placing = null; G.casting = false; G.warping = null; }
+  else if (act === 'cast') { G.casting = !G.casting; G.placing = null; G.aiming = false; G.warping = null; $('research').hidden = true; }
+  else if (act === 'jump' && hud.alertAt) { cam.x = hud.alertAt.x; cam.z = hud.alertAt.z; hud.alertUntil = 0; }
+  else if (act === 'fold') { $('side').classList.toggle('folded'); }
+  else if (act === 'deselect') { G.selected = new Set(); }
+  hud.timer = 0;
+}
+
+// returns true if the key belonged to base building
+function baseKey(code) {
+  if (G.sim.mode !== 'war') return false;
+  const yard = selectedYard();
+  const slot = yard ? UNIT_KEYS.indexOf(code) : -1;
+  if (slot >= 0) { const unit = yardUnits(yard)[slot]; if (unit) panelAction('produce', unit); return true; }
+  if (code === 'Delete' || code === 'Backspace') { panelAction(selectedSite() ? 'cancel' : 'unqueue'); return true; }
+  if (code === 'KeyU') { panelAction('open'); return true; }
+  if (code === 'KeyR') { panelAction('cast'); return true; }
+  if (code === 'Digit0') { const next = G.sim.players[G.me].reserve[0]; if (next) startWarp(G.warping || next.type); return true; }
+  if (code === 'KeyY') { if (G.sim.players[G.me].has.strike) panelAction('aim'); return true; }
+  const item = BUILD_MENU.find((b) => b[1] === code);
+  if (item) { startPlacing(item[0]); return true; }
+  return false;
+}
+
+// messages that react to what just happened
+function notice(events) {
+  const sim = G.sim, me = G.me;
+  for (const e of events) {
+    if (e.t === 'alert' && e.p === me) { hud.alertAt = { x: e.x, z: e.z }; hud.alertUntil = sim.time + 5; }
+    else if (e.t === 'research' && e.p === me) toast(`Research complete: ${DATA.upgrades[e.type][e.level - 1].name}`);
+    else if (e.t === 'strikeWarn' && sim.players[e.p].side !== sim.players[me].side) { toast('Enemy Orbital Lance incoming!', 3); hud.alertAt = { x: e.x, z: e.z }; }
+    else if (e.t === 'reserve' && e.p === me) toast(`${sim.def(me, e.type).name} ready: ${G.touch ? 'press Warp in' : 'press 0'} to drop it in`, 4);
+    else if (e.t === 'warpWarn' && sim.players[e.p].side !== sim.players[me].side) { toast('Enemy ship dropping out of light speed!', 3); hud.alertAt = { x: e.x, z: e.z }; }
+    else if (e.t === 'eliminated') toast(`${G.setup.players[e.p].name} has been eliminated`);
+    else if (e.t === 'captureSite' && e.p === me) toast('Objective captured', 3);
+    else if (e.t === 'dodge') dodges.set(e.ship, performance.now() / 1000);
+  }
+}
+
+// ---------------------------------------------------------------- panels
+function updateBuildPanel() {
+  const sim = G.sim;
+  const out = sim.mode !== 'war' || !sim.players[G.me].alive;
+  $('side').hidden = out;
+  if (out) return;
+  const me = sim.players[G.me], yard = selectedYard(), site = selectedSite();
+  const poor = (c) => me.alloy < (c.alloy || 0) || me.flux < (c.flux || 0) || me.favor < (c.favor || 0);
+  const button = (act, arg, name, key, sub, off, title, active) =>
+    `<button data-act="${act}" data-arg="${arg}" class="${off ? 'poor' : ''} ${active ? 'active' : ''}" title="${esc(title || '')}"><b>${esc(name)}</b><em>${key}</em><small>${sub}</small></button>`;
+  let html = '<button data-act="open" class="wide"><b>Research &amp; upgrades</b><em>U</em></button>';
+  const power = myPower(), rest = Math.max(0, Math.ceil(me.abilityReady - sim.time));
+  html += `<button data-act="cast" class="wide ${rest || me.flux < power.flux ? 'poor' : ''} ${G.casting ? 'active' : ''}" title="${esc(power.text)}"><b>${power.name}</b><em>R</em><small>${rest ? `Ready in ${rest}s` : `${power.flux} Flux`}</small></button>`;
+  if (me.has.strike) {
+    const wait = Math.max(0, Math.ceil(me.strikeReady - sim.time));
+    html += `<button data-act="aim" class="wide ${wait || me.flux < STRIKE.flux ? 'poor' : ''} ${G.aiming ? 'active' : ''}"><b>Orbital Lance</b><em>Y</em><small>${wait ? `Ready in ${wait}s` : `${STRIKE.flux} Flux`}</small></button>`;
+  }
+  const waiting = new Map();
+  for (const r of me.reserve) waiting.set(r.type, (waiting.get(r.type) || 0) + 1);
+  if (G.warping && !waiting.has(G.warping)) G.warping = null;
+  let first = true;
+  for (const [type, count] of waiting) {
+    html += button('warp', type, `Warp in ${sim.def(G.me, type).name}${count > 1 ? ` ×${count}` : ''}`, first ? '0' : '', 'Ready in hyperspace', false, 'Choose where it drops out of light speed', G.warping === type).replace('class="', 'class="wide ');
+    first = false;
+  }
+  if (site) {
+    html += `<h3>${site.def.name}: building</h3><button data-act="cancel" class="wide"><b>Cancel</b><em>Del</em><small>75% refund</small></button>`;
+  } else if (yard && yard.progress >= 1) {
+    html += `<h3>${yard.def.name}</h3><div class="grid">` + yardUnits(yard).map((u, i) => {
+      const def = sim.def(G.me, u), o = sim.order(yard, u);
+      const cost = o.locked ? def.cost : o.cost;
+      return button('produce', u, `${def.name}${o.n > 1 ? ` ×${o.n}` : ''}`, keyName(UNIT_KEYS[i] || ''), o.locked || costText(cost), o.locked || poor(cost), `${def.role} · ${[...new Set(def.guns.map((g) => g.w.name))].join(', ')}`);
+    }).join('') + '</div>';
+    if (yard.queue.length) {
+      html += `<div class="queue">${yard.queue.map((q) => sim.def(G.me, q.type).name).join(' → ')}<i><u id="progress"></u></i></div>` +
+        '<button data-act="unqueue" class="wide"><b>Remove last</b><em>Del</em></button>';
+    }
+    html += `<small class="hint">${G.touch ? 'Tap the ground' : 'Right click'} to set the rally point.</small>` +
+      '<button data-act="deselect" class="wide"><b>Back to buildings</b><em>Esc</em></button>';
+  } else {
+    html += '<h3>Build</h3><div class="grid">' + BUILD_MENU.map(([type, key]) => {
+      const def = sim.def(G.me, type);
+      return button('build', type, def.name, keyName(key), costText(def.cost), poor(def.cost), def.info, G.placing === type);
+    }).join('') + '</div>';
+  }
+  setHtml('build', html);
+  const bar = $('progress');
+  if (bar && yard && yard.queue.length) bar.style.width = `${(100 * yard.work) / sim.def(G.me, yard.queue[0].type).buildTime}%`;
+}
+
+function updateResearch() {
+  const panel = $('research'), sim = G.sim;
+  if (panel.hidden || sim.mode !== 'war') { hud.cache.research = ''; return; }
+  const me = sim.players[G.me], faction = myFaction();
+  const rows = [faction.doctrine, ...me.roster, ...Object.keys(DATA.structures)];
+  const slots = sim.slots(G.me);
+  let html = `<button data-act="close" class="x">Close</button><h3>Research &amp; upgrades</h3><small>${slots ? `${me.projects.length} of ${slots} laboratory slots in use. Choose a running project to cancel it.` : 'Build a Laboratory to research. Doctrines only need ' + faction.favor + '.'}</small>`;
+  for (const type of rows) {
+    const doctrine = type.startsWith('doctrine_');
+    html += `<div class="track"><b>${doctrine ? `${faction.favor} doctrine` : sim.def(G.me, type).name}</b>`;
+    const next = sim.nextResearch(G.me, type);
+    DATA.upgrades[type].forEach((tier, i) => {
+      const text = `${tier.name}<small>${tier.text}</small>`;
+      const running = me.projects.find((q) => q.type === type && q.level === i);
+      if (i < next.level) html += `<div class="tier done">${text}</div>`;
+      else if (running) html += `<button class="tier" data-act="unresearch" data-arg="${type}">${text}<u data-project="${type}"></u></button>`;
+      else if (i === next.level) html += `<button class="tier ${next.reason ? 'poor' : ''}" data-act="research" data-arg="${type}" title="${next.reason}">${text}<small>${costText(next.cost)}${next.cost.time ? ` · ${next.cost.time}s` : ''}</small></button>`;
+      else html += `<div class="tier">${text}</div>`;
+    });
+    html += '</div>';
+  }
+  setHtml('research', html);
+  for (const q of me.projects) {
+    const bar = panel.querySelector(`[data-project="${q.type}"]`);
+    if (bar) bar.style.width = `${(100 * q.work) / q.time}%`;
+  }
+}
+
+function updateCards() {
+  const sim = G.sim, types = new Map();
+  for (const id of G.selected) {
+    const s = sim.byId.get(id);
+    if (!s) { G.selected.delete(id); continue; }
+    let t = types.get(s.type);
+    if (!t) types.set(s.type, (t = { def: s.def, n: 0, hp: 0, max: 0 }));
+    t.n++; t.hp += s.hull + s.armor + s.shield; t.max += s.def.hull + s.def.armor + s.def.shield;
+  }
+  setHtml('cards', [...types.values()].slice(0, 8).map((t) => {
+    const def = t.def;
+    const weapons = [...new Set(def.guns.map((g) => g.w.name))].join(' · ') || def.info || '';
+    return `<div class="card"><b>${esc(def.name)}${def.level ? ` Mk ${'I'.repeat(def.level)}` : ''}</b> <span>${def.structure ? '' : `×${t.n}`}</span><i><u style="width:${Math.round((100 * t.hp) / t.max)}%"></u></i><small>${esc(weapons)}</small></div>`;
+  }).join(''));
+}
+
+function updateTopBar(fps) {
+  const sim = G.sim, me = sim.players[G.me], war = sim.mode === 'war';
+  const chip = (label, value, cls) => `<span class="${cls}">${label} <b>${value}</b></span>`;
+  const rate = (v, d = 0) => `<small>+${v.toFixed(d)}</small>`;
+  let html = '';
+  if (war) {
+    html += chip('Alloy', `${Math.floor(me.alloy)} ${rate(me.alloyRate)}`, 'alloy') + chip('Flux', `${Math.floor(me.flux)} ${rate(me.fluxRate, 1)}`, 'flux') +
+      chip('Data', `${Math.floor(me.data)} ${rate(me.dataRate, 1)}`, 'data') + chip(favorName(), `${Math.floor(me.favor)} ${rate(me.favorRate, 1)}`, 'favor') +
+      chip('Power', `${Math.round(me.draw)}/${Math.round(me.supply)}`, me.draw > me.supply ? 'low' : 'power');
+  }
+  html += chip('Units', war ? `${me.units}/${sim.cap}` : me.units, 'units') + chip('', `${Math.floor(sim.time / 60)}:${String(Math.floor(sim.time % 60)).padStart(2, '0')}`, 'clock');
+  setHtml('top', html);
+  $('fps').textContent = store.get('fps', true) ? `${fps.toFixed(0)} fps · ${sim.ships.length} units${G.net ? ` · ${G.net.ping} ms` : ''}` : '';
+}
+
+function updateHud(dt, fps) {
+  const sim = G.sim;
+  hud.timer -= dt;
+  const now = performance.now() / 1000;
+  let status = G.net?.waiting ? 'Waiting for players…' : G.paused ? 'PAUSED' : G.speed !== 1 ? `${G.speed}× speed` : '';
+  if (G.aiming) status = 'Orbital Lance: choose a target';
+  else if (G.warping) status = `Warp in ${sim.def(G.me, G.warping).name}: ${G.touch ? 'tap' : 'click'} where it should arrive (map or minimap)`;
+  else if (G.casting) status = `${myPower().name}: ${G.touch ? 'tap' : 'click'} where to use it`;
+  else if (G.placing) status = `Place ${sim.def(G.me, G.placing).name}: ${G.touch ? 'tap a spot' : 'click (Shift for more), right click to cancel'}`;
+  else if (G.attackArmed) status = 'Attack-move: choose a destination';
+  if (now < hud.toastUntil) status = hud.toast;
+  if ($('status').textContent !== status) $('status').textContent = status;
+  if (hud.timer > 0) return;
+  hud.timer = 0.2;
+  updateTopBar(fps);
+  updateCards();
+  updateBuildPanel();
+  updateResearch();
+  // only worth showing when the fight is off screen
+  const p = hud.alertAt && project(hud.alertAt.x, 0, hud.alertAt.z);
+  $('alert').hidden = !(sim.mode === 'war' && sim.time < hud.alertUntil && !onScreen(p, 0));
+  const me = sim.players[G.me];
+  const lost = sim.mode === 'war' && !me.alive;
+  if ((sim.winner !== -1 || lost) && !hud.ended) {
+    hud.ended = true;
+    $('research').hidden = true;
+    G.placing = null; G.aiming = false; G.casting = false; G.warping = null;
+    // knocked out while others fight on: offer to stay and watch
+    $('watch').hidden = sim.winner !== -1;
+    const won = sim.winner === me.side;
+    $('result').textContent = won ? 'Victory' : sim.winner === -2 ? 'Draw' : 'Defeat';
+    $('summary').innerHTML = sim.players.map((q, i) => (G.setup.players[i].control === 'closed' ? '' :
+      `<tr style="color:${lookOf(i).css}"><td>${esc(G.setup.players[i].name)}</td><td>${DATA.factions[q.faction].name}</td><td>${q.kills} destroyed</td><td>${q.lost} lost</td></tr>`)).join('');
+    $('again').hidden = !!G.net;
+    G.onResult?.(won);
+    SOUND.result(won);
+    $('end').hidden = false;
+  }
+}
+
+// ---------------------------------------------------------------- overlay and minimap
+function drawOverlay(ov, overlay) {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  if (overlay.width !== Math.round(innerWidth * dpr) || overlay.height !== Math.round(innerHeight * dpr)) {
+    overlay.width = Math.round(innerWidth * dpr); overlay.height = Math.round(innerHeight * dpr);
+  }
+  ov.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ov.clearRect(0, 0, innerWidth, innerHeight);
+  const sim = G.sim;
+  let drawn = 0;
+  for (const s of sim.ships) {
+    if (s.px_ === HIDDEN || s.px_ === undefined) continue;
+    const def = s.def;
+    const sel = G.selected.has(s.id);
+    const max = def.hull + def.armor, hp = s.hull + s.armor;
+    // bars for the selection, and for anything big or hurt enough to matter
+    if (!sel && s.progress >= 1 && !(hp < max * 0.98 && (def.cls >= 1 || s.px_ > 9))) continue;
+    if (++drawn > 220) break;
+    const p = project(s.rx, s.ry, s.rz);
+    if (!p) continue;
+    const w = clamp(def.radius * p.scale * 1.7, 14, def.fighter ? 30 : 110);
+    const x = p.x - w / 2, y = p.y - Math.max(9, def.radius * p.scale * 0.85) - 6;
+    if (s.progress < 1) { ov.fillStyle = '#7dffb0'; ov.fillRect(x, y - 5, w * s.progress, 3); }
+    ov.fillStyle = 'rgba(0,0,0,.55)';
+    ov.fillRect(x - 1, y - 1, w + 2, 6);
+    ov.fillStyle = lookOf(s.p).css;
+    ov.fillRect(x, y, w * clamp(hp / max, 0, 1), 3);
+    ov.fillStyle = '#cfe0ff';
+    if (def.shield) ov.fillRect(x, y + 3, w * clamp(s.shield / def.shield, 0, 1), 1);
+  }
+  if (mouse.box) {
+    const x = Math.min(mouse.box.x, mouse.x), y = Math.min(mouse.box.y, mouse.y), w = Math.abs(mouse.x - mouse.box.x), h = Math.abs(mouse.y - mouse.box.y);
+    ov.fillStyle = 'rgba(90,255,160,.08)'; ov.strokeStyle = 'rgba(120,255,180,.8)';
+    ov.fillRect(x, y, w, h); ov.strokeRect(x + 0.5, y + 0.5, w, h);
+  }
+  overlay.style.cursor = G.attackArmed || G.placing || G.aiming || G.casting || G.warping ? 'crosshair' : 'default';
+}
+
+function drawMini(mini, mc) {
+  const sim = G.sim, size = sim.size, w = mini.width, to = (v) => ((v + size) / (2 * size)) * w;
+  mc.clearRect(0, 0, w, w);
+  for (const n of sim.nodes) {
+    mc.fillStyle = n.kind === 'alloy' ? 'rgba(255,170,70,.65)' : 'rgba(180,110,255,.65)';
+    mc.beginPath(); mc.arc(to(n.x), to(n.z), 6, 0, TAU); mc.fill();
+  }
+  for (const o of sim.objectives) {
+    mc.strokeStyle = o.owner >= 0 ? lookOf(o.owner).css : '#dde6f5';
+    mc.lineWidth = 3;
+    mc.strokeRect(to(o.x) - 7, to(o.z) - 7, 14, 14);
+  }
+  for (const s of sim.ships) {
+    if (unseen(s)) continue;
+    mc.fillStyle = G.selected.has(s.id) ? '#ffffff' : lookOf(s.p).css;
+    const d = s.def.structure ? 8 : s.def.cls === 2 ? 6 : s.def.cls === 1 ? 3.5 : 2.5;
+    mc.fillRect(to(s.x) - d / 2, to(s.z) - d / 2, d, d);
+  }
+  // camera footprint
+  mc.strokeStyle = 'rgba(255,255,255,.55)';
+  mc.lineWidth = 1.5;
+  mc.beginPath();
+  [[0, 0], [innerWidth, 0], [innerWidth, innerHeight], [0, innerHeight]].forEach(([x, y], i) => {
+    const g = groundAt(x, y) || { x: cam.x + view.f[0] * 900, z: cam.z + view.f[2] * 900 };
+    mc[i ? 'lineTo' : 'moveTo'](to(g.x), to(g.z));
+  });
+  mc.closePath();
+  mc.stroke();
+}

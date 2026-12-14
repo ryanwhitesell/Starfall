@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Starfall Reach</title>
+<style>
+:root { color-scheme: dark; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #03050a; color: #d7e6ff; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+canvas#view, canvas#overlay { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+[hidden] { display: none !important; }
+.panel { background: rgba(7, 12, 23, .8); border: 1px solid rgba(110, 180, 255, .22); border-radius: 8px; }
+button { padding: 8px 18px; font: inherit; color: #e8f6ff; background: #11567a; border: 1px solid #4fbbe8; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+button:hover { background: #1772a2; }
+button.active { border-color: #7dffb0; background: #176b52; }
+button.poor { opacity: .45; }
+input, select, textarea { font: inherit; color: #e8f6ff; background: #0d1a2e; border: 1px solid #33507a; border-radius: 5px; padding: 5px 8px; }
+input[type=range] { padding: 0; }
+h1 { margin: 0 0 4px; font-weight: 300; font-size: clamp(26px, 6vw, 42px); letter-spacing: .2em; text-transform: uppercase; }
+h2 { margin: 0 0 6px; font-weight: 300; font-size: 24px; letter-spacing: .1em; text-transform: uppercase; }
+h3 { margin: 6px 0 2px; font-size: 13px; font-weight: 600; color: #9fd8ff; }
+.dim { color: #8298ba; font-size: 12.5px; }
+.error { color: #ff9a9a; }
+
+#boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; z-index: 9; }
+#menu { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(3,6,14,.2), rgba(3,6,14,.72)); z-index: 5; }
+#menu .box { text-align: center; padding: 22px 32px; max-width: min(440px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; box-sizing: border-box; }
+#menu .box.wide { max-width: min(900px, calc(100% - 24px)); width: 100%; }
+#menu.side { justify-content: flex-start; background: none; pointer-events: none; }
+#menu.side .box { pointer-events: auto; max-width: min(400px, calc(100% - 16px)); margin-left: 8px; text-align: left; }
+.slider { display: grid; grid-template-columns: 130px 1fr 40px; gap: 8px; align-items: center; margin: 3px 0; text-align: left; font-size: 13px; }
+.slider select, .slider input[type=text], .slider input[type=color] { grid-column: 2 / -1; min-width: 0; }
+.slider input[type=color] { height: 30px; padding: 2px; }
+.slider input[type=range] { width: 100%; }
+.slider output { font-size: 12px; color: #9fd8ff; }
+.checks { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; font-size: 12.5px; text-align: left; }
+.library { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0; }
+.library span { display: inline-flex; }
+.library button { padding: 3px 9px; font-size: 12.5px; border-radius: 5px 0 0 5px; }
+.library button + button { border-radius: 0 5px 5px 0; background: #6b2630; border-color: #c46a75; }
+.library span.active button:first-child { border-color: #7dffb0; background: #176b52; }
+details { margin-top: 8px; text-align: left; } details textarea { width: 100%; box-sizing: border-box; }
+.editor { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-items: flex-start; }
+.editor > div:first-child { flex: 1 1 340px; max-width: 520px; }
+.editor .tools { flex: 1 1 280px; text-align: left; }
+.editor .row { gap: 6px; justify-content: flex-start; }
+.editor .row button, #menu.side .row button { padding: 5px 10px; font-size: 13px; }
+#mapCanvas, #galaxyCanvas { width: 100%; height: auto; border: 1px solid #25406a; border-radius: 6px; touch-action: none; cursor: crosshair; }
+.stack { display: flex; flex-direction: column; gap: 9px; margin: 14px auto; max-width: 280px; }
+.row { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 8px 0; align-items: center; }
+table.slots { width: 100%; border-collapse: collapse; margin: 8px 0; }
+table.slots td { padding: 3px 4px; text-align: left; }
+table.slots select { width: 100%; }
+textarea { flex: 1; min-width: 0; height: 54px; font: 11px/1.3 Consolas, monospace; resize: vertical; user-select: text; -webkit-user-select: text; word-break: break-all; }
+input { user-select: text; -webkit-user-select: text; }
+.invite { text-align: left; border: 1px solid #25406a; border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
+.invite .row { flex-wrap: nowrap; }
+.lobbyLog { text-align: left; max-height: 120px; overflow-y: auto; font-size: 13px; }
+#lobbyForm input { flex: 1; }
+.factions { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
+.faction { flex: 1; min-width: 190px; text-align: left; border: 1px solid #25406a; border-radius: 6px; padding: 6px 10px; }
+.faction small { display: block; color: #a9bcd9; }
+
+#top { position: fixed; top: calc(6px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; padding: 4px 14px; max-width: calc(100% - 16px); white-space: nowrap; width: max-content; box-sizing: border-box; }
+#top b { font-size: 15px; } #top small { opacity: .7; font-weight: 400; }
+#top .alloy { color: #ffb457; } #top .flux { color: #c396ff; } #top .data { color: #7fd8ff; } #top .favor { color: #ffe07a; } #top .power { color: #8dffb8; } #top .low { color: #ff6a5a; }
+#status { position: fixed; top: 50px; width: 100%; text-align: center; color: #ffd27a; letter-spacing: .05em; pointer-events: none; text-shadow: 0 1px 4px #000; }
+#fps { position: fixed; bottom: 4px; left: 200px; color: #6f83a6; font-size: 11px; pointer-events: none; }
+#mini { position: fixed; left: calc(8px + env(safe-area-inset-left)); bottom: calc(8px + env(safe-area-inset-bottom)); width: 180px; height: 180px; touch-action: none; }
+#actions { position: fixed; left: calc(8px + env(safe-area-inset-left)); bottom: calc(196px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; width: 182px; }
+#actions button { padding: 6px 2px; font-size: 12px; background: rgba(14, 50, 78, .85); }
+#actions button.active { background: #176b52; }
+#cards { position: fixed; left: 198px; right: 330px; bottom: 20px; display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-end; pointer-events: none; }
+.card { padding: 5px 9px; min-width: 128px; max-width: 230px; background: rgba(7, 12, 23, .82); border: 1px solid rgba(110, 255, 170, .3); border-radius: 7px; }
+.card span { color: #8fa4c6; font-size: 12px; }
+.card i { display: block; height: 4px; margin: 4px 0; background: #1a2436; }
+.card u { display: block; height: 100%; background: #6dffab; }
+.card small { color: #8fa4c6; font-size: 11px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#side { position: fixed; right: calc(8px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); width: 312px; max-height: calc(100% - 76px); display: flex; flex-direction: column; align-items: flex-end; }
+#build { width: 100%; box-sizing: border-box; overflow-y: auto; padding: 6px 8px 8px; touch-action: pan-y; }
+#side.folded #build { display: none; }
+#fold { display: none; margin-bottom: 4px; }
+#build .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5px; }
+#build button { display: grid; grid-template-columns: 1fr auto; width: 100%; margin-top: 4px; padding: 4px 8px; text-align: left; font-size: 12.5px; line-height: 1.3; }
+#build .grid button { align-content: start; }
+#build button em { font-style: normal; color: #9fd8ff; }
+#build button small { grid-column: 1 / -1; color: #b9d4ee; font-size: 11px; }
+.queue { margin-top: 7px; font-size: 12px; }
+.queue i { display: block; height: 4px; margin-top: 3px; background: #1a2436; }
+.queue u { display: block; height: 100%; background: #6dffab; }
+.hint { display: block; margin-top: 6px; color: #8fa4c6; }
+#research { position: fixed; left: 50%; top: 48px; transform: translateX(-50%); width: min(860px, calc(100% - 16px)); max-height: calc(100% - 100px); overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px; box-sizing: border-box; background: rgba(7, 12, 23, .96); z-index: 3; touch-action: pan-y; }
+#research h3 { margin: 0 0 3px; font-size: 16px; }
+#research .x { float: right; padding: 4px 14px; }
+.track { display: grid; grid-template-columns: 120px repeat(3, 1fr); gap: 5px; margin-top: 4px; align-items: stretch; }
+.track > b { align-self: center; font-size: 12.5px; }
+.tier { position: relative; margin: 0; padding: 4px 7px; font-size: 11.5px; text-align: left; line-height: 1.3; border: 1px solid #2a3a55; border-radius: 6px; background: #0d1626; color: #7d8fae; overflow: hidden; }
+.tier small { display: block; font-size: 10.5px; }
+button.tier { font-size: 11.5px; background: #0f4560; color: #e8f6ff; border-color: #5fd4ff; }
+.tier.done { background: #12402f; border-color: #46b98a; color: #c9ffe4; }
+.tier u { position: absolute; left: 0; bottom: 0; height: 3px; background: #6dffab; }
+#alert { position: fixed; top: 74px; left: 50%; transform: translateX(-50%); background: #7a2222; border-color: #ff7a6a; z-index: 2; white-space: nowrap; }
+#help { position: fixed; left: 8px; top: 74px; padding: 8px 12px; font-size: 12px; pointer-events: none; }
+#help td:first-child { color: #9fd8ff; padding-right: 10px; white-space: nowrap; }
+#tutorial { position: fixed; left: calc(8px + env(safe-area-inset-left)); top: 74px; width: 290px; padding: 8px 12px; box-sizing: border-box; font-size: 13px; z-index: 2; border-color: rgba(255, 215, 90, .55); }
+#tutorial h3 { margin: 0; font-size: 15px; color: #ffe07a; } #tutorial p { margin: 4px 0; } #tutorial small { color: #8298ba; }
+#tutorial .row { gap: 6px; margin: 6px 0 0; justify-content: flex-start; } #tutorial button { padding: 4px 10px; font-size: 12px; }
+#chat { position: fixed; left: 8px; top: 74px; width: min(320px, 70%); font-size: 13px; z-index: 2; }
+#log { max-height: 150px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; text-shadow: 0 1px 3px #000; pointer-events: none; }
+#chat form { display: flex; gap: 4px; margin-top: 4px; }
+#chat input { flex: 1; min-width: 0; background: rgba(13, 26, 46, .8); }
+#chat button { padding: 4px 10px; }
+#end { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 4; }
+#end .box { padding: 22px 34px; text-align: center; max-height: 90%; overflow: auto; }
+#end td { padding: 2px 8px; text-align: left; }
+
+@media (max-width: 1000px), (max-height: 620px) {
+  #mini { width: 128px; height: 128px; }
+  #actions { bottom: calc(144px + env(safe-area-inset-bottom)); width: 130px; }
+  #cards { left: 146px; right: 8px; bottom: auto; top: 78px; justify-content: flex-end; }
+  .card { min-width: 96px; } .card small { display: none; }
+  #side { width: 250px; }
+  #fold { display: block; }
+  #build button small { font-size: 10px; }
+  #top { font-size: 12px; gap: 1px 9px; } #top b { font-size: 13px; }
+  #fps { left: 146px; }
+  #tutorial { width: 232px; font-size: 12px; top: 56px; }
+  .volumes { font-size: 12px; }
+}
+@media (pointer: coarse) {
+  button { min-height: 34px; }
+  select, input { min-height: 34px; }
+}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<canvas id="overlay"></canvas>
+
+<div id="hud" hidden>
+  <div id="top" class="panel"></div>
+  <div id="status"></div>
+  <div id="fps"></div>
+  <div id="help" class="panel"><table>
+    <tr><td>Left click / drag</td><td>Select (Shift adds, double click: all of a type)</td></tr>
+    <tr><td>Right click</td><td>Move, attack, or set a rally point</td></tr>
+    <tr><td>F, `</td><td>Attack-move, stop</td></tr>
+    <tr data-mode="war"><td>R, Tab</td><td>Commander ability, jump to an attack on your base</td></tr>
+    <tr><td>Z, Home, Esc</td><td>Select army, centre on it, deselect / menu</td></tr>
+    <tr><td>Shift+1-9, 1-9</td><td>Save and recall a group (twice: go there)</td></tr>
+    <tr><td>WASD, wheel, Q/E</td><td>Pan, zoom, rotate (middle drag too)</td></tr>
+    <tr data-mode="war"><td>U, Y</td><td>Research, Orbital Lance</td></tr>
+    <tr data-mode="war"><td>0</td><td>Warp in a large ship (Shift for more, minimap works)</td></tr>
+    <tr><td>Space, T</td><td>Pause, change speed</td></tr>
+    <tr><td>/</td><td>Hide this help</td></tr>
+  </table></div>
+  <div id="tutorial" class="panel" hidden></div>
+  <div id="actions">
+    <button data-act="army">All ships</button><button data-act="box" id="boxButton">Box select</button>
+    <button data-act="attack">Attack-move</button><button data-act="stop">Stop</button>
+    <button data-act="none">Deselect</button><button data-act="menu">Menu</button>
+    <button data-act="in">Zoom +</button><button data-act="out">Zoom −</button>
+  </div>
+  <canvas id="mini" class="panel" width="360" height="360"></canvas>
+  <div id="cards"></div>
+  <div id="side"><button id="fold" data-act="fold">Panel</button><div id="build" class="panel"></div></div>
+  <div id="research" class="panel" hidden></div>
+  <button id="alert" data-act="jump" hidden>Under attack: go there</button>
+  <div id="chat" hidden>
+    <div id="log"></div>
+    <form id="chatForm"><input id="chatInput" maxlength="160" placeholder="Message (Enter)" autocomplete="off"><button>Send</button></form>
+  </div>
+  <div id="end" hidden><div class="box panel"><h1 id="result"></h1><table id="summary"></table><button id="watch">Keep watching</button> <button id="again">Play again</button> <button id="quit">Main menu</button></div></div>
+</div>
+
+<div id="menu" hidden></div>
+<div id="boot"><div><h1>Starfall Reach</h1><div id="loading">Building the nebula…</div><div id="error" class="error"></div></div></div>
+
+<script>
+/*SCRIPT*/
+</script>
+</body>
+</html>

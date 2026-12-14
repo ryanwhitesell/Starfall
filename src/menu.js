@@ -1,0 +1,225 @@
+// ============================================================================
+// Menus: main, match setup, settings, pause.
+// ============================================================================
+const screens = {};   // name -> () => html, plus optional wire()
+let currentScreen = null;
+
+function showScreen(name) {
+  currentScreen = name;
+  const root = $('menu');
+  root.hidden = !name;
+  if (!name) return;
+  const screen = screens[name];
+  const kept = root.dataset.screen === name ? root.firstElementChild?.scrollTop : 0;
+  // redrawing a screen (someone joined, say) must not wipe what is being typed
+  const typed = root.dataset.screen === name ? [...root.querySelectorAll('textarea[id]:not([readonly]), input[type=text][id], input:not([type])[id]')].map((el) => [el.id, el.value, el === document.activeElement]) : [];
+  root.dataset.screen = name;
+  // editor panels sit to one side so the live preview stays visible
+  root.classList.toggle('side', !!screen.side);
+  root.innerHTML = `<div class="box panel ${screen.wide ? 'wide' : ''}">${screen.html()}</div>`;
+  screen.wire?.(root);
+  for (const [id, value, focused] of typed) {
+    const el = root.querySelector(`#${id}`);
+    if (!el || el.readOnly) continue;
+    el.value = value;
+    if (focused) el.focus();
+  }
+  root.firstElementChild.scrollTop = kept || 0;
+  if (!screen.side && G.preview) closePreview();
+}
+// every [data-go] button switches screen
+function wireMenu() {
+  $('menu').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-go]');
+    if (b) showScreen(b.dataset.go);
+  });
+}
+
+const option = (value, label, chosen) => `<option value="${value}" ${String(value) === String(chosen) ? 'selected' : ''}>${label}</option>`;
+
+screens.main = {
+  html: () => `
+    <h1>Starfall Reach</h1>
+    <p>Command a fleet, build a base and hold the objectives your faction needs.</p>
+    <div class="stack">
+      <button id="learn">Tutorial${store.get('tutorialDone', false) ? '' : ' (start here)'}</button>
+      <button data-go="skirmish">Skirmish</button>
+      <button data-go="fleet">Fleet battle</button>
+      <button data-go="online">Online multiplayer</button>
+      <button data-go="conquest">Galaxy conquest</button>
+      <button data-go="editors">Editors</button>
+      <button data-go="settings">Settings</button>
+    </div>
+    <p class="dim">Works offline. Only online multiplayer uses a connection.</p>`,
+  wire(root) { root.querySelector('#learn').onclick = () => startMatch(tutorialSetup()); },
+};
+
+// ---------------------------------------------------------------- match setup
+const CAPS = [[100, '100 (standard)'], [200, '200'], [300, '300'], [500, '500 (maximum)']];
+const FACTION_IDS = () => Object.keys(DATA.factions);
+const allMaps = () => ({ ...DATA.maps, ...store.get('maps', {}) });
+const customContent = () => store.get('custom', { ships: {}, weapons: {} });
+
+function defaultSlots(map, old) {
+  return map.starts.map((_, i) => old?.[i] || { control: i === 0 ? 'human' : 'ai', level: 'normal', faction: FACTION_IDS()[i % 3], team: i, color: i });
+}
+const draft = (mode) => {
+  const saved = store.get(`setup.${mode}`, null);
+  const map = saved && allMaps()[saved.map] ? saved.map : 'duel';
+  return { mode, map, cap: saved?.cap || 100, slots: defaultSlots(allMaps()[map], saved?.slots) };
+};
+
+function factionCard(id) {
+  const f = DATA.factions[id];
+  const subs = Object.values(f.subs).map((x) => `<small><b>${x.name}</b>: ${x.passive} <i>${x.ability.name}</i>: ${x.ability.text} Ship: ${DATA.ships[x.unit].name}.</small>`).join('');
+  return `<div class="faction"><b style="color:${PLAYER_COLORS[f.color].css}">${f.name}</b><small>${f.blurb}</small><details><summary>Sub-factions</summary>${subs}</details></div>`;
+}
+const subOptions = (faction, chosen) => Object.entries(DATA.factions[faction].subs).map(([id, x]) => option(id, x.name, subKey(DATA, faction, chosen))).join('');
+
+function slotRows(d, online) {
+  return d.slots.map((s, i) => {
+    const controls = online
+      ? [['open', 'Open for a player'], ['ai-easy', 'AI Easy'], ['ai-normal', 'AI Normal'], ['ai-hard', 'AI Hard'], ['closed', 'Closed']]
+      : [['ai-easy', 'AI Easy'], ['ai-normal', 'AI Normal'], ['ai-hard', 'AI Hard'], ['closed', 'Closed']];
+    const value = s.control === 'ai' ? `ai-${s.level}` : s.control;
+    const who = s.control === 'human' || s.control === 'net'
+      ? `<b>${esc(s.name || (i === 0 ? 'You' : 'Player'))}</b>`
+      : `<select data-slot="${i}" data-field="control">${controls.map(([v, l]) => option(v, l, value)).join('')}</select>`;
+    return `<tr><td style="color:${PLAYER_COLORS[s.color].css}">■ ${PLAYER_COLORS[s.color].name}</td><td>${who}</td>
+      <td><select data-slot="${i}" data-field="faction">${FACTION_IDS().map((f) => option(f, DATA.factions[f].name, s.faction)).join('')}</select></td>
+      <td><select data-slot="${i}" data-field="sub">${subOptions(s.faction, s.sub)}</select></td>
+      <td><select data-slot="${i}" data-field="team">${d.slots.map((_, t) => option(t, `Team ${t + 1}`, s.team)).join('')}</select></td></tr>`;
+  }).join('');
+}
+
+function setupForm(d, online) {
+  const maps = allMaps();
+  return `
+    <div class="row">
+      <label>Map <select data-field="map">${Object.entries(maps).map(([id, m]) => option(id, `${esc(m.name)}`, d.map)).join('')}</select></label>
+      <label>Unit cap per player <select data-field="cap">${CAPS.map(([v, l]) => option(v, l, d.cap)).join('')}</select></label>
+    </div>
+    <table class="slots">${slotRows(d, online)}</table>`;
+}
+
+function wireSetup(root, d, redraw, online) {
+  root.addEventListener('change', (e) => {
+    const el = e.target, field = el.dataset.field;
+    if (!field) return;
+    if (el.dataset.slot !== undefined) {
+      const slot = d.slots[+el.dataset.slot];
+      if (field === 'control') {
+        if (el.value.startsWith('ai-')) { slot.control = 'ai'; slot.level = el.value.slice(3); } else slot.control = el.value;
+      } else slot[field] = field === 'team' ? +el.value : el.value;
+    } else if (field === 'map') {
+      const map = allMaps()[el.value], guests = online ? d.slots.map((s, i) => ({ ...s, at: i })).filter((s) => s.control === 'net') : [];
+      if (guests.length + 1 > map.starts.length) { lobby.status = `That map has too few places for the ${guests.length + 1} players here.`; redraw(); return; }
+      d.map = el.value;
+      d.slots = defaultSlots(map, d.slots);
+      if (online) d.slots.forEach((s, i) => { if (i && s.control === 'human') s.control = 'open'; });
+      for (const guest of guests.filter((g) => g.at >= map.starts.length)) {
+        const at = d.slots.findIndex((s, i) => i && s.control !== 'net');
+        Object.assign(d.slots[at], { control: 'net', name: guest.name, faction: guest.faction, sub: guest.sub });
+        for (const peer of lobby.peers) if (peer.slot === guest.at) peer.slot = at;
+      }
+    } else if (field === 'cap') d.cap = +el.value;
+    redraw();
+  });
+}
+
+// turn a form into what the simulation needs
+function makeSetup(d) {
+  const map = allMaps()[d.map];
+  const custom = cleanCustom(customContent());
+  d.mapName = map.name;
+  return {
+    mode: d.mode === 'fleet' ? 'fleet' : 'war', map, cap: d.cap, fleetSize: d.cap,
+    seed: (Math.random() * 1e9) | 0, custom, balance: cleanBalance(store.get('balance', null)),
+    players: map.starts.map((_, i) => {
+      const s = d.slots[i];
+      const closed = s.control === 'closed' || s.control === 'open';
+      const name = s.name || (s.control === 'human' ? 'You' : s.control === 'ai' ? `AI ${PLAYER_COLORS[s.color].name}` : `Player ${i + 1}`);
+      return { faction: s.faction, sub: subKey(DATA, s.faction, s.sub), team: s.team, color: s.color, level: s.level, control: closed ? 'closed' : s.control, name };
+    }),
+  };
+}
+const soloSide = (setup) => new Set(setup.players.filter((p) => p.control !== 'closed').map((p) => p.team)).size < 2;
+
+function setupScreen(mode, title, blurb) {
+  let d;
+  return {
+    wide: true,
+    html() {
+      d ||= draft(mode);
+      return `<h2>${title}</h2><p>${blurb}</p>${setupForm(d, false)}
+        <div class="factions">${FACTION_IDS().map(factionCard).join('')}</div>
+        <p id="warn" class="error"></p>
+        <button id="go">Start</button> <button data-go="main">Back</button>`;
+    },
+    wire(root) {
+      root.querySelector('.box').onchange = null;
+      wireSetup(root.querySelector('.box'), d, () => showScreen(mode), false);
+      root.querySelector('#go').onclick = () => {
+        const setup = makeSetup(d);
+        if (soloSide(setup)) { root.querySelector('#warn').textContent = 'At least two different teams need to take part.'; return; }
+        store.set(`setup.${mode}`, { map: d.map, cap: d.cap, slots: d.slots });
+        startMatch(setup);
+      };
+    },
+  };
+}
+screens.skirmish = setupScreen('skirmish', 'Skirmish', 'Build a base, take objectives and destroy every enemy Command Nexus.');
+screens.fleet = setupScreen('fleet', 'Fleet battle', 'No building: each side starts with a full fleet of the chosen size.');
+
+// ---------------------------------------------------------------- settings and pause
+screens.settings = {
+  html: () => `
+    <h2>Settings</h2>
+    <div class="row"><label>Graphics <select id="quality">${[['auto', `Automatic (now: ${detectQuality()})`], ['low', 'Low: tablets and older machines'], ['medium', 'Medium'], ['high', 'High']]
+      .map(([v, l]) => option(v, l, qualitySetting())).join('')}</select></label></div>
+    <div class="volumes">${soundSliders()}</div>
+    <div class="row"><label><input type="checkbox" id="showFps" ${store.get('fps', true) ? 'checked' : ''}> Show frame rate and unit count</label></div>
+    <p class="dim">Changing graphics reloads the game.</p>
+    <div class="row"><label>Balance file <input type="file" id="balanceFile" accept=".json,application/json"></label>
+      <button id="balanceClear" ${store.get('balance', null) ? '' : 'disabled'}>Remove</button></div>
+    <p class="dim" id="balanceNote">${store.get('balance', null) ? 'A balance file is active in new matches. In online games the host’s file is used.' : 'No balance file: standard values. Make one with starfall-designer.html.'}</p>
+    <button data-go="main">Back</button>`,
+  wire(root) {
+    root.querySelector('#quality').onchange = (e) => { store.set('quality', e.target.value); location.reload(); };
+    root.querySelector('#showFps').onchange = (e) => store.set('fps', e.target.checked);
+    const note = root.querySelector('#balanceNote'), clear = root.querySelector('#balanceClear');
+    root.querySelector('#balanceFile').onchange = async (e) => {
+      let clean = null;
+      try { clean = cleanBalance(JSON.parse(await e.target.files[0].text())); } catch { /* reported below */ }
+      if (!clean) { note.textContent = 'That file could not be used: it is not a balance file, or it changes nothing.'; return; }
+      store.set('balance', clean);
+      clear.disabled = false;
+      note.textContent = 'Balance file loaded. It applies to new matches.';
+    };
+    clear.onclick = () => { store.set('balance', null); clear.disabled = true; note.textContent = 'Balance file removed: standard values.'; };
+    wireSliders(root);
+  },
+};
+
+screens.pause = {
+  html: () => `
+    <h2>${G.net ? 'Menu' : 'Paused'}</h2>
+    <div class="stack">
+      <button id="resume">Resume</button>
+      ${G.net ? '' : '<button id="restart">Restart</button>'}
+      <button id="resign">${G.net ? 'Leave the match' : 'Quit to main menu'}</button>
+    </div>
+    <div class="volumes">${soundSliders()}</div>`,
+  wire(root) {
+    wireSliders(root);
+    root.querySelector('#resume').onclick = togglePause;
+    const restart = root.querySelector('#restart');
+    if (restart) restart.onclick = () => startMatch({ ...G.setup, seed: (Math.random() * 1e9) | 0 }, G.after);
+    root.querySelector('#resign').onclick = leaveMatch;
+  },
+};
+function togglePause() {
+  if (!G.started) return;
+  if (currentScreen === 'pause') { showScreen(null); G.paused = false; }
+  else { if (!G.net) G.paused = true; showScreen('pause'); }
+}

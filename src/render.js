@@ -1,0 +1,247 @@
+// ============================================================================
+// WebGPU renderer. Reads scene buffers filled by the game; knows no game rules.
+// ============================================================================
+const MAX_INSTANCES = 16000, MAX_SPRITES = 70000, MAX_SHIELDS = 500, MAX_LIGHTS = 32;
+const INST_FLOATS = 24, SPRITE_FLOATS = 12, SHIELD_FLOATS = 12;
+const LIGHT_BASE = 56, FRAME_FLOATS = LIGHT_BASE + MAX_LIGHTS * 8;
+const HDR = 'rgba16float';
+
+// what each quality level costs
+const QUALITY = {
+  low: { level: 0, scale: 0.75, maxWidth: 1280, samples: 1, bloom: 4, sky: 1024, planet: 1024, sprites: 16000, particles: 0.35, shields: 80, lodPx: 26, rocks: 0.35 },
+  medium: { level: 1, scale: 0.9, maxWidth: 1920, samples: 1, bloom: 5, sky: 2048, planet: 1536, sprites: 36000, particles: 0.65, shields: 200, lodPx: 18, rocks: 0.65 },
+  high: { level: 2, scale: 1.0, maxWidth: 2560, samples: 4, bloom: 6, sky: 4096, planet: 2048, sprites: MAX_SPRITES, particles: 1.0, shields: MAX_SHIELDS, lodPx: 13, rocks: 1.0 },
+};
+
+// backdrop of each environment
+const ENVIRONMENTS = {
+  azure: { theme: 0, sun: [0.55, 0.62, -0.56], sunColor: [2.15, 1.9, 1.7], planet: [-560, -1150, -760, 450], atmosphere: [0.16, 0.42, 1.0, 0.1], ring: [0, 0], moon: [700, -900, -1400, 90], sky: 0.23 },
+  ringed: { theme: 1, sun: [-0.62, 0.55, -0.56], sunColor: [2.1, 1.9, 1.7], planet: [650, -1500, -1000, 520], atmosphere: [0.75, 0.55, 0.32, 0.06], ring: [1.28, 2.25], moon: [-600, -800, -900, 70], sky: 0.24 },
+  ember: { theme: 2, sun: [0.3, 0.45, -0.84], sunColor: [2.5, 1.45, 0.85], planet: [-700, -1200, 500, 500], atmosphere: [0.55, 0.17, 0.05, 0.07], ring: [0, 0], moon: [500, -700, -1200, 110], sky: 0.25 },
+  void: { theme: 3, sun: [-0.4, 0.68, 0.62], sunColor: [1.5, 1.75, 2.3], planet: [500, -1300, 650, 470], atmosphere: [0.45, 0.72, 1.0, 0.07], ring: [0, 0], moon: [-800, -1000, -600, 130], sky: 0.4 },
+};
+
+async function createRenderer(canvas, qualityName) {
+  if (!navigator.gpu) throw new Error('This game needs WebGPU. Open it in a current Chrome, Edge or Safari.');
+  const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+  if (!adapter) throw new Error('No graphics adapter is available for WebGPU.');
+  const device = await adapter.requestDevice();
+  const ctx = canvas.getContext('webgpu');
+  const format = navigator.gpu.getPreferredCanvasFormat();
+  ctx.configure({ device, format, alphaMode: 'opaque' });
+  const Q = QUALITY[qualityName] || QUALITY.high;
+  const SAMPLES = Q.samples;
+
+  const errors = [];
+  device.addEventListener('uncapturederror', (e) => { if (errors.length < 20) errors.push(e.error.message); console.error(e.error.message); });
+  device.pushErrorScope('validation');
+  device.lost.then((info) => {
+    if (info.reason === 'destroyed') return;
+    document.getElementById('error').textContent = 'The graphics device was reset. Reload the page to carry on.';
+  });
+
+  const buffer = (size, usage) => device.createBuffer({ size, usage: usage | GPUBufferUsage.COPY_DST });
+  const vertexBuffer = (data) => { const b = buffer(data.byteLength, GPUBufferUsage.VERTEX); device.queue.writeBuffer(b, 0, data); return b; };
+  const module = (code) => device.createShaderModule({ code });
+  const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'repeat' });
+  const clampSampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+
+  const frameData = new Float32Array(FRAME_FLOATS);
+  const frameBuffer = buffer(frameData.byteLength, GPUBufferUsage.UNIFORM);
+
+  // ---------------- textures baked per environment
+  const texture = (w, h, fmt) => device.createTexture({ size: [w, h], format: fmt, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT });
+  const textures = {
+    sky: texture(Q.sky, Q.sky / 2, HDR), ambient: texture(64, 32, HDR),
+    surface: texture(Q.planet, Q.planet / 2, 'rgba8unorm'), clouds: texture(Q.planet, Q.planet / 2, 'rgba8unorm'),
+  };
+  const bakeModule = module(WGSL_BAKE);
+  const bakeLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.FRAGMENT, buffer: {} }] });
+  const bakePipe = (entry, fmt) => device.createRenderPipeline({
+    layout: device.createPipelineLayout({ bindGroupLayouts: [bakeLayout] }),
+    vertex: { module: bakeModule, entryPoint: 'fullscreen' }, fragment: { module: bakeModule, entryPoint: entry, targets: [{ format: fmt }] },
+  });
+  const bakes = [['sky', bakePipe('sky', HDR)], ['ambient', bakePipe('sky', HDR)], ['surface', bakePipe('surface', 'rgba8unorm')], ['clouds', bakePipe('clouds', 'rgba8unorm')]];
+  const bakeBind = device.createBindGroup({ layout: bakeLayout, entries: [{ binding: 0, resource: { buffer: frameBuffer } }] });
+
+  let env = ENVIRONMENTS.azure;
+  function writeEnvironment() {
+    const s = env.sun, l = Math.hypot(...s);
+    frameData.set([s[0] / l, s[1] / l, s[2] / l, env.theme, ...env.sunColor, Q.level, ...env.planet, ...env.atmosphere, ...env.ring, env.sky, 0, ...env.moon], 32);
+  }
+  async function setEnvironment(name) {
+    env = ENVIRONMENTS[name] || ENVIRONMENTS.azure;
+    writeEnvironment();
+    device.queue.writeBuffer(frameBuffer, 0, frameData);
+    for (const [key, pipe] of bakes) {
+      // one texture per submit keeps weak graphics chips responsive
+      const enc = device.createCommandEncoder();
+      const pass = enc.beginRenderPass({ colorAttachments: [{ view: textures[key].createView(), loadOp: 'clear', storeOp: 'store' }] });
+      pass.setPipeline(pipe);
+      pass.setBindGroup(0, bakeBind);
+      pass.draw(3);
+      pass.end();
+      device.queue.submit([enc.finish()]);
+      await device.queue.onSubmittedWorkDone();
+    }
+  }
+
+  // ---------------- pipelines
+  const stages = GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT;
+  const layoutFor = (extra) => device.createBindGroupLayout({
+    entries: [{ binding: 0, visibility: stages, buffer: {} }, ...extra.map(([binding, kind]) => ({ binding, visibility: GPUShaderStage.FRAGMENT, [kind]: {} }))],
+  });
+  const skyLayout = layoutFor([[1, 'texture'], [2, 'sampler'], [3, 'texture'], [4, 'texture']]);
+  const meshLayout = layoutFor([[1, 'texture'], [2, 'sampler'], [3, 'texture']]);
+  const plainLayout = layoutFor([]);
+  const bind = (layout, list) => device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: frameBuffer } }, ...list] });
+  const view = (t) => t.createView();
+  const skyBind = bind(skyLayout, [{ binding: 1, resource: view(textures.sky) }, { binding: 2, resource: sampler }, { binding: 3, resource: view(textures.surface) }, { binding: 4, resource: view(textures.clouds) }]);
+  const meshBind = bind(meshLayout, [{ binding: 1, resource: view(textures.sky) }, { binding: 2, resource: sampler }, { binding: 3, resource: view(textures.ambient) }]);
+  const plainBind = bind(plainLayout, []);
+
+  const additive = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
+  const pipeline = (code, group, { buffers = [], vs = 'vs', fs = 'fs', depthWrite = true, depthCompare = 'less', blend, cull = 'none' } = {}) => {
+    const m = module(code);
+    return device.createRenderPipeline({
+      layout: device.createPipelineLayout({ bindGroupLayouts: [group] }),
+      vertex: { module: m, entryPoint: vs, buffers },
+      fragment: { module: m, entryPoint: fs, targets: [{ format: HDR, blend }] },
+      primitive: { topology: 'triangle-list', cullMode: cull },
+      depthStencil: { format: 'depth24plus', depthWriteEnabled: depthWrite, depthCompare },
+      multisample: { count: SAMPLES },
+    });
+  };
+  const attrs = (stride, stepMode, list) => ({ arrayStride: stride * 4, stepMode, attributes: list.map(([loc, off, n]) => ({ shaderLocation: loc, offset: off * 4, format: n === 1 ? 'float32' : `float32x${n}` })) });
+
+  const skyPipe = pipeline(WGSL_SKY, skyLayout, { vs: 'fullscreen', fs: 'sky', depthWrite: false, depthCompare: 'always' });
+  const meshPipe = pipeline(WGSL_MESH, meshLayout, {
+    buffers: [
+      attrs(7, 'vertex', [[0, 0, 3], [1, 3, 3], [2, 6, 1]]),
+      attrs(INST_FLOATS, 'instance', [[3, 0, 4], [4, 4, 4], [5, 8, 4], [6, 12, 4], [7, 16, 4], [8, 20, 4]]),
+    ],
+  });
+  const spritePipe = pipeline(WGSL_SPRITE, plainLayout, { buffers: [attrs(SPRITE_FLOATS, 'instance', [[0, 0, 4], [1, 4, 4], [2, 8, 4]])], depthWrite: false, blend: additive });
+  const shieldPipe = pipeline(WGSL_SHIELD, plainLayout, {
+    buffers: [attrs(3, 'vertex', [[0, 0, 3]]), attrs(SHIELD_FLOATS, 'instance', [[1, 0, 4], [2, 4, 4], [3, 8, 4]])],
+    depthWrite: false, blend: additive,
+  });
+
+  // ---------------- post chain
+  const post = module(WGSL_POST);
+  const postPipe = (entry, target, blend) => device.createRenderPipeline({
+    layout: 'auto', vertex: { module: post, entryPoint: 'fullscreen' }, fragment: { module: post, entryPoint: entry, targets: [{ format: target, blend }] },
+  });
+  const downPipe = postPipe('down', HDR), upPipe = postPipe('up', HDR, additive), finalPipe = postPipe('final_', format);
+
+  let targets = null;
+  function resize(w, h) {
+    if (targets && targets.w === w && targets.h === h) return;
+    if (targets) targets.textures.forEach((t) => t.destroy());
+    canvas.width = w; canvas.height = h;
+    const made = [];
+    const tex = (tw, th, fmt, usage, count = 1) => { const t = device.createTexture({ size: [tw, th], format: fmt, usage, sampleCount: count }); made.push(t); return t; };
+    const RT = GPUTextureUsage.RENDER_ATTACHMENT, TB = GPUTextureUsage.TEXTURE_BINDING;
+    const msaa = SAMPLES > 1 ? tex(w, h, HDR, RT, SAMPLES).createView() : null;
+    const depth = tex(w, h, 'depth24plus', RT, SAMPLES).createView();
+    const scene = tex(w, h, HDR, RT | TB).createView();
+    const mips = [];
+    for (let i = 1; i <= Q.bloom; i++) mips.push(tex(Math.max(1, w >> i), Math.max(1, h >> i), HDR, RT | TB).createView());
+    const group = (pipe, src, extra) => device.createBindGroup({
+      layout: pipe.getBindGroupLayout(0),
+      entries: [{ binding: 1, resource: src }, { binding: 2, resource: clampSampler }, ...(extra || [])],
+    });
+    targets = {
+      w, h, textures: made, msaa, depth, scene, mips,
+      down: mips.map((_, i) => group(downPipe, i ? mips[i - 1] : scene)),
+      up: mips.slice(1).map((m) => group(upPipe, m)),
+      final: group(finalPipe, scene, [{ binding: 0, resource: { buffer: frameBuffer } }, { binding: 3, resource: mips[0] }]),
+    };
+  }
+
+  // ---------------- scene data
+  const meshes = new Map();
+  const instanceBuffer = buffer(MAX_INSTANCES * INST_FLOATS * 4, GPUBufferUsage.VERTEX);
+  const spriteData = new Float32Array(MAX_SPRITES * SPRITE_FLOATS);
+  const spriteBuffer = buffer(spriteData.byteLength, GPUBufferUsage.VERTEX);
+  const shieldData = new Float32Array(MAX_SHIELDS * SHIELD_FLOATS);
+  const shieldBuffer = buffer(shieldData.byteLength, GPUBufferUsage.VERTEX);
+  const sphere = sphereMesh();
+  const sphereBuffer = vertexBuffer(sphere);
+
+  function addMesh(name, data, extra) {
+    const old = meshes.get(name);
+    if (old) old.buffer.destroy();
+    // instance storage grows as needed
+    meshes.set(name, { name, buffer: vertexBuffer(data), verts: data.length / 7, data: new Float32Array(16 * INST_FLOATS), count: 0, ...extra });
+  }
+
+  const scope = await device.popErrorScope();
+  if (scope) throw new Error(scope.message);
+
+  const full = (enc, view, pipe, group, loadOp = 'clear') => {
+    const pass = enc.beginRenderPass({ colorAttachments: [{ view, loadOp, storeOp: 'store' }] });
+    pass.setPipeline(pipe);
+    pass.setBindGroup(0, group);
+    pass.draw(3);
+    pass.end();
+  };
+
+  const stats = { triangles: 0, instances: 0 };
+  function draw(counts) {
+    writeEnvironment();
+    device.queue.writeBuffer(frameBuffer, 0, frameData);
+    let offset = 0;
+    stats.triangles = 0;
+    for (const m of meshes.values()) {
+      m.offset = offset;
+      m.draw = Math.min(m.count, MAX_INSTANCES - offset);
+      if (m.draw) device.queue.writeBuffer(instanceBuffer, offset * INST_FLOATS * 4, m.data, 0, m.draw * INST_FLOATS);
+      offset += m.draw;
+      stats.triangles += (m.draw * m.verts) / 3;
+    }
+    stats.instances = offset;
+    const sprites = Math.min(counts.sprites, Q.sprites), shields = Math.min(counts.shields, Q.shields);
+    if (sprites) device.queue.writeBuffer(spriteBuffer, 0, spriteData, 0, sprites * SPRITE_FLOATS);
+    if (shields) device.queue.writeBuffer(shieldBuffer, 0, shieldData, 0, shields * SHIELD_FLOATS);
+
+    const enc = device.createCommandEncoder();
+    const pass = enc.beginRenderPass({
+      colorAttachments: [SAMPLES > 1
+        ? { view: targets.msaa, resolveTarget: targets.scene, loadOp: 'clear', storeOp: 'discard' }
+        : { view: targets.scene, loadOp: 'clear', storeOp: 'store' }],
+      depthStencilAttachment: { view: targets.depth, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' },
+    });
+    pass.setPipeline(skyPipe);
+    pass.setBindGroup(0, skyBind);
+    pass.draw(3);
+    pass.setPipeline(meshPipe);
+    pass.setBindGroup(0, meshBind);
+    for (const m of meshes.values()) {
+      if (!m.draw) continue;
+      pass.setVertexBuffer(0, m.buffer);
+      pass.setVertexBuffer(1, instanceBuffer, m.offset * INST_FLOATS * 4);
+      pass.draw(m.verts, m.draw);
+    }
+    pass.setBindGroup(0, plainBind);
+    if (shields) {
+      pass.setPipeline(shieldPipe);
+      pass.setVertexBuffer(0, sphereBuffer);
+      pass.setVertexBuffer(1, shieldBuffer);
+      pass.draw(sphere.length / 3, shields);
+    }
+    if (sprites) {
+      pass.setPipeline(spritePipe);
+      pass.setVertexBuffer(0, spriteBuffer);
+      pass.draw(6, sprites);
+    }
+    pass.end();
+
+    for (let i = 0; i < targets.mips.length; i++) full(enc, targets.mips[i], downPipe, targets.down[i]);
+    for (let i = targets.mips.length - 2; i >= 0; i--) full(enc, targets.mips[i], upPipe, targets.up[i], 'load');
+    full(enc, ctx.getCurrentTexture().createView(), finalPipe, targets.final);
+    device.queue.submit([enc.finish()]);
+  }
+
+  return { device, errors, meshes, addMesh, frameData, spriteData, shieldData, resize, draw, setEnvironment, quality: Q, stats };
+}

@@ -1,0 +1,260 @@
+//! End-to-end checks that need no window: `starfall --selftest`.
+use crate::data::Data;
+use crate::editors::{clean_custom, clean_map, make_ship, Editors, ShipSpec};
+use crate::game::Match;
+use crate::menu::{draft, make_setup, Menu};
+use crate::net::{NetEvent, Session};
+use crate::scene::Camera;
+use crate::sim::{Action, Command, Mode, OrderKind, Setup, Sim, DT};
+use crate::store::Store;
+use crate::tutorial::{Tutorial, STEPS};
+use std::rc::Rc;
+use std::time::Duration;
+
+fn check(ok: bool, what: &str, failures: &mut Vec<String>) {
+    println!("{} {what}", if ok { "ok  " } else { "FAIL" });
+    if !ok {
+        failures.push(what.into());
+    }
+}
+
+fn run_for(m: &mut Match, seconds: f64, mut done: impl FnMut(&Match) -> bool) -> bool {
+    for _ in 0..(seconds / DT) as usize {
+        let commands: Vec<Command> = std::mem::take(&mut m.commands);
+        m.sim.step(&commands);
+        if done(m) {
+            return true;
+        }
+    }
+    false
+}
+
+fn tutorial(data: &Rc<Data>, failures: &mut Vec<String>) {
+    let mut m = Match::new(data.clone(), crate::tutorial::setup(data), None, true);
+    let mut cam = Camera::new();
+    m.aim_camera(&mut cam);
+    let mut t = Tutorial::start(&mut m, &cam);
+    let mine = |m: &Match, kind: &str| (0..m.sim.ships.len()).find(|&i| m.sim.ships[i].p == m.me && m.sim.base[m.sim.ships[i].ty].id == kind);
+    let fighters = |m: &Match| m.sim.ships.iter().filter(|s| s.p == m.me && s.def.u.role == "interceptor").map(|s| s.id).collect::<Vec<u32>>();
+    let build = |m: &mut Match, kind: &str| {
+        let ty = m.sim.type_of[kind];
+        let start = m.sim.setup.map.starts[m.me];
+        let gas = kind == "siphon";
+        let mut spots: Vec<(f64, f64)> = if kind == "extractor" || gas { m.sim.nodes.iter().filter(|n| n.gas == gas).map(|n| (n.x, n.z)).collect() } else { Vec::new() };
+        spots.sort_by(|a, b| (a.0 - start.x).hypot(a.1 - start.z).total_cmp(&(b.0 - start.x).hypot(b.1 - start.z)));
+        for r in [45.0, 60.0, 75.0, 90.0, 110.0] {
+            for k in 0..16 {
+                let a = k as f64 * 0.4;
+                spots.push((start.x + r * a.cos(), start.z + r * a.sin()));
+            }
+        }
+        if let Some((x, z)) = spots.into_iter().find(|&(x, z)| m.sim.placement(m.me, ty, x, z).ok) {
+            m.issue(Action::Build { kind: kind.into(), x, z });
+        }
+    };
+    let mut guard = 0;
+    while t.index < STEPS && guard < 40 {
+        guard += 1;
+        let step = t.index;
+        match step {
+            0 => cam.x += 100.0,
+            1 => {
+                let ids = fighters(&m);
+                m.select(&ids[..1], false);
+            }
+            2 => {
+                let at = m.sim.setup.map.starts[m.me];
+                m.order(OrderKind::Move, at.x + 60.0, at.z + 60.0, 0);
+            }
+            // fighters near a field let an extractor be placed there
+            3 => {
+                let at = t.mark(&m).unwrap();
+                let ids = fighters(&m);
+                m.select(&ids, false);
+                m.order(OrderKind::Move, at.0, at.1, 0);
+                run_for(&mut m, 14.0, |_| false);
+                build(&mut m, "extractor");
+            }
+            4 => build(&mut m, "shipyard"),
+            5 => {
+                if let Some(yard) = mine(&m, "shipyard") {
+                    let id = m.sim.ships[yard].id;
+                    let unit = m.sim.data.factions["concord"].units[0].clone();
+                    m.issue(Action::Produce { id, unit });
+                }
+            }
+            6 => {
+                let at = t.mark(&m).unwrap();
+                let ids = fighters(&m);
+                m.select(&ids, false);
+                m.order(OrderKind::Move, at.0, at.1, 0);
+            }
+            7 => build(&mut m, "lab"),
+            8 => {
+                for key in m.sim.data.upgrades.keys().cloned().collect::<Vec<_>>() {
+                    if !key.starts_with("doctrine_") && m.sim.next_research(m.me, &key).3.is_empty() {
+                        m.issue(Action::Research { key });
+                        break;
+                    }
+                }
+            }
+            9 => build(&mut m, "pdturret"),
+            10 => {
+                let at = m.sim.setup.map.starts[m.me];
+                m.issue(Action::Ability { x: at.x, z: at.z });
+            }
+            _ => {
+                let nexus = t.mark(&m).unwrap();
+                m.select_army();
+                m.order(OrderKind::AttackMove, nexus.0, nexus.1, 0);
+            }
+        }
+        // the program checks the step after every frame, so do the same here
+        let mut advanced = t.update(&mut m, &cam);
+        for _ in 0..(150.0 / DT) as usize {
+            if advanced {
+                break;
+            }
+            run_for(&mut m, DT, |_| false);
+            advanced = t.update(&mut m, &cam);
+        }
+        if !advanced {
+            break;
+        }
+    }
+    check(t.index >= STEPS, &format!("tutorial can be completed (reached step {} of {STEPS})", t.index.min(STEPS) + usize::from(t.index < STEPS)), failures);
+    run_for(&mut m, 2.0, |_| false);
+    check(m.check_end() == Some(true), "tutorial ends in victory", failures);
+}
+
+fn custom(data: &Rc<Data>, store: &Store, failures: &mut Vec<String>) {
+    let mut weapons = indexmap::IndexMap::new();
+    let mut w = data.weapons.values().next().unwrap().clone();
+    w.damage = 9999.0;
+    w.effects.pierce = true;
+    weapons.insert("w_abc123".to_string(), crate::editors::clean_weapon(&w));
+    check(weapons["w_abc123"].damage == 400.0, "an over-strong weapon is held to the limit", failures);
+    let spec = ShipSpec { name: "Test".into(), faction: "concord".into(), role: "interceptor".into(), guns: vec!["w_abc123".into(); 8], ..ShipSpec::default() };
+    let mut ship = make_ship(data, &spec, &weapons);
+    ship.model = "s_abc123".into();
+    let mut c = crate::sim::Custom::default();
+    c.weapons = weapons;
+    c.ships.insert("s_abc123".into(), ship);
+    let cleaned = clean_custom(data, &c);
+    let again = clean_custom(data, &cleaned);
+    check(serde_json::to_string(&cleaned).unwrap() == serde_json::to_string(&again).unwrap(), "cleaning custom content twice changes nothing", failures);
+    let mut d = draft(data, store, "selftest");
+    d.slots[0].control = "ai".into();
+    let mut setup = make_setup(data, store, &d, Mode::War);
+    setup.custom = cleaned;
+    let mut sim = Sim::new(data.clone(), setup);
+    let ty = sim.type_of["s_abc123"];
+    sim.spawn(0, ty, 0.0, 0.0, 0.0);
+    sim.spawn(1, sim.type_of["needle"], 30.0, 0.0, 0.0);
+    for _ in 0..300 {
+        sim.step(&[]);
+    }
+    check(sim.ships.iter().all(|s| s.x.is_finite() && s.hull.is_finite()), "a custom ship fights without breaking the simulation", failures);
+    let map = clean_map(&data.maps["maelstrom"]);
+    check(map.starts.len() == 8 && map.nodes.len() == data.maps["maelstrom"].nodes.len(), "a built-in map survives cleaning", failures);
+    let _ = Editors::new(data.clone(), store.clone());
+}
+
+/// run sessions until a condition holds
+fn pump(data: &Data, menu: &Menu, sessions: &mut [Session], events: &mut Vec<NetEvent>, mut until: impl FnMut(&[Session], &[NetEvent]) -> bool) -> bool {
+    for _ in 0..600 {
+        for s in sessions.iter_mut() {
+            events.extend(s.poll(data, menu));
+        }
+        if until(sessions, events) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    false
+}
+
+fn online(data: &Rc<Data>, store: &Store, failures: &mut Vec<String>) {
+    let menu = Menu { data: data.clone(), store: store.clone(), drafts: [None, None], warning: String::new() };
+    let host = match Session::host_on("127.0.0.1", data, &menu, "Host", 47777) {
+        Ok(s) => s,
+        Err(e) => return check(false, &e, failures),
+    };
+    let mut sessions = vec![host, Session::join("Guest", "127.0.0.1:47777"), Session::join("Third", "127.0.0.1:47777")];
+    let mut events = Vec::new();
+    // the default map has two places, so the third player must be turned away
+    let refused = pump(data, &menu, &mut sessions, &mut events, |s, _| s[1..].iter().any(|g| g.status.starts_with("Refused")));
+    check(refused, "a full lobby turns the extra player away", failures);
+    if sessions[1].status.starts_with("Refused") {
+        sessions.swap(1, 2);
+    }
+    sessions.truncate(2);
+    sessions[1].chat("hello from the guest");
+    pump(data, &menu, &mut sessions, &mut events, |_, _| false);
+
+    let mut d = draft(data, store, "skirmish");
+    d.slots[0].control = "human".into();
+    d.slots[1].control = "net".into();
+    let setup = make_setup(data, store, &d, Mode::War);
+    let Some(host_setup) = sessions[0].start(data, setup) else { return check(false, "the host can start", failures) };
+    events.clear();
+    let started = pump(data, &menu, &mut sessions, &mut events, |_, e| !e.is_empty());
+    check(started, "the guest receives the match", failures);
+    let Some(NetEvent::Start { setup: guest_setup, me }) = events.pop() else { return };
+    let mut sims = [Sim::new(data.clone(), host_setup), Sim::new(data.clone(), *guest_setup)];
+    sessions[1].loaded();
+    let players = [0, me];
+    let mut marks: [Vec<(u64, u32)>; 2] = Default::default();
+    // thirty seconds of play with orders from both sides
+    for frame in 0..1800 {
+        if frame % 200 == 100 {
+            for (k, s) in sessions.iter_mut().enumerate() {
+                let p = players[k];
+                let ids: Vec<u32> = sims[k].ships.iter().filter(|x| x.p == p && !x.def.structure).map(|x| x.id).collect();
+                let at = if frame < 900 { (0.0, 80.0) } else { (0.0, -80.0) };
+                s.issue(Command { p, action: Action::AttackMove { ids, x: at.0, z: at.1 } });
+                let start = sims[k].setup.map.starts[p];
+                s.issue(Command { p, action: Action::Ability { x: start.x, z: start.z } });
+            }
+        }
+        for k in 0..2 {
+            events.extend(sessions[k].poll(data, &menu));
+            let sim = &mut sims[k];
+            let marks = &mut marks[k];
+            sessions[k].advance(1.0 / 60.0, |commands, _| {
+                sim.step(commands);
+                if sim.tick % 90 == 0 {
+                    marks.push((sim.tick, sim.hash()));
+                }
+                sim.hash()
+            });
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let shared = marks[0].iter().zip(&marks[1]).count();
+    let same = marks[0].iter().zip(&marks[1]).all(|(a, b)| a == b);
+    check(shared >= 5 && same, &format!("host and guest stay identical ({shared} checkpoints, ticks {} and {})", sims[0].tick, sims[1].tick), failures);
+    // drop the guest: the host should have them resign
+    sessions.truncate(1);
+    for _ in 0..200 {
+        events.extend(sessions[0].poll(data, &menu));
+        sessions[0].advance(1.0 / 60.0, |commands, _| {
+            sims[0].step(commands);
+            sims[0].hash()
+        });
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    check(!sims[0].players[me].alive, "a player who disconnects is removed from the match", failures);
+}
+
+pub fn run() {
+    let data = Rc::new(Data::load());
+    let store = Store::open();
+    let mut failures = Vec::new();
+    tutorial(&data, &mut failures);
+    custom(&data, &store, &mut failures);
+    online(&data, &store, &mut failures);
+    let _: Option<Setup> = None;
+    println!("{}", if failures.is_empty() { "all checks passed".to_string() } else { format!("{} failed", failures.len()) });
+    std::process::exit(i32::from(!failures.is_empty()));
+}
