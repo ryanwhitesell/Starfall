@@ -1,4 +1,4 @@
-//! Online play without a game server (port of net.js, over plain TCP instead of WebRTC).
+//! Online play without a game server (port of net.js, over UDP; see udp.rs).
 //!
 //! One player hosts; the others connect to the host's address. Everyone runs the same
 //! simulation and only commands travel, in turns of 3 steps that the host puts in order.
@@ -9,17 +9,12 @@ use crate::sim::{Action, Command, Mode, Setup, DT};
 use egui::{Align2, Color32, RichText};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs, UdpSocket};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{channel, Receiver, Sender};
-use std::sync::Arc;
+use crate::udp::{Endpoint, Link};
 use std::time::{Duration, Instant};
 
 pub const PORT: u16 = 7777;
 const TURN: u32 = 3; // simulation steps per turn (100 ms)
 const MAX_AHEAD: u64 = 25; // turns the host may run ahead of the slowest player
-const MAX_MESSAGE: u64 = 2_000_000;
 
 /// players must run the same rules and content
 pub fn version() -> String {
@@ -54,9 +49,7 @@ enum Msg {
 }
 
 struct Peer {
-    stream: TcpStream,
-    send: Sender<String>,
-    receive: Receiver<Option<Msg>>,
+    link: Link,
     slot: Option<usize>,
     acked: u64,
     ready: bool,
@@ -65,97 +58,14 @@ struct Peer {
 }
 
 impl Peer {
-    fn new(stream: TcpStream) -> Option<Peer> {
-        stream.set_nodelay(true).ok()?;
-        stream.set_nonblocking(false).ok()?;
-        let (send, outbox) = channel::<String>();
-        let mut writer = stream.try_clone().ok()?;
-        writer.set_write_timeout(Some(Duration::from_secs(10))).ok()?;
-        std::thread::spawn(move || {
-            for line in outbox {
-                if writer.write_all(line.as_bytes()).is_err() {
-                    break;
-                }
-            }
-        });
-        let (inbox, receive) = channel();
-        let reader = stream.try_clone().ok()?;
-        std::thread::spawn(move || {
-            let mut reader = BufReader::new(reader);
-            loop {
-                let mut line = String::new();
-                // a limit, so that a faulty or hostile peer cannot use up all memory
-                match (&mut reader).take(MAX_MESSAGE).read_line(&mut line) {
-                    Ok(n) if n > 0 && line.ends_with('\n') => {
-                        if let Ok(msg) = serde_json::from_str(&line) {
-                            if inbox.send(Some(msg)).is_err() {
-                                break;
-                            }
-                        }
-                    }
-                    _ => {
-                        let _ = inbox.send(None);
-                        break;
-                    }
-                }
-            }
-        });
-        Some(Peer { stream, send, receive, slot: None, acked: 0, ready: false, ping: 0.0, gone: false })
+    fn new(link: Link) -> Peer {
+        Peer { link, slot: None, acked: 0, ready: false, ping: 0.0, gone: false }
     }
     fn send(&self, msg: &Msg) {
-        if let Ok(mut line) = serde_json::to_string(msg) {
-            line.push('\n');
-            let _ = self.send.send(line);
+        if let Ok(text) = serde_json::to_string(msg) {
+            let _ = self.link.send.send(text);
         }
     }
-}
-impl Drop for Peer {
-    fn drop(&mut self) {
-        let _ = self.stream.shutdown(Shutdown::Both);
-    }
-}
-
-struct Listener {
-    incoming: Receiver<TcpStream>,
-    stop: Arc<AtomicBool>,
-}
-impl Drop for Listener {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
-    }
-}
-
-fn listen(bind: &str, port: u16) -> Result<Listener, String> {
-    let socket = TcpListener::bind((bind, port)).map_err(|e| format!("Cannot host on port {port}: {e}"))?;
-    socket.set_nonblocking(true).map_err(|e| e.to_string())?;
-    let (found, incoming) = channel();
-    let stop = Arc::new(AtomicBool::new(false));
-    let flag = stop.clone();
-    std::thread::spawn(move || {
-        while !flag.load(Ordering::Relaxed) {
-            match socket.accept() {
-                Ok((stream, _)) => {
-                    if found.send(stream).is_err() {
-                        break;
-                    }
-                }
-                Err(_) => std::thread::sleep(Duration::from_millis(60)),
-            }
-        }
-    });
-    Ok(Listener { incoming, stop })
-}
-
-/// this computer's address on the local network
-fn local_address() -> String {
-    // "connecting" a UDP socket sends nothing; it only picks the interface that would be used
-    UdpSocket::bind("0.0.0.0:0")
-        .and_then(|s| {
-            s.connect("10.255.255.255:1")?;
-            s.local_addr()
-        })
-        .map(|a| a.ip().to_string())
-        .unwrap_or_else(|_| "unknown (see Windows network settings)".into())
 }
 
 pub struct ChatLine {
@@ -184,9 +94,11 @@ pub struct Session {
     chat: Vec<ChatLine>,
     chat_input: String,
     peers: Vec<Peer>,
-    listener: Option<Listener>,
-    connecting: Option<Receiver<Result<TcpStream, String>>>,
-    address: String,
+    endpoint: Option<Endpoint>,
+    /// a guest still waiting for the host to answer
+    calling: bool,
+    /// what the host has typed to let a friend in
+    invite: String,
     // in-match state
     turn: u64,
     tick_in_turn: u32,
@@ -268,7 +180,7 @@ impl Session {
         Self::host_on("0.0.0.0", data, menu, name, port)
     }
     pub fn host_on(bind: &str, data: &Data, menu: &Menu, name: &str, port: u16) -> Result<Session, String> {
-        let listener = listen(bind, port)?;
+        let endpoint = Endpoint::host(bind, port)?;
         let mut d = draft(data, &menu.store, "skirmish");
         for (i, s) in d.slots.iter_mut().enumerate() {
             if i == 0 {
@@ -279,22 +191,15 @@ impl Session {
                 s.name.clear();
             }
         }
-        Ok(Session { host: true, name: clean_name(name), lobby: Some(d), listener: Some(listener), address: format!("{}:{port}", local_address()), born: Some(Instant::now()), ..Session::default() })
+        Ok(Session { host: true, name: clean_name(name), lobby: Some(d), endpoint: Some(endpoint), born: Some(Instant::now()), ..Session::default() })
     }
 
     pub fn join(name: &str, address: &str) -> Session {
-        let address = address.trim().to_string();
-        let full = if address.contains(':') { address.clone() } else { format!("{address}:{PORT}") };
-        let (done, connecting) = channel();
-        std::thread::spawn(move || {
-            let result = full
-                .to_socket_addrs()
-                .map_err(|e| format!("That address was not understood: {e}"))
-                .and_then(|mut a| a.next().ok_or_else(|| "That address was not found.".to_string()))
-                .and_then(|a| TcpStream::connect_timeout(&a, Duration::from_secs(8)).map_err(|e| format!("Could not connect: {e}")));
-            let _ = done.send(result);
-        });
-        Session { name: clean_name(name), connecting: Some(connecting), status: "Connecting…".into(), born: Some(Instant::now()), ..Session::default() }
+        let base = Session { name: clean_name(name), born: Some(Instant::now()), ..Session::default() };
+        match Endpoint::call(address, PORT) {
+            Ok(endpoint) => Session { endpoint: Some(endpoint), calling: true, status: "Connecting…".into(), ..base },
+            Err(e) => Session { status: e, ..base },
+        }
     }
 
     fn now(&self) -> f64 {
@@ -360,33 +265,32 @@ impl Session {
     /// read everything that has arrived
     pub fn poll(&mut self, data: &Data, menu: &Menu) -> Vec<NetEvent> {
         let mut events = Vec::new();
-        // a guest's connection attempt finishing
-        if let Some(rx) = &self.connecting {
-            if let Ok(result) = rx.try_recv() {
-                self.connecting = None;
-                match result.and_then(|s| Peer::new(s).ok_or_else(|| "Could not set up the connection.".to_string())) {
-                    Ok(peer) => {
+        // new connections: players knocking on the host, or the host answering a guest
+        while let Some(result) = self.endpoint.as_ref().and_then(|e| e.links.try_recv().ok()) {
+            match result {
+                Ok(link) => {
+                    let peer = Peer::new(link);
+                    if !self.host {
+                        self.calling = false;
                         peer.send(&Msg::Hello { name: self.name.clone(), version: version() });
-                        self.peers.push(peer);
                         self.status = "Connected. Waiting for the host to start.".into();
                     }
-                    Err(e) => self.status = e,
+                    self.peers.push(peer);
                 }
-            }
-        }
-        // new players knocking
-        while let Some(stream) = self.listener.as_ref().and_then(|l| l.incoming.try_recv().ok()) {
-            if self.peers.len() < 16 {
-                self.peers.extend(Peer::new(stream));
+                Err(e) => {
+                    self.calling = false;
+                    self.status = e;
+                }
             }
         }
         let mut changed = false;
         for i in 0..self.peers.len() {
-            while let Ok(incoming) = self.peers[i].receive.try_recv() {
-                let Some(msg) = incoming else {
+            while let Ok(incoming) = self.peers[i].link.receive.try_recv() {
+                let Some(text) = incoming else {
                     self.peers[i].gone = true;
                     break;
                 };
+                let Ok(msg) = serde_json::from_str::<Msg>(&text) else { continue };
                 if self.host {
                     changed |= self.from_guest(data, i, msg);
                 } else {
@@ -536,7 +440,9 @@ impl Session {
         let setup = clean_setup(data, setup)?;
         self.begin();
         self.me = 0;
-        self.listener = None;
+        if let Some(e) = &self.endpoint {
+            e.close();
+        }
         for peer in &mut self.peers {
             peer.ready = false;
             peer.acked = 0;
@@ -676,10 +582,10 @@ pub fn screen(ctx: &egui::Context, session: &mut Option<Session>, form: &mut Onl
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 ui.label("Host's address");
-                ui.add(egui::TextEdit::singleline(&mut form.address).hint_text("192.168.1.20:7777"));
+                ui.add(egui::TextEdit::singleline(&mut form.address).hint_text("192.168.1.20:7777").desired_width(220.0));
                 join = ui.button("Join").clicked();
             });
-            ui.label(RichText::new(format!("On the same network this works as it is. Over the internet the host has to forward TCP port {PORT} on their router, or both players can use a private network tool. Windows may ask the host to allow the connection.")).small().weak());
+            ui.label(RichText::new("Type the address the host gives you and press Join. If it does not connect within a few seconds, send the host your address, shown on the next screen, so they can let you in. No router settings are needed.").small().weak());
             if !form.error.is_empty() {
                 ui.colored_label(red, &form.error);
             }
@@ -706,11 +612,46 @@ pub fn screen(ctx: &egui::Context, session: &mut Option<Session>, form: &mut Onl
     let maps = crate::menu::all_maps(&data, &menu.store);
     panel(ctx, "lobby", 820.0, |ui| {
         title(ui, if s.host { "Host a match" } else { "Lobby" });
+        let addresses = s.endpoint.as_ref().map(|e| e.addresses()).unwrap_or_default();
+        let address_row = |ui: &mut egui::Ui, label: &str, value: Option<&str>| {
+            ui.horizontal(|ui| {
+                ui.label(label);
+                match value {
+                    Some(v) => {
+                        ui.strong(v);
+                        if ui.small_button("Copy").clicked() {
+                            ui.ctx().copy_text(v.to_string());
+                        }
+                    }
+                    None => {
+                        ui.label(RichText::new("finding it…").weak());
+                    }
+                }
+            });
+        };
+        if !s.host && s.calling {
+            ui.label("Calling the host. If nothing happens within a few seconds, send the host one of these:");
+            address_row(ui, "Over the internet:", addresses.public.as_deref());
+            address_row(ui, "Same network:", Some(&addresses.local));
+        }
         if s.host {
-            ui.label(format!("Friends on your network join with this address: {}", s.address));
-            if ui.small_button("Copy address").clicked() {
-                ui.ctx().copy_text(s.address.clone());
-            }
+            address_row(ui, "Friends over the internet join with:", addresses.public.as_deref());
+            address_row(ui, "Friends on your network join with:", Some(&addresses.local));
+            ui.horizontal(|ui| {
+                ui.label("A friend cannot get in? Paste their address:");
+                ui.add(egui::TextEdit::singleline(&mut s.invite).hint_text("203.0.113.5:51234").desired_width(190.0));
+                if ui.button("Let them in").clicked() {
+                    if let Some(e) = &s.endpoint {
+                        match e.invite(&s.invite) {
+                            Ok(()) => {
+                                s.status = "Opening the way for them. They should appear within a few seconds.".into();
+                                s.invite.clear();
+                            }
+                            Err(why) => s.status = why,
+                        }
+                    }
+                }
+            });
             if let Some(d) = &mut s.lobby {
                 let before = serde_json::to_string(d).unwrap_or_default();
                 if let Some(id) = menu.map_and_cap(ui, d, &maps) {
@@ -748,7 +689,7 @@ pub fn screen(ctx: &egui::Context, session: &mut Option<Session>, form: &mut Onl
             let mut pick = None;
             egui::Grid::new("lobby").num_columns(4).spacing([12.0, 4.0]).show(ui, |ui| {
                 for (i, slot) in d.slots.iter().enumerate() {
-                    ui.colored_label(color32(PLAYER_COLORS[slot.color].css), "●");
+                    ui.colored_label(color32(PLAYER_COLORS[slot.color].css), PLAYER_COLORS[slot.color].name);
                     ui.label(match slot.control.as_str() {
                         "net" | "human" => slot.name.clone(),
                         "ai" => format!("AI {}", slot.level),

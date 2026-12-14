@@ -217,9 +217,18 @@ async function openPreview(custom, env = 'void') {
   G.me = 0;
   await prepare({ mode: 'range', map, seed: 7, cap: 500, custom, players });
 }
+// the camera is placed when an editor is first opened; after that it stays where you put it
+let framed = null;
+function frameCamera(editor, size, place) {
+  if (framed?.editor !== editor) Object.assign(cam, place);
+  // a much bigger or smaller class of ship: same angle, pulled back or moved in to match
+  else if (editor === 'ships' && framed.size !== size) cam.dist = cam.wantDist = cam.wantDist * (size / framed.size);
+  framed = { editor, size };
+}
 function closePreview() {
   if (!G.preview) return;
   G.preview = false;
+  framed = null;
   view.shift = 0;
   menuBattle();
 }
@@ -246,7 +255,7 @@ function firingRange() {
     sim.spawn(1, 's_mid', reach / 2 - 6, -16, Math.PI);
     rangeInfo = { start: 0, last: 3e6, total: 0, time: 0 };
     view.shift = -0.42;
-    Object.assign(cam, { x: 0, z: 0, yaw: -Math.PI / 2, pitch: 0.7, dist: reach * 1.6 + 40, wantDist: reach * 1.6 + 40 });
+    frameCamera('weapons', 0, { x: 0, z: 0, yaw: -Math.PI / 2, pitch: 0.7, dist: reach * 1.6 + 40, wantDist: reach * 1.6 + 40 });
   });
 }
 // damage per second actually landing on the targets
@@ -345,7 +354,7 @@ function showShip() {
     addShipMesh('s_view', customModel(ship.design, ship.radius), ship.radius);
     G.sim.spawn(0, 's_view', 0, 0, 0);
     view.shift = -0.42;
-    Object.assign(cam, { x: 0, z: 0, yaw: -2.3, pitch: 0.55, dist: ship.radius * 6 + 4, wantDist: ship.radius * 6 + 4 });
+    frameCamera('ships', ship.radius * 6 + 4, { x: 0, z: 0, yaw: -2.3, pitch: 0.55, dist: ship.radius * 6 + 4, wantDist: ship.radius * 6 + 4 });
   });
 }
 

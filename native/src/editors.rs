@@ -486,6 +486,8 @@ pub struct Editors {
     dragging: Option<usize>,
     share: String,
     preview: Option<Preview>,
+    /// which editor the camera was last placed for, and how far back
+    framed: Option<(Preview, f64)>,
     /// the preview scene needs building again, after this long
     rebuild: Option<(Preview, f64)>,
     range: Option<RangeInfo>,
@@ -497,7 +499,7 @@ pub struct Editors {
 
 impl Editors {
     pub fn new(data: Rc<Data>, store: Store) -> Editors {
-        Editors { data, store, weapon: None, weapon_id: None, ship: None, ship_id: None, map: None, map_tool: "alloy", symmetry: 2, galaxy: None, galaxy_pick: 0, galaxy_mode: "move", dragging: None, share: String::new(), preview: None, rebuild: None, range: None, dps: String::new(), invading: None, bonus: 0.0 }
+        Editors { data, store, weapon: None, weapon_id: None, ship: None, ship_id: None, map: None, map_tool: "alloy", symmetry: 2, galaxy: None, galaxy_pick: 0, galaxy_mode: "move", dragging: None, share: String::new(), preview: None, framed: None, rebuild: None, range: None, dps: String::new(), invading: None, bonus: 0.0 }
     }
 
     fn custom(&self) -> Custom {
@@ -629,17 +631,36 @@ impl Editors {
                 }
                 self.range = Some(RangeInfo { last: 3e6, total: 0.0, time: 0.0 });
                 self.dps = "Measuring…".into();
-                (cam.x, cam.z, cam.yaw, cam.pitch, cam.shift) = (0.0, 0.0, -pi / 2.0, 0.7, -0.42);
-                cam.dist = reach * 1.6 + 40.0;
-                cam.want_dist = cam.dist;
+                cam.shift = -0.42;
+                // the camera is placed when the editor is opened, then left where you put it
+                if self.framed.map(|f| f.0) != Some(Preview::Weapons) {
+                    (cam.x, cam.z, cam.yaw, cam.pitch) = (0.0, 0.0, -pi / 2.0, 0.7);
+                    cam.dist = reach * 1.6 + 40.0;
+                    cam.want_dist = cam.dist;
+                }
+                self.framed = Some((Preview::Weapons, 0.0));
             }
             Some(Preview::Ships) => {
                 let ty = m.sim.type_of["s_view"];
                 m.sim.spawn(0, ty, 0.0, 0.0, 0.0);
                 let radius = m.sim.base[ty].unit.radius;
-                (cam.x, cam.z, cam.yaw, cam.pitch, cam.shift) = (0.0, 0.0, -2.3, 0.55, -0.42);
-                cam.dist = radius * 6.0 + 4.0;
-                cam.want_dist = cam.dist;
+                cam.shift = -0.42;
+                let size = radius * 6.0 + 4.0;
+                match self.framed {
+                    // a much bigger or smaller class of ship: same angle, pulled back or moved in to match
+                    Some((Preview::Ships, before)) => {
+                        if before != size {
+                            cam.want_dist *= size / before;
+                            cam.dist = cam.want_dist;
+                        }
+                    }
+                    _ => {
+                        (cam.x, cam.z, cam.yaw, cam.pitch) = (0.0, 0.0, -2.3, 0.55);
+                        cam.dist = size;
+                        cam.want_dist = size;
+                    }
+                }
+                self.framed = Some((Preview::Ships, size));
                 self.range = None;
             }
             None => {}
@@ -651,6 +672,7 @@ impl Editors {
             self.preview = None;
             self.rebuild = None;
             self.range = None;
+            self.framed = None;
             return true;
         }
         false

@@ -176,6 +176,8 @@ fn pump(data: &Data, menu: &Menu, sessions: &mut [Session], events: &mut Vec<Net
 
 fn online(data: &Rc<Data>, store: &Store, failures: &mut Vec<String>) {
     let menu = Menu { data: data.clone(), store: store.clone(), drafts: [None, None], warning: String::new() };
+    // one packet in five is thrown away, as on a poor connection
+    crate::udp::LOSS.store(20, std::sync::atomic::Ordering::Relaxed);
     let host = match Session::host_on("127.0.0.1", data, &menu, "Host", 47777) {
         Ok(s) => s,
         Err(e) => return check(false, &e, failures),
@@ -229,7 +231,8 @@ fn online(data: &Rc<Data>, store: &Store, failures: &mut Vec<String>) {
                 sim.hash()
             });
         }
-        std::thread::sleep(Duration::from_millis(1));
+        // paced like a real match, so that a lost packet has time to be sent again
+        std::thread::sleep(Duration::from_millis(14));
     }
     let shared = marks[0].iter().zip(&marks[1]).count();
     let same = marks[0].iter().zip(&marks[1]).all(|(a, b)| a == b);

@@ -200,7 +200,7 @@ impl Menu {
         egui::Grid::new("slots").num_columns(5).spacing([10.0, 5.0]).show(ui, |ui| {
             for (i, s) in d.slots.iter_mut().enumerate() {
                 let color = &PLAYER_COLORS[s.color.min(7)];
-                ui.colored_label(color32(color.css), format!("● {}", color.name));
+                ui.colored_label(color32(color.css), color.name);
                 if s.control == "human" || s.control == "net" {
                     let name = if !s.name.is_empty() { s.name.clone() } else if i == 0 { "You".into() } else { "Player".into() };
                     ui.strong(name);

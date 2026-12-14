@@ -389,6 +389,11 @@ impl Shell {
             "ships" => self.screen = Screen::Ships,
             "maps" => self.screen = Screen::Maps,
             "galaxy" => self.screen = Screen::Galaxy,
+            // host a lobby straight away, to check the addresses shown
+            "host" => {
+                self.screen = Screen::Online;
+                self.net = Session::host(&self.data, &self.menu, "Host", crate::net::PORT).ok();
+            }
             "online" => self.screen = Screen::Online,
             _ => {}
         }

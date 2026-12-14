@@ -79,7 +79,7 @@ Graphics start on Low or Medium on touch devices and can be changed in Settings.
 
 `Starfall Reach.exe` follows the same rules as the browser game, down to identical results from the same commands, and reads the same data files.
 
-- **Online play is over plain TCP** (port 7777), not WebRTC. One player hosts and gives the others their address. On the same network that is all it takes; over the internet the host must forward the port, or both sides can use a private network tool. It cannot connect to the browser version.
+- **Online play is over UDP** (the host listens on port 7777), with its own resending of lost packets. No router settings are needed: the guest types the host's address and, if that does not connect, gives the host the address shown while connecting, which the host pastes into "Let them in". For internet matches both players' computers ask Google's public STUN server what their address looks like from outside. A few strict routers and mobile networks still block this; a private network tool works there. Windows may ask to allow the game through its firewall. It cannot connect to the browser version.
 - **Saved creations are separate.** Use Export and Import to move weapons, ships, maps and galaxies between the two.
 
 The source is in `native/`. After changing data or code:
