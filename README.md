@@ -55,6 +55,20 @@ The ship builder has ten hulls, nine wing sets, bolt-on prows and fins, spines a
 
 The weapon creator can set a firing arc and burst rhythm, specialise a gun against fighters, capital ships or structures, and add jamming, shield drain or shots that pass through targets.
 
+## Linux (CachyOS and other Arch-based systems)
+
+The native version also builds for Linux. Get the project, then run the script:
+
+```bash
+git clone https://github.com/ryanwhitesell/Starfall.git
+cd Starfall
+bash scripts/install-linux.sh
+```
+
+It installs the build tools with `pacman`, builds the game, installs it to `~/.local/opt/starfall` and adds it to the application menu. It needs a graphics driver with Vulkan. To update, run `git pull` and then the script again.
+
+Linux and Windows players can play each other when both are built from the same version of the project.
+
 ## Changing the models
 
 Ship and base shapes are written once, in `src/meshes.js` and `src/structures.js`. After changing them, run `python tools/export_models.py` (needs Chrome) so the Windows version picks them up, then rebuild both.
@@ -69,7 +83,12 @@ Mouse and keyboard controls are listed in the game (`/` shows them). On a touchs
 
 ## Online play
 
-One player chooses **Host a match**, makes an invite code for each friend and sends it by any messenger. The friend chooses **Join a match**, pastes it, and sends back a reply code. Choose "Over the internet" unless everyone is on the same network; that option asks Google's public STUN server for your address. Very strict networks can block direct connections.
+Both versions play by IP address, with up to 8 players and in-game chat. There is no game server.
+
+- **Windows and Linux program:** one player chooses Host, the others type the host's address and Join. See below for the details.
+- **Browser (`starfall.html`):** a web page cannot accept connections, so the host also runs `Starfall Reach.exe`, chooses Online multiplayer and **Start the browser relay**, then opens `starfall.html` on the same computer and chooses Host. Friends open their own copy of `starfall.html`, type the host's IP address and Join. Everyone needs the same version of the file. On the same network that is all; over the internet the host has to forward TCP port 7777 on their router.
+
+The program and the browser game cannot play each other.
 
 ## Tablets
 

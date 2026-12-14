@@ -558,6 +558,10 @@ pub struct OnlineForm {
     pub name: String,
     pub address: String,
     pub error: String,
+    /// lets browser players join by IP address while it runs
+    relay: Option<crate::relay::Relay>,
+    /// asked for this computer's addresses, to show them beside the relay
+    lookup: Option<Endpoint>,
 }
 
 /// the online screens: choose, lobby
@@ -586,6 +590,43 @@ pub fn screen(ctx: &egui::Context, session: &mut Option<Session>, form: &mut Onl
                 join = ui.button("Join").clicked();
             });
             ui.label(RichText::new("Type the address the host gives you and press Join. If it does not connect within a few seconds, send the host your address, shown on the next screen, so they can let you in. No router settings are needed.").small().weak());
+            ui.separator();
+            ui.strong("Browser players (starfall.html)");
+            if form.relay.is_none() {
+                ui.label("A web page cannot accept connections by itself. Start the relay here and browser players can join by your IP address.");
+                if ui.button("Start the browser relay").clicked() {
+                    match crate::relay::start(PORT) {
+                        Ok(r) => {
+                            form.relay = Some(r);
+                            form.lookup = Endpoint::host("0.0.0.0", 0).ok();
+                            form.error.clear();
+                        }
+                        Err(e) => form.error = e,
+                    }
+                }
+            } else {
+                ui.label("Relay running. On this computer, open starfall.html and choose Host. Friends choose Join and type:");
+                let found = form.lookup.as_ref().map(|l| l.addresses()).unwrap_or_default();
+                let ip = |a: &str| a.rsplit_once(':').map_or(a, |p| p.0).to_string();
+                for (label, value) in [("Same network:", Some(ip(&found.local))), ("Over the internet:", found.public.as_deref().map(ip))] {
+                    ui.horizontal(|ui| {
+                        ui.label(label);
+                        match value {
+                            Some(v) => {
+                                ui.strong(v);
+                            }
+                            None => {
+                                ui.label(RichText::new("finding it…").weak());
+                            }
+                        }
+                    });
+                }
+                ui.label(RichText::new(format!("Over the internet you also have to forward TCP port {PORT} to this computer on your router. Keep this program open while you play. If Windows asks about the firewall, allow it.")).small().weak());
+                if ui.button("Stop the relay").clicked() {
+                    form.relay = None;
+                    form.lookup = None;
+                }
+            }
             if !form.error.is_empty() {
                 ui.colored_label(red, &form.error);
             }

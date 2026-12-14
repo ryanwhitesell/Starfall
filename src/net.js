@@ -1,9 +1,10 @@
 // ============================================================================
 // Online play without a game server.
 //
-// Players connect directly to the host (WebRTC). They swap one "invite" and one
-// "reply" code by any messenger. Everyone runs the same simulation; only commands
-// travel, in turns of 3 steps that the host puts in order ("lockstep").
+// Players join the host by IP address. A web page cannot accept connections, so
+// the host runs the desktop program's relay, which passes messages between the
+// browsers (WebSocket). Everyone runs the same simulation; only commands travel,
+// in turns of 3 steps that the host puts in order ("lockstep").
 // ============================================================================
 const TURN = 3;                 // simulation steps per turn (100 ms)
 const MAX_AHEAD = 25;           // turns the host may run ahead of the slowest player
@@ -14,38 +15,17 @@ const NET_VERSION = (() => {    // players must run the same build
   return (h >>> 0).toString(36);
 })();
 
-// ---------------------------------------------------------------- codes
-async function packCode(object) {
-  const stream = new Blob([JSON.stringify(object)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
-  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
-  let text = '';
-  for (const b of bytes) text += String.fromCharCode(b);
-  return `SR1.${btoa(text)}`;
-}
-async function unpackCode(code) {
-  const clean = code.replace(/\s+/g, '');
-  if (!clean.startsWith('SR1.') || clean.length > 20000) throw new Error('That does not look like a Starfall code.');
-  const bytes = Uint8Array.from(atob(clean.slice(4)), (c) => c.charCodeAt(0));
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return JSON.parse(await new Response(stream).text());
-}
-
-function newPeer(internet) {
-  // the public STUN server only tells each side its own internet address
-  return new RTCPeerConnection({ iceServers: internet ? [{ urls: 'stun:stun.l.google.com:19302' }] : [] });
-}
-// wait until the connection has gathered its addresses, so one code holds everything
-function gathered(pc) {
-  if (pc.iceGatheringState === 'complete') return Promise.resolve();
-  return new Promise((resolve) => {
-    const done = () => { if (pc.iceGatheringState === 'complete') resolve(); };
-    pc.addEventListener('icegatheringstatechange', done);
-    setTimeout(resolve, 4000);
-  });
+// ---------------------------------------------------------------- addresses
+const RELAY_PORT = 7777;
+// "192.168.1.20" or "192.168.1.20:7777" as a socket address, or null if it is neither
+function relayUrl(address, path) {
+  const text = String(address).trim().replace(/^(ws|http):\/\//i, '').replace(/\/+$/, '');
+  if (!/^[a-z0-9.-]+(:\d{1,5})?$/i.test(text)) return null;
+  try { return new URL(`ws://${text.includes(':') ? text : `${text}:${RELAY_PORT}`}/${path}`).href; } catch { return null; }
 }
 // large messages (map and custom designs) are split up
 function sendJson(channel, message) {
-  if (channel.readyState !== 'open') return;
+  if (channel.readyState !== WebSocket.OPEN) return;
   const text = JSON.stringify(message);
   if (text.length < 15000) return channel.send(text);
   for (let i = 0; i < text.length; i += 15000) channel.send(`+${i + 15000 >= text.length ? '1' : '0'}${text.slice(i, i + 15000)}`);
@@ -115,13 +95,15 @@ function addChatLine(log, who, text, color) {
 }
 
 // ---------------------------------------------------------------- session
-function createSession(isHost, internet, name) {
+function createSession(isHost, name, address) {
   const net = {
-    isHost, internet, name: cleanName(name), me: 0, ping: 0, waiting: false, phase: 0,
+    isHost, address, name: cleanName(name), me: 0, ping: 0, waiting: false, phase: 0,
     peers: [],        // host: one per guest; guest: just the host
     lobby: null,      // {map, cap, slots} as the host has it
     status: '', onChange: () => {},
   };
+  // host: the connection the relay will give to the next guest
+  let spare = null, retry = 0, closed = false;
   // in-match state
   let running = false, turn = 0, tickInTurn = 0, clock = 0, pending = [];
   const turns = new Map(), hashes = new Map();
@@ -144,12 +126,25 @@ function createSession(isHost, internet, name) {
   };
   net.shareLobby = shareLobby;
 
-  // make an invite code for one more player
-  net.invite = async (slot) => {
-    const pc = newPeer(internet);
-    const channel = pc.createDataChannel('game', { ordered: true });
-    const peer = { pc, channel, slot: null, want: slot, acked: 0, ready: false };
+  // wait at the relay for the next player
+  net.listen = () => {
+    if (spare || running || closed) return;
+    const url = relayUrl(net.address, 'host');
+    if (!url) { net.status = 'That is not an address.'; net.onChange(); return; }
+    const channel = new WebSocket(url);
+    const peer = { channel, slot: null, acked: 0, ready: false };
+    spare = peer;
     const drop = () => {
+      if (spare === peer) {
+        spare = null;
+        if (running || closed) return;
+        net.listening = false;
+        net.status = 'No relay found. Start Starfall Reach.exe, choose Online multiplayer and start the browser relay.';
+        net.onChange();
+        clearTimeout(retry);
+        retry = setTimeout(net.listen, 2500);
+        return;
+      }
       const i = net.peers.indexOf(peer);
       if (i < 0) return;
       net.peers.splice(i, 1);
@@ -162,13 +157,15 @@ function createSession(isHost, internet, name) {
         shareLobby();
       }
     };
-    pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) drop(); };
+    channel.onopen = () => { net.listening = true; net.status = ''; net.onChange(); };
     channel.onclose = drop;
     receiveJson(channel, (m) => {
+      // the first word from a guest: this connection is theirs now, so wait for the next one
+      if (spare === peer) { spare = null; net.peers.push(peer); net.listen(); }
       if (m.t === 'hello' && peer.slot === null) {
         if (m.version !== NET_VERSION) { sendJson(channel, { t: 'refuse', why: 'Your game is a different version from the host’s.' }); return; }
         const slots = net.lobby.slots;
-        let at = slots[peer.want]?.control === 'open' ? peer.want : slots.findIndex((s) => s.control === 'open');
+        const at = slots.findIndex((s) => s.control === 'open');
         if (at < 0 || running) { sendJson(channel, { t: 'refuse', why: 'There is no free place in this match.' }); return; }
         peer.slot = at;
         Object.assign(slots[at], { control: 'net', name: cleanName(m.name) });
@@ -194,21 +191,12 @@ function createSession(isHost, internet, name) {
         }
       }
     });
-    await pc.setLocalDescription(await pc.createOffer());
-    await gathered(pc);
-    net.peers.push(peer);
-    peer.code = await packCode({ type: 'offer', sdp: pc.localDescription.sdp });
-    return peer;
-  };
-
-  net.accept = async (peer, code) => {
-    const answer = await unpackCode(code);
-    if (answer.type !== 'answer') throw new Error('That is an invite code. Paste the reply code your friend sent back.');
-    await peer.pc.setRemoteDescription({ type: 'answer', sdp: answer.sdp });
   };
 
   net.start = async (setup) => {
     running = true;
+    clearTimeout(retry);
+    spare?.channel.close();
     // host and guests must start from byte-identical content, so tidy it once before sending
     setup = { ...setup, map: cleanMap(setup.map), custom: cleanCustom(setup.custom) };
     for (const peer of net.peers) if (peer.slot !== null) sendJson(peer.channel, { t: 'start', setup, you: peer.slot, time: performance.now() });
@@ -217,46 +205,41 @@ function createSession(isHost, internet, name) {
   };
 
   // ------------------------------------------------ guest
-  net.join = async (code) => {
-    const offer = await unpackCode(code);
-    if (offer.type !== 'offer') throw new Error('Paste the invite code from the host.');
-    const pc = newPeer(internet);
-    const peer = { pc, channel: null };
+  net.join = () => {
+    const url = relayUrl(net.address, 'join');
+    if (!url) { net.status = 'Type the host’s IP address, such as 192.168.1.20.'; net.onChange(); return; }
+    const channel = new WebSocket(url);
+    const peer = { channel };
+    let reached = false;
     net.peers = [peer];
-    const lost = () => {
-      if (!net.peers.length) return;
+    net.status = 'Connecting…';
+    channel.onopen = () => { reached = true; sendJson(channel, { t: 'hello', name: net.name, version: NET_VERSION }); };
+    channel.onclose = () => {
+      if (!net.peers.length || closed) return;
       net.peers = [];
-      if (running) { chatLine('Game', 'Connection to the host was lost.'); net.waiting = false; net.dead = true; toast('Connection to the host was lost. Open the menu to leave.', 30); }
-      else { net.status = 'Connection to the host was lost.'; net.onChange(); }
+      if (running) { chatLine('Game', 'Connection to the host was lost.'); net.waiting = false; net.dead = true; toast('Connection to the host was lost. Open the menu to leave.', 30); return; }
+      if (!reached) net.status = 'Could not reach that address. Check it, and that the host has the browser relay running.';
+      else if (!net.refused) net.status = 'Connection to the host was lost.';
+      net.onChange();
     };
-    pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) lost(); };
-    pc.ondatachannel = (e) => {
-      peer.channel = e.channel;
-      e.channel.onclose = lost;
-      e.channel.onopen = () => sendJson(e.channel, { t: 'hello', name: net.name, version: NET_VERSION });
-      receiveJson(e.channel, (m) => {
-        if (m.t === 'lobby') { net.lobby = m.lobby; net.me = m.you; net.status = 'Connected. Waiting for the host to start.'; net.onChange(); }
-        else if (m.t === 'refuse') { net.status = cleanText(m.why); net.onChange(); }
-        else if (m.t === 'chat') chatLine(nameOf(m.p), cleanText(m.text), colorOf(m.p));
-        else if (m.t === 'start') {
-          running = true;
-          net.me = m.you;
-          // the host's map and designs are rebuilt field by field before use
-          const setup = m.setup;
-          setup.map = cleanMap(setup.map);
-          setup.custom = cleanCustom(setup.custom);
-          setup.players = setup.players.slice(0, 8).map((p) => ({ ...p, name: cleanName(p.name), faction: Object.hasOwn(DATA.factions, p.faction) ? p.faction : 'concord', sub: String(p.sub), color: num(p.color, 0, 7, 0) | 0 }));
-          setup.cap = num(setup.cap, 20, 500, 100);
-          setup.mode = setup.mode === 'fleet' ? 'fleet' : 'war';
-          setup.fleetSize = setup.cap;
-          startMatch(setup, 'online', net).then(() => sendJson(e.channel, { t: 'ready' }));
-        } else if (m.t === 'turn') turns.set(m.n, m);
-      });
-    };
-    await pc.setRemoteDescription({ type: 'offer', sdp: offer.sdp });
-    await pc.setLocalDescription(await pc.createAnswer());
-    await gathered(pc);
-    return packCode({ type: 'answer', sdp: pc.localDescription.sdp });
+    receiveJson(channel, (m) => {
+      if (m.t === 'lobby') { net.lobby = m.lobby; net.me = m.you; net.status = 'Connected. Waiting for the host to start.'; net.onChange(); }
+      else if (m.t === 'refuse') { net.refused = true; net.status = cleanText(m.why); net.onChange(); }
+      else if (m.t === 'chat') chatLine(nameOf(m.p), cleanText(m.text), colorOf(m.p));
+      else if (m.t === 'start') {
+        running = true;
+        net.me = m.you;
+        // the host's map and designs are rebuilt field by field before use
+        const setup = m.setup;
+        setup.map = cleanMap(setup.map);
+        setup.custom = cleanCustom(setup.custom);
+        setup.players = setup.players.slice(0, 8).map((p) => ({ ...p, name: cleanName(p.name), faction: Object.hasOwn(DATA.factions, p.faction) ? p.faction : 'concord', sub: String(p.sub), color: num(p.color, 0, 7, 0) | 0 }));
+        setup.cap = num(setup.cap, 20, 500, 100);
+        setup.mode = setup.mode === 'fleet' ? 'fleet' : 'war';
+        setup.fleetSize = setup.cap;
+        startMatch(setup, 'online', net).then(() => sendJson(channel, { t: 'ready' }));
+      } else if (m.t === 'turn') turns.set(m.n, m);
+    });
   };
 
   net.pick = (faction, sub) => { if (net.peers[0]?.channel) sendJson(net.peers[0].channel, { t: 'pick', faction, sub }); };
@@ -319,9 +302,12 @@ function createSession(isHost, internet, name) {
 
   net.leave = () => {
     running = false;
-    const peers = net.peers;
+    closed = true;
+    clearTimeout(retry);
+    const peers = spare ? [...net.peers, spare] : net.peers;
     net.peers = [];
-    for (const peer of peers) { try { peer.pc.close(); } catch { /* already closed */ } }
+    spare = null;
+    for (const peer of peers) peer.channel.close();
     stopTicker();
   };
 
@@ -340,17 +326,6 @@ function createSession(isHost, internet, name) {
 // ---------------------------------------------------------------- screens
 let lobby = null;   // the session being set up
 
-function copyButton(id) { return `<button data-copy="${id}">Copy</button>`; }
-function wireCopy(root) {
-  root.querySelectorAll('[data-copy]').forEach((b) => {
-    b.onclick = () => {
-      const box = root.querySelector(`#${b.dataset.copy}`);
-      box.select();
-      (navigator.clipboard?.writeText(box.value) || Promise.reject()).catch(() => document.execCommand('copy'));
-      b.textContent = 'Copied';
-    };
-  });
-}
 function lobbyChat() {
   return '<div id="lobbyLog" class="lobbyLog"></div><form id="lobbyForm" class="row"><input id="lobbyText" maxlength="160" placeholder="Say something" autocomplete="off"><button>Send</button></form>';
 }
@@ -368,21 +343,23 @@ function closeLobby() { lobby?.leave(); lobby = null; chatHistory.length = 0; }
 screens.online = {
   html: () => `
     <h2>Online multiplayer</h2>
-    <p>Up to 8 players. No game server: you and your friends connect directly by swapping two short codes.</p>
+    <p>Up to 8 players. Friends join by the host’s IP address. No game server: the host runs <b>Starfall Reach.exe</b> and starts its browser relay (under Online multiplayer), which passes messages between the browsers.</p>
     <div class="row"><label>Your name <input id="playerName" maxlength="18" value="${esc(store.get('name', 'Player'))}"></label></div>
-    <div class="row"><label>Where is everyone? <select id="reach">${option('net', 'Over the internet', store.get('reach', 'net'))}${option('lan', 'Same local network', store.get('reach', 'net'))}</select></label></div>
-    <p class="dim">“Over the internet” asks a public Google STUN server what your internet address is. The game itself never passes through it. Some strict networks block direct connections.</p>
-    <div class="row"><button id="hostGame">Host a match</button><button id="joinGame">Join a match</button></div>
+    <div class="row"><button id="hostGame">Host a match</button><span class="dim">with the relay running on this computer</span></div>
+    <div class="row"><label>Host’s IP address <input id="hostAddress" maxlength="80" placeholder="192.168.1.20" value="${esc(store.get('address', ''))}"></label><button id="joinGame">Join</button></div>
     <p id="warn" class="error"></p>
     <button data-go="main">Back</button>`,
   wire(root) {
     closeLobby();
     const begin = (host) => {
-      if (typeof RTCPeerConnection === 'undefined' || typeof CompressionStream === 'undefined') { root.querySelector('#warn').textContent = 'This browser cannot make peer-to-peer connections.'; return; }
-      const name = root.querySelector('#playerName').value, reach = root.querySelector('#reach').value;
-      store.set('name', name); store.set('reach', reach);
-      lobby = createSession(host, reach === 'net', name);
+      const name = root.querySelector('#playerName').value;
+      const address = host ? 'localhost' : root.querySelector('#hostAddress').value.trim();
+      if (!host && !relayUrl(address, 'join')) { root.querySelector('#warn').textContent = 'Type the host’s IP address, such as 192.168.1.20.'; return; }
+      store.set('name', name);
+      if (!host) store.set('address', address);
+      lobby = createSession(host, name, address);
       showScreen(host ? 'host' : 'join');
+      if (host) lobby.listen(); else lobby.join();
     };
     root.querySelector('#hostGame').onclick = () => begin(true);
     root.querySelector('#joinGame').onclick = () => begin(false);
@@ -399,12 +376,9 @@ screens.host = {
     }
     const d = lobby.lobby;
     const free = d.slots.filter((s) => s.control === 'open').length;
-    const invites = lobby.peers.filter((q) => q.slot === null);
     return `<h2>Host a match</h2>
       ${setupForm(d, true)}
-      <div class="row"><button id="invite" ${free ? '' : 'disabled'}>Invite a player</button><span class="dim">${free} open place${free === 1 ? '' : 's'}</span></div>
-      ${invites.map((q, i) => `<div class="invite"><b>1.</b> Send this invite code to one friend:<div class="row"><textarea readonly id="code${i}">${q.code}</textarea>${copyButton(`code${i}`)}</div>
-        <b>2.</b> Paste the reply code they send back:<div class="row"><textarea id="reply${i}" placeholder="SR1.…"></textarea><button data-accept="${i}">Connect</button></div></div>`).join('')}
+      <p class="${lobby.listening ? '' : 'dim'}">${lobby.listening ? `Ready: friends choose <b>Join</b> and type the IP address shown by Starfall Reach.exe. ${free} open place${free === 1 ? '' : 's'}.` : 'Looking for the relay on this computer…'}</p>
       <p id="warn" class="error">${esc(lobby.status)}</p>
       ${lobbyChat()}
       <p class="dim">Open places nobody joins are left empty.</p>
@@ -415,23 +389,7 @@ screens.host = {
     const redraw = () => { if (currentScreen === 'host') showScreen('host'); };
     lobby.onChange = redraw;
     wireSetup(box, lobby.lobby, () => { lobby.shareLobby(); redraw(); }, true);
-    wireCopy(root);
     wireLobbyChat(root);
-    root.querySelector('#invite').onclick = async (e) => {
-      e.target.disabled = true; e.target.textContent = 'Preparing…';
-      try { await lobby.invite(lobby.lobby.slots.findIndex((s) => s.control === 'open')); lobby.status = ''; } catch (err) { lobby.status = err.message; }
-      redraw();
-    };
-    root.querySelectorAll('[data-accept]').forEach((b) => {
-      b.onclick = async () => {
-        const i = +b.dataset.accept;
-        const peer = lobby.peers.filter((q) => q.slot === null)[i];
-        try {
-          await lobby.accept(peer, root.querySelector(`#reply${i}`).value);
-          b.textContent = 'Connecting…'; b.disabled = true;
-        } catch (err) { root.querySelector('#warn').textContent = err.message; }
-      };
-    });
     root.querySelector('#go').onclick = () => {
       const setup = makeSetup(lobby.lobby);
       if (soloSide(setup)) { root.querySelector('#warn').textContent = 'At least two different teams need to take part.'; return; }
@@ -446,8 +404,7 @@ screens.join = {
     const l = lobby.lobby;
     if (!l) {
       return `<h2>Join a match</h2>
-        <b>1.</b> Paste the invite code from the host:<div class="row"><textarea id="offer" placeholder="SR1.…">${esc(lobby.offer || '')}</textarea><button id="make">Make reply code</button></div>
-        ${lobby.reply ? `<b>2.</b> Send this reply code back to the host, then wait:<div class="row"><textarea readonly id="replyOut">${lobby.reply}</textarea>${copyButton('replyOut')}</div>` : ''}
+        <p>${esc(lobby.address)}</p>
         <p id="warn" class="error">${esc(lobby.status)}</p>
         <button data-go="online">Back</button>`;
     }
@@ -461,16 +418,6 @@ screens.join = {
   },
   wire(root) {
     lobby.onChange = () => { if (currentScreen === 'join') showScreen('join'); };
-    wireCopy(root);
-    const make = root.querySelector('#make');
-    if (make) {
-      make.onclick = async () => {
-        lobby.offer = root.querySelector('#offer').value;
-        make.disabled = true; make.textContent = 'Preparing…';
-        try { lobby.reply = await lobby.join(lobby.offer); lobby.status = 'Waiting for the host to paste your reply…'; } catch (err) { lobby.status = err.message; }
-        if (!lobby.lobby) showScreen('join');
-      };
-    }
     const pick = root.querySelector('#pick');
     if (pick) pick.onchange = () => lobby.pick(pick.value);
     const pickSub = root.querySelector('#pickSub');

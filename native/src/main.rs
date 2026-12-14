@@ -13,6 +13,7 @@ mod menu;
 mod meshes;
 mod net;
 mod powers;
+mod relay;
 mod render;
 mod scene;
 mod selftest;
@@ -32,6 +33,16 @@ fn main() {
         Some("--verify") => return verify::run(args.get(1).expect("--verify cases.json")),
         Some("--meshes") => return verify::meshes(),
         Some("--selftest") => return selftest::run(),
+        // only the relay for browser players, with no window
+        Some("--relay") => match relay::start(net::PORT) {
+            Ok(_relay) => loop {
+                std::thread::park();
+            },
+            Err(error) => {
+                eprintln!("{error}");
+                std::process::exit(1);
+            }
+        },
         _ => {}
     }
     let size = value("--size").and_then(|s| s.split_once('x').map(|(w, h)| (w.parse().unwrap_or(1440.0), h.parse().unwrap_or(900.0)))).unwrap_or((1440.0, 900.0));
