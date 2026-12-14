@@ -126,8 +126,14 @@ function frame(now) {
   if (slowFor > 3 && resolutionScale > 0.5) { resolutionScale -= 0.1; slowFor = 0; }
   if (slowFor < -12 && resolutionScale < 1) { resolutionScale += 0.1; slowFor = 0; }
   const scale = Math.min(Math.min(devicePixelRatio || 1, 2) * Q.scale * resolutionScale, Q.maxWidth / innerWidth);
+  const bar = G.started ? Math.round($('bar').getBoundingClientRect().height) : 0;
+  const screenH = Math.max(120, innerHeight - bar);
+  if (view.screenH !== screenH) {
+    view.screenH = screenH;
+    canvas.style.height = overlay.style.height = `${screenH}px`;
+  }
   view.w = Math.max(2, Math.round(innerWidth * scale));
-  view.h = Math.max(2, Math.round(innerHeight * scale));
+  view.h = Math.max(2, Math.round(screenH * scale));
   G.renderer.resize(view.w, view.h);
 
   const t0 = performance.now();
@@ -174,11 +180,11 @@ $('tutorial').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tut]');
   if (b) { tutorialAction(b.dataset.tut); b.blur(); }
 });
-for (const id of ['side', 'research', 'alert', 'actions']) {
+for (const id of ['side', 'research', 'alert', 'actions', 'top']) {
   $(id).addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
-    if (id === 'actions') actionButton(b.dataset.act);
+    if (id === 'actions' || id === 'top') actionButton(b.dataset.act);
     else panelAction(b.dataset.act, b.dataset.arg);
     b.blur();
   });

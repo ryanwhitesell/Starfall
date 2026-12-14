@@ -57,11 +57,13 @@ pub struct Camera {
     pub pitch: f64,
     /// slides the view sideways so an editor's panel does not cover the subject
     pub shift: f64,
+    /// share of the screen covered at the bottom by the command bar
+    pub lift: f64,
 }
 
 impl Camera {
     pub fn new() -> Camera {
-        Camera { x: 0.0, z: 0.0, dist: 210.0, want_dist: 210.0, yaw: -std::f64::consts::PI / 2.0, pitch: 0.92, shift: 0.0 }
+        Camera { x: 0.0, z: 0.0, dist: 210.0, want_dist: 210.0, yaw: -std::f64::consts::PI / 2.0, pitch: 0.92, shift: 0.0, lift: 0.0 }
     }
 }
 
@@ -139,6 +141,11 @@ pub fn update_camera(cam: &mut Camera, view: &mut View, renderer: &mut Renderer,
     let slide = cam.shift * cam.dist * view.th * view.aspect * if view.w > 700.0 { 1.0 } else { 0.0 };
     view.eye[0] += view.r[0] * slide;
     view.eye[2] += view.r[2] * slide;
+    // centre the point being looked at in the space above the command bar
+    let drop = cam.dist * view.th * cam.lift;
+    for i in 0..3 {
+        view.eye[i] -= view.u[i] * drop;
+    }
 
     let (near, far) = (2.0f64, 6000.0f64);
     let (e, f, r, u) = (view.eye, view.f, view.r, view.u);

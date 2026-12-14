@@ -69,9 +69,25 @@ It installs the build tools with `pacman`, builds the game, installs it to `~/.l
 
 Linux and Windows players can play each other when both are built from the same version of the project.
 
+## Hosting it as a website
+
+A Linux server with no screen can serve the game and run its multiplayer. Point a domain at it, open ports 80 and 443, then:
+
+```bash
+git clone https://github.com/ryanwhitesell/Starfall.git
+cd Starfall
+bash scripts/install-server.sh game.example.com
+```
+
+The script builds the program, runs it as a service on `127.0.0.1:7777` and prints the three lines to add to Caddy, which provides HTTPS. Players open the site, choose Online multiplayer, then host a match or join one from the list. There are no accounts or passwords: anyone who can open the site can see and join an open match. The game needs a browser with WebGPU.
+
 ## Changing the models
 
 Ship and base shapes are written once, in `src/meshes.js` and `src/structures.js`. After changing them, run `python tools/export_models.py` (needs Chrome) so the Windows version picks them up, then rebuild both.
+
+## Fleet battle customisation
+
+On the Fleet battle screen you can choose the ships each side brings, including your own designs, and have every ship start with tier I, II or III upgrades. A fleet cannot exceed the unit cap, and capital and specialist ships have the same limits as in a normal match. A side left on the standard mix gets the usual balanced fleet.
 
 ## Sound
 

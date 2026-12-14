@@ -35,6 +35,8 @@ pub enum AppAction {
     SetQuality(usize),
     /// make the build menu smaller or larger
     MenuSize(i32),
+    /// open the pause menu
+    Pause,
     Exit,
 }
 
@@ -49,6 +51,8 @@ pub struct Slot {
     pub team: i32,
     pub color: usize,
     pub name: String,
+    /// fleet battles: squads of each ship type; empty for the standard mix
+    pub fleet: IndexMap<String, u32>,
 }
 
 #[derive(Clone, Serialize, Deserialize, Default)]
@@ -57,6 +61,8 @@ pub struct Draft {
     pub map: String,
     pub cap: u32,
     pub slots: Vec<Slot>,
+    /// fleet battles: the upgrade level every ship starts with
+    pub tier: u32,
 }
 
 pub const CAPS: [(u32, &str); 4] = [(100, "100 (standard)"), (200, "200"), (300, "300"), (500, "500 (maximum)")];
@@ -79,6 +85,7 @@ pub fn default_slots(data: &Data, map: &Map, old: &[Slot]) -> Vec<Slot> {
                 team: i as i32,
                 color: i,
                 name: String::new(),
+                fleet: IndexMap::new(),
             })
         })
         .collect()
@@ -89,7 +96,7 @@ pub fn draft(data: &Data, store: &Store, key: &str) -> Draft {
     let maps = all_maps(data, store);
     let map = if maps.contains_key(&saved.map) { saved.map.clone() } else { "duel".into() };
     let slots = default_slots(data, &maps[&map], &saved.slots);
-    Draft { map, cap: if saved.cap > 0 { saved.cap } else { 100 }, slots }
+    Draft { map, cap: if saved.cap > 0 { saved.cap } else { 100 }, slots, tier: saved.tier.min(3) }
 }
 
 fn seed() -> f64 {
@@ -114,10 +121,10 @@ pub fn make_setup(data: &Data, store: &Store, d: &Draft, mode: Mode) -> Setup {
             } else {
                 format!("Player {}", i + 1)
             };
-            PlayerSetup { faction: s.faction.clone(), sub: data.sub_key(&s.faction, &s.sub), team: s.team, color: s.color, level: s.level.clone(), control: if closed { "closed".into() } else { s.control.clone() }, name }
+            PlayerSetup { faction: s.faction.clone(), sub: data.sub_key(&s.faction, &s.sub), team: s.team, color: s.color, level: s.level.clone(), control: if closed { "closed".into() } else { s.control.clone() }, name, fleet: if mode == Mode::Fleet && !closed { s.fleet.iter().map(|(id, &n)| (id.clone(), f64::from(n))).collect() } else { Default::default() } }
         })
         .collect();
-    Setup { mode, map, seed: Some(seed()), cap: d.cap as f64, fleet_size: d.cap as f64, custom, balance: crate::store::balance(), players, tutorial: false }
+    Setup { mode, map, seed: Some(seed()), cap: d.cap as f64, fleet_size: d.cap as f64, custom, balance: crate::store::balance(), players, tutorial: false, tier: if mode == Mode::Fleet { f64::from(d.tier) } else { 0.0 } }
 }
 
 pub fn solo_side(setup: &Setup) -> bool {
@@ -145,7 +152,7 @@ pub fn panel(ctx: &egui::Context, id: &str, width: f32, add: impl FnOnce(&mut eg
             let width = width.min(area.width() - 48.0);
             ui.set_min_width(width);
             ui.set_max_width(width);
-            egui::ScrollArea::vertical().max_height(area.height() - 48.0).show(ui, |ui| {
+            egui::ScrollArea::vertical().max_height(area.height() - 48.0).min_scrolled_height(area.height() - 48.0).show(ui, |ui| {
                 ui.set_min_width(width - 16.0);
                 add(ui);
             });
@@ -153,8 +160,13 @@ pub fn panel(ctx: &egui::Context, id: &str, width: f32, add: impl FnOnce(&mut eg
 }
 
 pub fn title(ui: &mut egui::Ui, text: &str) {
-    ui.vertical_centered(|ui| ui.label(RichText::new(text.to_uppercase()).size(24.0).color(Color32::from_rgb(216, 232, 255))));
-    ui.add_space(6.0);
+    let width = ui.available_width();
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 40.0), egui::Sense::hover());
+    let painter = ui.painter();
+    painter.rect_filled(rect, 0.0, Color32::from_rgb(28, 23, 18));
+    painter.rect_filled(egui::Rect::from_min_size(rect.min, egui::vec2(4.0, rect.height())), 0.0, Color32::from_rgb(240, 168, 58));
+    painter.text(rect.left_center() + egui::vec2(18.0, 0.0), egui::Align2::LEFT_CENTER, text.to_uppercase(), egui::FontId::proportional(21.0), Color32::from_rgb(230, 237, 247));
+    ui.add_space(8.0);
 }
 
 pub fn wide_button(ui: &mut egui::Ui, text: &str) -> bool {
@@ -171,27 +183,141 @@ pub struct Menu {
 impl Menu {
     pub fn main(&mut self, ctx: &egui::Context, screen: &mut Screen, actions: &mut Vec<AppAction>) {
         let done: bool = self.store.get_or("tutorial-done", false);
-        panel(ctx, "main", 340.0, |ui| {
-            ui.vertical_centered(|ui| {
-                ui.label(RichText::new("STARFALL REACH").size(34.0).color(Color32::from_rgb(220, 236, 255)));
-                ui.label("Command a fleet, build a base and hold the objectives your faction needs.");
-                ui.add_space(10.0);
-                if wide_button(ui, if done { "Tutorial" } else { "Tutorial (start here)" }) {
-                    actions.push(AppAction::Start { setup: Box::new(crate::tutorial::setup(&self.data)), after: Screen::Main });
-                }
-                for (text, to) in [("Skirmish", Screen::Skirmish), ("Fleet battle", Screen::Fleet), ("Online multiplayer", Screen::Online), ("Galaxy conquest", Screen::Conquest), ("Editors", Screen::Editors), ("Settings", Screen::Settings)] {
-                    if wide_button(ui, text) {
-                        *screen = to;
-                        self.warning.clear();
+        let height = ctx.content_rect().height();
+        let frame = egui::Frame::new().fill(Color32::from_rgba_premultiplied(9, 12, 19, 242)).stroke(egui::Stroke::new(1.0, Color32::from_rgb(39, 50, 71))).inner_margin(egui::Margin::symmetric(30, 24));
+        egui::Area::new(egui::Id::new("main-menu")).fixed_pos(egui::pos2(0.0, 0.0)).show(ctx, |ui| {
+            frame.show(ui, |ui| {
+                ui.set_width(300.0);
+                ui.set_height(height - 48.0);
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    ui.add_space(height * 0.03);
+                    ui.label(RichText::new("STARFALL").size(44.0).strong().color(Color32::from_rgb(230, 237, 247)));
+                    ui.label(RichText::new("REACH").size(44.0).strong().color(Color32::from_rgb(240, 168, 58)));
+                    ui.add_space(6.0);
+                    ui.label(RichText::new("Command a fleet, build a base and hold the objectives your faction needs.").color(Color32::from_rgb(135, 148, 171)));
+                    ui.add_space(height * 0.03);
+                    let entry = |ui: &mut egui::Ui, name: &str, note: &str| {
+                        let mut job = egui::text::LayoutJob::default();
+                        job.append(&name.to_uppercase(), 0.0, egui::TextFormat { font_id: egui::FontId::proportional(16.0), color: Color32::from_rgb(230, 237, 247), ..Default::default() });
+                        job.append(&format!("\n{note}"), 0.0, egui::TextFormat { font_id: egui::FontId::proportional(11.5), color: Color32::from_rgb(135, 148, 171), ..Default::default() });
+                        // text on the left, the space after it only pads the button out
+                        ui.allocate_ui_with_layout(egui::vec2(300.0, 44.0), egui::Layout::top_down_justified(egui::Align::Min), |ui| ui.add(egui::Button::new(job).min_size(egui::vec2(300.0, 44.0))).clicked()).inner
+                    };
+                    if entry(ui, "Tutorial", if done { "Play it again" } else { "Start here" }) {
+                        actions.push(AppAction::Start { setup: Box::new(crate::tutorial::setup(&self.data)), after: Screen::Main });
                     }
-                }
-                if wide_button(ui, "Exit") {
-                    actions.push(AppAction::Exit);
-                }
-                ui.add_space(6.0);
-                ui.label(RichText::new("Works offline. Only online multiplayer uses a connection.").weak());
+                    for (name, note, to) in [
+                        ("Skirmish", "Build a base against the computer", Screen::Skirmish),
+                        ("Fleet battle", "Two fleets, no building", Screen::Fleet),
+                        ("Multiplayer", "Up to eight players", Screen::Online),
+                        ("Galaxy conquest", "Take the sector system by system", Screen::Conquest),
+                        ("Editors", "Ships, weapons, maps and galaxies", Screen::Editors),
+                        ("Settings", "Graphics, sound and balance", Screen::Settings),
+                    ] {
+                        if entry(ui, name, note) {
+                            *screen = to;
+                            self.warning.clear();
+                        }
+                    }
+                    if entry(ui, "Exit", "Close the game") {
+                        actions.push(AppAction::Exit);
+                    }
+                    ui.add_space(10.0);
+                    ui.label(RichText::new("Works offline. Only online multiplayer uses a connection.").small().color(Color32::from_rgb(135, 148, 171)));
+                });
             });
         });
+    }
+
+    /// what each side brings to a fleet battle, and how far its ships are upgraded
+    fn fleet_builder(&self, ui: &mut egui::Ui, d: &mut Draft) {
+        const TIERS: [&str; 4] = ["None", "Tier I", "Tier II", "Tier III"];
+        ui.horizontal(|ui| {
+            ui.label("Starting upgrades");
+            egui::ComboBox::from_id_salt("tier").selected_text(TIERS[d.tier.min(3) as usize]).show_ui(ui, |ui| {
+                for (i, name) in TIERS.iter().enumerate() {
+                    ui.selectable_value(&mut d.tier, i as u32, *name);
+                }
+            });
+        });
+        let cap = d.cap;
+        let custom = crate::editors::clean_custom(&self.data, &self.store.get("custom").unwrap_or_default());
+        for (i, slot) in d.slots.iter_mut().enumerate() {
+            if slot.control == "closed" || slot.control == "open" {
+                continue;
+            }
+            let data = &self.data;
+            // every ship this player could bring: the faction's, the sub-faction's and your own designs
+            let faction = &data.factions[&slot.faction];
+            let mut ids = faction.units.clone();
+            ids.push(faction.subs[&data.sub_key(&slot.faction, &slot.sub)].unit.clone());
+            let mut own: Vec<String> = custom.ships.iter().filter(|(_, u)| u.faction == slot.faction).map(|(id, _)| id.clone()).collect();
+            own.sort_unstable();
+            ids.extend(own);
+            let limit = |u: &crate::data::Unit| {
+                let per = if u.role == "capital" { Some(80.0) } else { u.per };
+                per.filter(|p| *p != 0.0).map_or(u32::MAX, |p| ((f64::from(cap) / p).floor() as u32).max(1))
+            };
+            let mut left = cap;
+            // (id, name, note, squads, ships, most ships, ships per squad)
+            let rows: Vec<(String, String, String, u32, u32, u32, u32)> = ids
+                .iter()
+                .filter_map(|id| custom.ships.get(id).or_else(|| data.ships.get(id)).map(|u| (id, u)))
+                .map(|(id, u)| {
+                    let squad = (u.squad as u32).max(1);
+                    let squads = slot.fleet.get(id).copied().unwrap_or(0);
+                    let ships = squads.saturating_mul(squad).min(limit(u)).min(left);
+                    left -= ships;
+                    (id.clone(), u.name.clone(), format!("{squad} per squad"), squads, ships, limit(u), squad)
+                })
+                .collect();
+            let total = cap - left;
+            let color = &PLAYER_COLORS[slot.color.min(7)];
+            let who = if slot.control == "human" { "Your fleet".to_string() } else { format!("{} fleet", color.name) };
+            let note = if slot.fleet.is_empty() { "standard mix".to_string() } else if total > 0 { format!("your own mix, {total} of {cap} ships") } else { "empty: the standard mix will be used".to_string() };
+            egui::CollapsingHeader::new(RichText::new(format!("{who}  ·  {note}")).color(color32(color.css))).id_salt(("fleet", i)).show(ui, |ui| {
+                if slot.fleet.is_empty() {
+                    if ui.button("Choose the ships").clicked() {
+                        // start from the standard mix, so it only needs adjusting
+                        let share = [0.46, 0.18, 0.2, 0.13];
+                        slot.fleet.insert(ids[4].clone(), ((f64::from(cap) / 110.0).round() as u32).max(1));
+                        for k in 0..4 {
+                            let squad = data.ships[&ids[k]].squad;
+                            slot.fleet.insert(ids[k].clone(), ((f64::from(cap) * share[k] / squad).round() as u32).max(1));
+                        }
+                        if cap >= 100 {
+                            slot.fleet.insert(ids[5].clone(), 1);
+                        }
+                    }
+                    return;
+                }
+                egui::Grid::new(("fleet-rows", i)).num_columns(5).spacing([8.0, 3.0]).show(ui, |ui| {
+                    for (id, name, note, squads, ships, most, _) in &rows {
+                        ui.label(format!("{name}  ({note})"));
+                        if ui.add_enabled(*squads > 0, egui::Button::new(" − ")).clicked() {
+                            slot.fleet.insert(id.clone(), squads - 1);
+                        }
+                        ui.strong(format!("{squads}"));
+                        let room = total < cap && !(*squads > 0 && ships >= most);
+                        if ui.add_enabled(room, egui::Button::new(" + ")).clicked() {
+                            slot.fleet.insert(id.clone(), squads + 1);
+                        }
+                        ui.label(RichText::new(format!("{ships} ships")).weak());
+                        ui.end_row();
+                    }
+                });
+                ui.horizontal(|ui| {
+                    if ui.button("Use the standard mix").clicked() {
+                        slot.fleet.clear();
+                    }
+                    if ui.button("Empty").clicked() {
+                        for (id, ..) in &rows {
+                            slot.fleet.insert(id.clone(), 0);
+                        }
+                    }
+                });
+            });
+        }
     }
 
     /// the table of player places; returns true if something changed
@@ -292,6 +418,10 @@ impl Menu {
             ui.add_space(4.0);
             self.slot_table(ui, &mut d, false);
             ui.add_space(8.0);
+            if fleet {
+                self.fleet_builder(ui, &mut d);
+                ui.add_space(8.0);
+            }
             ui.columns(3, |columns| {
                 for (column, (_, f)) in columns.iter_mut().zip(&data.factions) {
                     column.with_layout(egui::Layout::top_down(egui::Align::LEFT), |column| {

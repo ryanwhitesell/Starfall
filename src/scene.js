@@ -2,7 +2,7 @@
 // Turns the simulation into instances and sprites. Camera lives here too.
 // ============================================================================
 const cam = { x: 0, z: 0, dist: 210, wantDist: 210, yaw: -Math.PI / 2, pitch: 0.92, fov: 0.75 };
-const view = { eye: [0, 0, 0], f: [0, 0, 0], r: [0, 0, 0], u: [0, 0, 0], w: 1, h: 1, th: 1, aspect: 1 };
+const view = { eye: [0, 0, 0], f: [0, 0, 0], r: [0, 0, 0], u: [0, 0, 0], w: 1, h: 1, th: 1, aspect: 1, screenH: innerHeight };
 
 function updateCamera(dt, time) {
   cam.dist += (cam.wantDist - cam.dist) * Math.min(1, dt * 10);
@@ -47,11 +47,11 @@ function project(x, y, z) {
   if (depth < 1) return null;
   const px = (dx * view.r[0] + dy * view.r[1] + dz * view.r[2]) / (depth * view.th * view.aspect);
   const py = (dx * view.u[0] + dy * view.u[1] + dz * view.u[2]) / (depth * view.th);
-  return { x: (px * 0.5 + 0.5) * innerWidth, y: (0.5 - py * 0.5) * innerHeight, scale: innerHeight / (2 * depth * view.th) };
+  return { x: (px * 0.5 + 0.5) * innerWidth, y: (0.5 - py * 0.5) * view.screenH, scale: view.screenH / (2 * depth * view.th) };
 }
 
 function groundAt(sx, sy) {
-  const nx = (sx / innerWidth) * 2 - 1, ny = 1 - (sy / innerHeight) * 2;
+  const nx = (sx / innerWidth) * 2 - 1, ny = 1 - (sy / view.screenH) * 2;
   const d = [0, 1, 2].map((i) => view.f[i] + view.r[i] * nx * view.th * view.aspect + view.u[i] * ny * view.th);
   if (d[1] > -0.02) return null;
   const t = -view.eye[1] / d[1];
@@ -118,11 +118,11 @@ function makeScenery() {
 }
 
 const ORE = [1.0, 0.62, 0.2], GAS = [0.55, 0.25, 1.0], GAS2 = [0.1, 0.75, 0.8], NEUTRAL = [0.75, 0.8, 0.9];
-const onScreen = (p, margin) => p && p.x > -margin && p.x < innerWidth + margin && p.y > -margin && p.y < innerHeight + margin;
+const onScreen = (p, margin) => p && p.x > -margin && p.x < innerWidth + margin && p.y > -margin && p.y < view.screenH + margin;
 
 function drawScenery(time) {
   const meshes = G.renderer.meshes, fx = G.fx;
-  const { eye, f, r, u } = view, halfW = view.th * view.aspect, halfH = view.th, pxPerUnit = innerHeight / (2 * view.th);
+  const { eye, f, r, u } = view, halfW = view.th * view.aspect, halfH = view.th, pxPerUnit = view.screenH / (2 * view.th);
   const put = (o, size) => {
     const dx = o.x - eye[0], dy = o.y - eye[1], dz = o.z - eye[2];
     const depth = dx * f[0] + dy * f[1] + dz * f[2];
@@ -203,7 +203,7 @@ function buildScene(alpha, dt, time) {
   const sd = renderer.shieldData;
   const margin = 80, busy = sim.ships.length > 700;
   const vx = view.eye[0], vy = view.eye[1], vz = view.eye[2], f = view.f, r = view.r, u = view.u;
-  const halfW = view.th * view.aspect, halfH = view.th, pxPerUnit = innerHeight / (2 * view.th);
+  const halfW = view.th * view.aspect, halfH = view.th, pxPerUnit = view.screenH / (2 * view.th);
 
   for (let n = 0; n < sim.ships.length; n++) {
     const s = sim.ships[n], def = s.def;

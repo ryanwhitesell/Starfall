@@ -102,10 +102,10 @@ fn menu_setup(data: &Data, rand: &mut Rng) -> Setup {
         .map(|(i, &f)| {
             let faction = factions[f].clone();
             let sub = data.factions[&faction].subs.keys().nth((rand.next() * 3.0) as usize % 3).unwrap().clone();
-            PlayerSetup { faction, sub, team: i as i32, color: i, level: "normal".into(), control: "ai".into(), name: String::new() }
+            PlayerSetup { faction, sub, team: i as i32, color: i, level: "normal".into(), control: "ai".into(), name: String::new(), fleet: Default::default() }
         })
         .collect();
-    Setup { mode: Mode::Fleet, map, seed: Some((rand.next() * 1e6).floor()), cap: 100.0, fleet_size: 60.0, custom: Default::default(), balance: Default::default(), players, tutorial: false }
+    Setup { mode: Mode::Fleet, map, seed: Some((rand.next() * 1e6).floor()), cap: 100.0, fleet_size: 60.0, custom: Default::default(), balance: Default::default(), tier: 0.0, players, tutorial: false }
 }
 
 impl Shell {
@@ -274,6 +274,7 @@ impl Shell {
             }
             AppAction::Leave => self.leave(),
             AppAction::Resume => self.toggle_pause(),
+            AppAction::Pause => self.toggle_pause(),
             AppAction::MenuSize(step) => {
                 let now: f32 = self.menu.store.get_or("menuSize", 1.0);
                 let at = hud::MENU_SIZES.iter().position(|&s| s == now).unwrap_or(2) as i32;
@@ -342,7 +343,7 @@ impl Shell {
             "gallery" => {
                 let which = std::env::var("GALLERY").unwrap_or_else(|_| "small".into());
                 let players = ["concord", "dominion", "corsairs"].iter().enumerate()
-                    .map(|(i, f)| crate::sim::PlayerSetup { faction: (*f).into(), sub: String::new(), team: 0, color: i, level: "normal".into(), control: "none".into(), name: String::new() })
+                    .map(|(i, f)| crate::sim::PlayerSetup { faction: (*f).into(), sub: String::new(), team: 0, color: i, level: "normal".into(), control: "none".into(), name: String::new(), fleet: Default::default() })
                     .collect();
                 let mut map = self.data.maps["duel"].clone();
                 map.nodes.clear();
@@ -360,7 +361,7 @@ impl Shell {
                     ship.model = id.clone();
                     custom.ships.insert(id, ship);
                 }
-                let setup = Setup { mode: Mode::Range, map, seed: Some(7.0), cap: 500.0, fleet_size: 0.0, custom, balance: Default::default(), players, tutorial: false };
+                let setup = Setup { mode: Mode::Range, map, seed: Some(7.0), cap: 500.0, fleet_size: 0.0, custom, balance: Default::default(), tier: 0.0, players, tutorial: false };
                 self.start_match(setup, Screen::Main);
                 self.game.started = false;
                 self.game.paused = true;
@@ -950,6 +951,7 @@ impl Shell {
             self.tutorial = Some(t);
         }
         let map_size = self.game.sim.size;
+        self.cam.lift = if self.game.started { f64::from(self.menu.store.get_or("menuSize", 1.0f32) * hud::BAR) / window.1.max(1.0) } else { 0.0 };
         scene::update_camera(&mut self.cam, &mut self.view, &mut self.renderer, &mut self.fx, map_size, window, real, time);
         let alpha = if self.game.paused { 1.0 } else { (self.game.accumulator / DT).clamp(0.0, 1.0) };
         let mark = self.tutorial.as_ref().and_then(|t| t.mark(&self.game));
@@ -1146,16 +1148,30 @@ fn save_picture(gpu: &Gpu, texture: &wgpu::Texture, path: &str) {
 }
 
 fn style(ctx: &egui::Context) {
+    use egui::{Color32, Stroke};
+    let (line, edge, cyan) = (Color32::from_rgb(39, 50, 71), Color32::from_rgb(59, 74, 102), Color32::from_rgb(63, 208, 240));
     let mut visuals = egui::Visuals::dark();
-    visuals.window_fill = egui::Color32::from_rgba_premultiplied(7, 12, 23, 232);
+    visuals.window_fill = Color32::from_rgba_premultiplied(9, 12, 19, 244);
     visuals.panel_fill = visuals.window_fill;
-    visuals.window_stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(40, 70, 110));
-    visuals.widgets.inactive.weak_bg_fill = egui::Color32::from_rgb(17, 70, 100);
-    visuals.widgets.hovered.weak_bg_fill = egui::Color32::from_rgb(23, 114, 162);
-    visuals.widgets.active.weak_bg_fill = egui::Color32::from_rgb(23, 107, 82);
-    visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, egui::Color32::from_rgb(50, 100, 140));
-    visuals.selection.bg_fill = egui::Color32::from_rgb(23, 107, 82);
-    visuals.override_text_color = Some(egui::Color32::from_rgb(215, 230, 255));
+    visuals.window_stroke = Stroke::new(1.0, line);
+    visuals.extreme_bg_color = Color32::from_rgb(8, 11, 18);
+    visuals.window_corner_radius = 2.into();
+    visuals.menu_corner_radius = 2.into();
+    for (widget, fill, stroke) in [
+        (&mut visuals.widgets.inactive, Color32::from_rgb(29, 37, 55), edge),
+        (&mut visuals.widgets.hovered, Color32::from_rgb(39, 50, 74), cyan),
+        (&mut visuals.widgets.active, Color32::from_rgb(58, 43, 18), Color32::from_rgb(240, 168, 58)),
+        (&mut visuals.widgets.open, Color32::from_rgb(29, 37, 55), cyan),
+    ] {
+        widget.weak_bg_fill = fill;
+        widget.bg_stroke = Stroke::new(1.0, stroke);
+        widget.corner_radius = 2.into();
+    }
+    visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, line);
+    // what is chosen: tabs, ticks and lists
+    visuals.selection.bg_fill = Color32::from_rgb(74, 55, 22);
+    visuals.selection.stroke = Stroke::new(1.0, Color32::from_rgb(255, 227, 176));
+    visuals.override_text_color = Some(Color32::from_rgb(230, 237, 247));
     ctx.set_visuals(visuals);
     ctx.all_styles_mut(|s| {
         s.spacing.button_padding = egui::vec2(10.0, 4.0);

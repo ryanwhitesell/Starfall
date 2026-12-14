@@ -581,8 +581,8 @@ impl Editors {
         map.nodes.clear();
         map.objectives.clear();
         map.starts = vec![Point { x: 0.0, z: 0.0 }, Point { x: 60.0, z: 0.0 }];
-        let players = (0..2).map(|i| PlayerSetup { faction: "concord".into(), sub: String::new(), team: i, color: i as usize, level: "normal".into(), control: "none".into(), name: String::new() }).collect();
-        Setup { mode: Mode::Range, map, seed: Some(7.0), cap: 500.0, fleet_size: 0.0, custom, balance: Default::default(), players, tutorial: false }
+        let players = (0..2).map(|i| PlayerSetup { faction: "concord".into(), sub: String::new(), team: i, color: i as usize, level: "normal".into(), control: "none".into(), name: String::new(), fleet: Default::default() }).collect();
+        Setup { mode: Mode::Range, map, seed: Some(7.0), cap: 500.0, fleet_size: 0.0, custom, balance: Default::default(), tier: 0.0, players, tutorial: false }
     }
     /// a new preview battle to show, once the sliders have settled
     pub fn take_preview(&mut self) -> Option<Setup> {
@@ -693,7 +693,7 @@ impl Editors {
         let height = ctx.content_rect().height() - 40.0;
         egui::Window::new(id).id(egui::Id::new(("editor", id))).title_bar(false).resizable(false).default_height(height + 20.0).anchor(Align2::LEFT_CENTER, [8.0, 0.0]).show(ctx, |ui| {
             ui.set_width(360.0);
-            egui::ScrollArea::vertical().max_height(height).show(ui, |ui| {
+            egui::ScrollArea::vertical().max_height(height).min_scrolled_height(height).show(ui, |ui| {
                 ui.set_width(346.0);
                 add(ui);
             });
@@ -1303,14 +1303,14 @@ impl Editors {
                     1 => (enemy.clone(), data.factions[&enemy].subs.keys().nth(index % 3).cloned().unwrap_or_default(), 1, if their == mine.color { 4 } else { their }, s.level.clone(), "ai", s.name.clone()),
                     _ => (enemy.clone(), String::new(), i as i32, i, "normal".to_string(), "closed", String::new()),
                 };
-                PlayerSetup { sub: data.sub_key(&faction, &sub), faction, team, color, level, control: control.into(), name }
+                PlayerSetup { sub: data.sub_key(&faction, &sub), faction, team, color, level, control: control.into(), name, fleet: Default::default() }
             })
             .collect();
         let custom = clean_custom(&data, &self.custom());
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos() % 1_000_000_000).unwrap_or(1) as f64;
         self.invading = Some(index);
         self.bonus = if support > 1 { 250.0 * (support - 1) as f64 } else { 0.0 };
-        actions.push(AppAction::Start { setup: Box::new(Setup { mode: Mode::War, map, seed: Some(seed), cap: 100.0, fleet_size: 100.0, custom, balance: crate::store::balance(), players, tutorial: false }), after: Screen::Conquest });
+        actions.push(AppAction::Start { setup: Box::new(Setup { mode: Mode::War, map, seed: Some(seed), cap: 100.0, fleet_size: 100.0, custom, balance: crate::store::balance(), tier: 0.0, players, tutorial: false }), after: Screen::Conquest });
     }
 
     pub fn conquest(&mut self, ctx: &egui::Context, screen: &mut Screen, actions: &mut Vec<AppAction>) {

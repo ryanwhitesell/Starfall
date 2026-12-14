@@ -6,131 +6,180 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>Starfall Reach</title>
 <style>
-:root { color-scheme: dark; }
-html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #03050a; color: #d7e6ff; font: 14px/1.45 "Segoe UI", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+:root {
+  color-scheme: dark;
+  --ink: #e6edf7; --dim: #8794ab; --line: #273247; --line2: #3b4a66;
+  --panel: rgba(10, 13, 20, .94); --raise: #141a27; --raise2: #1d2537;
+  --cyan: #3fd0f0; --amber: #f0a83a; --red: #ff5d4f; --green: #58f0a0;
+  /* a corner cut off the top left and bottom right, used on panels and buttons */
+  --cut: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+  --head: "Bahnschrift", "Segoe UI Semibold", "Segoe UI", system-ui, sans-serif;
+  --bar: 208px;
+}
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #03050a; color: var(--ink); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 canvas#view, canvas#overlay { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
 [hidden] { display: none !important; }
-.panel { background: rgba(7, 12, 23, .8); border: 1px solid rgba(110, 180, 255, .22); border-radius: 8px; }
-button { padding: 8px 18px; font: inherit; color: #e8f6ff; background: #11567a; border: 1px solid #4fbbe8; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
-button:hover { background: #1772a2; }
-button.active { border-color: #7dffb0; background: #176b52; }
+.panel { background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 24px rgba(0, 0, 0, .5); }
+button { padding: 7px 16px; font: inherit; color: var(--ink); background: var(--raise2); border: 1px solid var(--line2); border-radius: 2px; cursor: pointer; touch-action: manipulation; transition: border-color .1s, background .1s; }
+button:hover { background: #27324a; border-color: var(--cyan); }
+button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 1px; }
+button.active { border-color: var(--amber); background: #3a2b12; color: #ffe3b0; }
 button.poor { opacity: .45; }
-input, select, textarea { font: inherit; color: #e8f6ff; background: #0d1a2e; border: 1px solid #33507a; border-radius: 5px; padding: 5px 8px; }
-input[type=range] { padding: 0; }
-h1 { margin: 0 0 4px; font-weight: 300; font-size: clamp(26px, 6vw, 42px); letter-spacing: .2em; text-transform: uppercase; }
-h2 { margin: 0 0 6px; font-weight: 300; font-size: 24px; letter-spacing: .1em; text-transform: uppercase; }
-h3 { margin: 6px 0 2px; font-size: 13px; font-weight: 600; color: #9fd8ff; }
-.dim { color: #8298ba; font-size: 12.5px; }
-.error { color: #ff9a9a; }
+button:disabled { opacity: .4; cursor: default; }
+input, select, textarea { font: inherit; color: var(--ink); background: #0b0f18; border: 1px solid var(--line2); border-radius: 2px; padding: 5px 8px; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--cyan); }
+input[type=range] { padding: 0; accent-color: var(--cyan); }
+input[type=checkbox] { accent-color: var(--amber); }
+h1, h2 { font-family: var(--head); text-transform: uppercase; font-weight: 600; }
+h1 { margin: 0 0 4px; font-size: clamp(30px, 6vw, 52px); letter-spacing: .14em; line-height: 1.05; }
+h2 { margin: -22px -32px 14px; padding: 14px 32px 12px; font-size: 22px; letter-spacing: .16em; border-bottom: 1px solid var(--line); background: linear-gradient(90deg, rgba(240, 168, 58, .16), transparent 70%); box-shadow: inset 4px 0 0 var(--amber); text-align: left; }
+h3 { margin: 10px 0 4px; font: 600 12px var(--head); letter-spacing: .18em; text-transform: uppercase; color: var(--cyan); }
+.dim { color: var(--dim); font-size: 12.5px; }
+.error { color: var(--red); }
 
 #boot { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; z-index: 9; }
-#menu { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(3,6,14,.2), rgba(3,6,14,.72)); z-index: 5; }
-#menu .box { text-align: center; padding: 22px 32px; max-width: min(440px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; box-sizing: border-box; }
-#menu .box.wide { max-width: min(900px, calc(100% - 24px)); width: 100%; }
+
+/* ------------------------------------------------ menu screens */
+#menu { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: linear-gradient(90deg, rgba(3, 5, 10, .85), rgba(3, 5, 10, .45) 55%, rgba(3, 5, 10, .7)); z-index: 5; }
+#menu .box { text-align: center; padding: 22px 32px; width: min(480px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; box-sizing: border-box; border-top: 2px solid var(--line2); }
+#menu .box.wide { width: min(940px, calc(100% - 24px)); }
+/* the front page: a column down the left, so the battle behind it can be seen */
+#menu[data-screen=main] { justify-content: flex-start; }
+#menu[data-screen=main] .box { width: min(400px, 100%); max-height: 100%; height: 100%; padding: 5vh 34px 20px; display: flex; flex-direction: column; text-align: left; border-width: 0 1px 0 0; box-shadow: 20px 0 60px rgba(0, 0, 0, .6); }
+#menu[data-screen=main] h1 span { display: block; color: var(--amber); }
+#menu[data-screen=main] .stack { max-width: none; margin: 4vh 0 0; gap: 6px; }
+#menu[data-screen=main] .stack button { display: block; text-align: left; padding: 9px 16px; font: 600 16px var(--head); letter-spacing: .12em; text-transform: uppercase; clip-path: var(--cut); border-left: 3px solid var(--line2); }
+#menu[data-screen=main] .stack button:hover { border-left-color: var(--amber); padding-left: 22px; }
+#menu[data-screen=main] .stack button small { display: block; font: 12px/1.3 "Segoe UI", system-ui, sans-serif; letter-spacing: 0; text-transform: none; color: var(--dim); }
+#menu[data-screen=main] > .box > .dim { margin-top: auto; padding-top: 12px; }
 #menu.side { justify-content: flex-start; background: none; pointer-events: none; }
-#menu.side .box { pointer-events: auto; max-width: min(400px, calc(100% - 16px)); margin-left: 8px; text-align: left; }
+#menu.side .box { pointer-events: auto; width: min(400px, calc(100% - 16px)); margin-left: 8px; text-align: left; }
 .slider { display: grid; grid-template-columns: 130px 1fr 40px; gap: 8px; align-items: center; margin: 3px 0; text-align: left; font-size: 13px; }
 .slider select, .slider input[type=text], .slider input[type=color] { grid-column: 2 / -1; min-width: 0; }
 .slider input[type=color] { height: 30px; padding: 2px; }
 .slider input[type=range] { width: 100%; }
-.slider output { font-size: 12px; color: #9fd8ff; }
+.slider output { font-size: 12px; color: var(--cyan); font-variant-numeric: tabular-nums; }
 .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; font-size: 12.5px; text-align: left; }
 .library { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0; }
 .library span { display: inline-flex; }
-.library button { padding: 3px 9px; font-size: 12.5px; border-radius: 5px 0 0 5px; }
-.library button + button { border-radius: 0 5px 5px 0; background: #6b2630; border-color: #c46a75; }
-.library span.active button:first-child { border-color: #7dffb0; background: #176b52; }
+.library button { padding: 3px 9px; font-size: 12.5px; }
+.library button + button { background: #4a1c20; border-color: #a5525a; }
+.library span.active button:first-child { border-color: var(--amber); background: #3a2b12; }
 details { margin-top: 8px; text-align: left; } details textarea { width: 100%; box-sizing: border-box; }
 .editor { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-items: flex-start; }
 .editor > div:first-child { flex: 1 1 340px; max-width: 520px; }
 .editor .tools { flex: 1 1 280px; text-align: left; }
 .editor .row { gap: 6px; justify-content: flex-start; }
 .editor .row button, #menu.side .row button { padding: 5px 10px; font-size: 13px; }
-#mapCanvas, #galaxyCanvas { width: 100%; height: auto; border: 1px solid #25406a; border-radius: 6px; touch-action: none; cursor: crosshair; }
+#mapCanvas, #galaxyCanvas { width: 100%; height: auto; border: 1px solid var(--line2); touch-action: none; cursor: crosshair; }
 .stack { display: flex; flex-direction: column; gap: 9px; margin: 14px auto; max-width: 280px; }
 .row { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 8px 0; align-items: center; }
 table.slots { width: 100%; border-collapse: collapse; margin: 8px 0; }
-table.slots td { padding: 3px 4px; text-align: left; }
+table.slots td { padding: 5px 4px; text-align: left; border-bottom: 1px solid var(--line); }
 table.slots select { width: 100%; }
 textarea { flex: 1; min-width: 0; height: 54px; font: 11px/1.3 Consolas, monospace; resize: vertical; user-select: text; -webkit-user-select: text; word-break: break-all; }
 input { user-select: text; -webkit-user-select: text; }
-.invite { text-align: left; border: 1px solid #25406a; border-radius: 6px; padding: 8px 10px; margin: 8px 0; }
-.invite .row { flex-wrap: nowrap; }
 .lobbyLog { text-align: left; max-height: 120px; overflow-y: auto; font-size: 13px; }
 #lobbyForm input { flex: 1; }
+details.fleet { border: 1px solid var(--line); background: var(--raise); padding: 6px 12px; margin: 6px 0; }
+details.fleet summary { cursor: pointer; }
+details.fleet td.count { white-space: nowrap; text-align: center; }
+details.fleet td.count b { display: inline-block; min-width: 34px; font-variant-numeric: tabular-nums; }
+details.fleet td.count button { padding: 1px 0; width: 30px; }
 .factions { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
-.faction { flex: 1; min-width: 190px; text-align: left; border: 1px solid #25406a; border-radius: 6px; padding: 6px 10px; }
-.faction small { display: block; color: #a9bcd9; }
+.faction { flex: 1; min-width: 190px; text-align: left; border: 1px solid var(--line); border-top: 2px solid var(--line2); background: var(--raise); padding: 8px 12px; }
+.faction small { display: block; color: var(--dim); }
 
-#top { position: fixed; top: calc(6px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; padding: 4px 14px; max-width: calc(100% - 16px); white-space: nowrap; width: max-content; box-sizing: border-box; }
-#top b { font-size: 15px; } #top small { opacity: .7; font-weight: 400; }
-#top .alloy { color: #ffb457; } #top .flux { color: #c396ff; } #top .data { color: #7fd8ff; } #top .favor { color: #ffe07a; } #top .power { color: #8dffb8; } #top .low { color: #ff6a5a; }
-#status { position: fixed; top: 50px; width: 100%; text-align: center; color: #ffd27a; letter-spacing: .05em; pointer-events: none; text-shadow: 0 1px 4px #000; }
-#fps { position: fixed; bottom: 4px; left: 200px; color: #6f83a6; font-size: 11px; pointer-events: none; }
-#mini { position: fixed; left: calc(8px + env(safe-area-inset-left)); bottom: calc(8px + env(safe-area-inset-bottom)); width: 180px; height: 180px; touch-action: none; }
-#actions { position: fixed; left: calc(8px + env(safe-area-inset-left)); bottom: calc(196px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; width: 182px; }
-#actions button { padding: 6px 2px; font-size: 12px; background: rgba(14, 50, 78, .85); }
-#actions button.active { background: #176b52; }
-#cards { position: fixed; left: 198px; right: 330px; bottom: 20px; display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-end; pointer-events: none; }
-.card { padding: 5px 9px; min-width: 128px; max-width: 230px; background: rgba(7, 12, 23, .82); border: 1px solid rgba(110, 255, 170, .3); border-radius: 7px; }
-.card span { color: #8fa4c6; font-size: 12px; }
-.card i { display: block; height: 4px; margin: 4px 0; background: #1a2436; }
-.card u { display: block; height: 100%; background: #6dffab; }
-.card small { color: #8fa4c6; font-size: 11px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#side { position: fixed; right: calc(8px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); width: 312px; max-height: calc(100% - 76px); display: flex; flex-direction: column; align-items: flex-end; }
-#build { width: 100%; box-sizing: border-box; overflow-y: auto; padding: 6px 8px 8px; touch-action: pan-y; }
-#side.folded #build { display: none; }
-#fold { display: none; margin-bottom: 4px; }
-#build .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 6px; }
-#build .tabs button, #build .sizer button { display: block; margin: 0; text-align: center; font-size: 11.5px; padding: 5px 0; }
-#build .sizer { display: flex; justify-content: flex-end; align-items: center; gap: 5px; font-size: 11px; color: #8fa4c6; }
-#build .sizer button { width: 30px; padding: 1px 0; font-size: 14px; }
-#build .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5px; }
-#build button { display: grid; grid-template-columns: 1fr auto; width: 100%; margin-top: 4px; padding: 4px 8px; text-align: left; font-size: 12.5px; line-height: 1.3; }
-#build .grid button { align-content: start; }
-#build button em { font-style: normal; color: #9fd8ff; }
-#build button small { grid-column: 1 / -1; color: #b9d4ee; font-size: 11px; }
-.queue { margin-top: 7px; font-size: 12px; }
-.queue i { display: block; height: 4px; margin-top: 3px; background: #1a2436; }
-.queue u { display: block; height: 100%; background: #6dffab; }
-.hint { display: block; margin-top: 6px; color: #8fa4c6; }
-#research { position: fixed; left: 50%; top: 48px; transform: translateX(-50%); width: min(860px, calc(100% - 16px)); max-height: calc(100% - 100px); overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px; box-sizing: border-box; background: rgba(7, 12, 23, .96); z-index: 3; touch-action: pan-y; }
-#research h3 { margin: 0 0 3px; font-size: 16px; }
+/* ------------------------------------------------ in the match */
+#top { position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 2px 4px; min-height: 34px; padding: env(safe-area-inset-top) 10px 0; white-space: nowrap; overflow: hidden; border-width: 0 0 1px; z-index: 2; }
+#top > button { padding: 3px 14px; font: 600 11.5px var(--head); letter-spacing: .14em; text-transform: uppercase; margin-right: 6px; }
+#stats { flex: 1; display: flex; align-items: center; gap: 2px 4px; min-width: 0; overflow: hidden; }
+#top span { display: inline-flex; align-items: baseline; gap: 6px; padding: 3px 14px; border-right: 1px solid var(--line); font: 600 10px var(--head); letter-spacing: .14em; text-transform: uppercase; }
+#top b { font: 600 16px var(--head); letter-spacing: .02em; font-variant-numeric: tabular-nums; color: var(--ink); }
+#top small { font: 400 11px "Segoe UI", system-ui, sans-serif; letter-spacing: 0; opacity: .75; }
+#top .alloy { color: #ffb457; } #top .flux { color: #c396ff; } #top .data { color: #7fd8ff; } #top .favor { color: #ffe07a; } #top .power { color: #8dffb8; } #top .low { color: var(--red); } #top .low b { color: var(--red); }
+#top .units { margin-left: auto; color: var(--dim); } #top .clock { border: 0; }
+#status { position: fixed; top: 44px; width: 100%; text-align: center; color: var(--amber); font: 600 15px var(--head); letter-spacing: .08em; pointer-events: none; text-shadow: 0 1px 4px #000; }
+#fps { position: fixed; top: 40px; right: 10px; color: #6f7f9c; font-size: 11px; pointer-events: none; }
+
+/* the command bar: minimap, selection, build card. Its height never depends on what is in it */
+#bar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--bar); display: flex; gap: 8px; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); box-sizing: border-box; border-width: 2px 0 0; border-top-color: var(--line2); z-index: 2; }
+#mini { flex: none; width: calc(var(--bar) - 18px); height: calc(var(--bar) - 18px); border: 1px solid var(--line2); background: #060911; touch-action: none; }
+#cards { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; overflow-y: auto; padding: 6px; background: #080b12; border: 1px solid var(--line); }
+#cards:empty::after { content: "Nothing selected. Click a unit or drag a box; select a shipyard to see only its ships."; color: var(--dim); font-size: 12.5px; margin: auto; text-align: center; max-width: 280px; }
+.card { padding: 5px 10px; width: 150px; box-sizing: border-box; background: var(--raise); border: 1px solid var(--line); border-top: 2px solid var(--green); }
+.card b { font-family: var(--head); letter-spacing: .04em; }
+.card span { color: var(--dim); font-size: 12px; }
+.card i { display: block; height: 4px; margin: 5px 0 3px; background: #1a2233; }
+.card u { display: block; height: 100%; background: var(--green); }
+.card small { color: var(--dim); font-size: 11px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#side { flex: none; width: 520px; max-width: 58%; min-height: 0; display: flex; }
+#build { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+#build .head { display: flex; gap: 3px; align-items: stretch; }
+#build .head button { margin: 0; padding: 3px 0; font: 600 11.5px var(--head); letter-spacing: .1em; text-transform: uppercase; }
+#build .head .tab { flex: 1; border-bottom-width: 2px; }
+#build .head .tool { flex: none; padding: 3px 10px; }
+#build .head .size { flex: none; width: 26px; font-size: 15px; letter-spacing: 0; }
+#build .body { flex: 1; min-height: 0; overflow-y: auto; padding-top: 4px; touch-action: pan-y; }
+#build .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+#build .body button { display: grid; grid-template-columns: 1fr auto; align-content: start; width: 100%; margin: 0; padding: 3px 7px; text-align: left; font-size: 12px; line-height: 1.25; background: var(--raise); }
+#build .body button:hover { background: var(--raise2); }
+#build .body button.active { background: #3a2b12; }
+#build .body .wide { grid-column: 1 / -1; margin-bottom: 3px; }
+#build button em { font-style: normal; font-family: var(--head); color: var(--amber); }
+#build button small { grid-column: 1 / -1; color: var(--dim); font-size: 10.5px; }
+#build h3 { margin: 0 0 3px; }
+.queue { margin-top: 5px; font-size: 12px; }
+.queue i { display: block; height: 4px; margin-top: 3px; background: #1a2233; }
+.queue u { display: block; height: 100%; background: var(--green); }
+.hint { display: block; margin-top: 4px; color: var(--dim); font-size: 11.5px; }
+
+#research { position: fixed; left: 50%; top: 44px; transform: translateX(-50%); width: min(920px, calc(100% - 16px)); max-height: calc(100% - 56px - var(--bar) * var(--ui, 1)); overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px; box-sizing: border-box; background: rgba(8, 11, 18, .98); z-index: 3; touch-action: pan-y; }
+#research h3 { margin: 0 0 3px; font-size: 15px; }
 #research .x { float: right; padding: 4px 14px; }
 .track { display: grid; grid-template-columns: 120px repeat(3, 1fr); gap: 5px; margin-top: 4px; align-items: stretch; }
-.track > b { align-self: center; font-size: 12.5px; }
-.tier { position: relative; margin: 0; padding: 4px 7px; font-size: 11.5px; text-align: left; line-height: 1.3; border: 1px solid #2a3a55; border-radius: 6px; background: #0d1626; color: #7d8fae; overflow: hidden; }
+.track > b { align-self: center; font: 600 12.5px var(--head); letter-spacing: .06em; }
+.tier { position: relative; margin: 0; padding: 4px 7px; font-size: 11.5px; text-align: left; line-height: 1.3; border: 1px solid var(--line); background: #0c111b; color: #76849d; overflow: hidden; }
 .tier small { display: block; font-size: 10.5px; }
-button.tier { font-size: 11.5px; background: #0f4560; color: #e8f6ff; border-color: #5fd4ff; }
-.tier.done { background: #12402f; border-color: #46b98a; color: #c9ffe4; }
-.tier u { position: absolute; left: 0; bottom: 0; height: 3px; background: #6dffab; }
-#alert { position: fixed; top: 74px; left: 50%; transform: translateX(-50%); background: #7a2222; border-color: #ff7a6a; z-index: 2; white-space: nowrap; }
-#help { position: fixed; left: 8px; top: 74px; padding: 8px 12px; font-size: 12px; pointer-events: none; }
-#help td:first-child { color: #9fd8ff; padding-right: 10px; white-space: nowrap; }
-#tutorial { position: fixed; left: calc(8px + env(safe-area-inset-left)); top: 74px; width: 290px; padding: 8px 12px; box-sizing: border-box; font-size: 13px; z-index: 2; border-color: rgba(255, 215, 90, .55); }
-#tutorial h3 { margin: 0; font-size: 15px; color: #ffe07a; } #tutorial p { margin: 4px 0; } #tutorial small { color: #8298ba; }
+button.tier { font-size: 11.5px; background: #10283a; color: var(--ink); border-color: var(--cyan); }
+.tier.done { background: #10301f; border-color: #3f9d70; color: #bff5da; }
+.tier u { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--green); }
+#alert { position: fixed; top: 68px; left: 50%; transform: translateX(-50%); background: #5a1512; border-color: var(--red); z-index: 3; white-space: nowrap; font-family: var(--head); letter-spacing: .08em; }
+#help { position: fixed; right: 8px; top: 58px; padding: 8px 12px; font-size: 12px; pointer-events: none; }
+#help td:first-child { color: var(--amber); padding-right: 10px; white-space: nowrap; }
+#tutorial { position: fixed; left: calc(8px + env(safe-area-inset-left)); top: 44px; width: 300px; padding: 10px 14px; box-sizing: border-box; font-size: 13px; z-index: 3; border-left: 3px solid var(--amber); }
+#tutorial h3 { margin: 0; font-size: 14px; color: var(--amber); } #tutorial p { margin: 4px 0; } #tutorial small { color: var(--dim); }
 #tutorial .row { gap: 6px; margin: 6px 0 0; justify-content: flex-start; } #tutorial button { padding: 4px 10px; font-size: 12px; }
-#chat { position: fixed; left: 8px; top: 74px; width: min(320px, 70%); font-size: 13px; z-index: 2; }
+/* touch screens: the orders a mouse and keyboard would give */
+#actions { position: fixed; left: calc(8px + env(safe-area-inset-left)); bottom: calc(var(--bar) * var(--ui, 1) + 8px); display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; width: 184px; }
+#actions button { padding: 6px 2px; font-size: 12px; background: rgba(20, 26, 39, .92); }
+#actions button.active { background: #3a2b12; }
+@media (hover: hover) and (pointer: fine) { #actions { display: none; } }
+#chat { position: fixed; left: 8px; top: 46px; width: min(320px, 70%); font-size: 13px; z-index: 2; }
 #log { max-height: 150px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; text-shadow: 0 1px 3px #000; pointer-events: none; }
 #chat form { display: flex; gap: 4px; margin-top: 4px; }
-#chat input { flex: 1; min-width: 0; background: rgba(13, 26, 46, .8); }
+#chat input { flex: 1; min-width: 0; background: rgba(11, 15, 24, .85); }
 #chat button { padding: 4px 10px; }
-#end { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 4; }
-#end .box { padding: 22px 34px; text-align: center; max-height: 90%; overflow: auto; }
+#end { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(3, 5, 10, .6); z-index: 4; }
+#end .box { padding: 24px 40px; text-align: center; max-height: 90%; overflow: auto; border-top: 2px solid var(--amber); }
 #end td { padding: 2px 8px; text-align: left; }
 
-@media (max-width: 1000px), (max-height: 620px) {
-  #mini { width: 128px; height: 128px; }
-  #actions { bottom: calc(144px + env(safe-area-inset-bottom)); width: 130px; }
-  #cards { left: 146px; right: 8px; bottom: auto; top: 78px; justify-content: flex-end; }
-  .card { min-width: 96px; } .card small { display: none; }
-  #side { width: 250px; }
-  #fold { display: block; }
+@media (max-width: 1100px), (max-height: 620px) {
+  :root { --bar: 164px; }
+  .card { width: 112px; } .card small { display: none; }
+  #side { width: 400px; max-width: 64%; }
+  #build .grid { grid-template-columns: repeat(2, 1fr); }
   #build button small { font-size: 10px; }
-  #top { font-size: 12px; gap: 1px 9px; } #top b { font-size: 13px; }
-  #fps { left: 146px; }
-  #tutorial { width: 232px; font-size: 12px; top: 56px; }
+  #top span { padding: 3px 8px; } #top b { font-size: 14px; } #top small { display: none; }
+  #tutorial { width: 240px; font-size: 12px; }
+  #actions { width: 134px; }
   .volumes { font-size: 12px; }
+}
+@media (max-width: 760px) {
+  :root { --bar: 150px; }
+  #cards { display: none; }
+  #side { flex: 1; width: auto; max-width: none; }
+  #top span { padding: 2px 5px; font-size: 9px; letter-spacing: .05em; }
 }
 @media (pointer: coarse) {
   button { min-height: 34px; }
@@ -143,7 +192,7 @@ button.tier { font-size: 11.5px; background: #0f4560; color: #e8f6ff; border-col
 <canvas id="overlay"></canvas>
 
 <div id="hud" hidden>
-  <div id="top" class="panel"></div>
+  <div id="top" class="panel"><button data-act="menu" title="Menu (Esc)">Menu</button><div id="stats"></div></div>
   <div id="status"></div>
   <div id="fps"></div>
   <div id="help" class="panel"><table>
@@ -166,9 +215,11 @@ button.tier { font-size: 11.5px; background: #0f4560; color: #e8f6ff; border-col
     <button data-act="none">Deselect</button><button data-act="menu">Menu</button>
     <button data-act="in">Zoom +</button><button data-act="out">Zoom −</button>
   </div>
-  <canvas id="mini" class="panel" width="360" height="360"></canvas>
-  <div id="cards"></div>
-  <div id="side"><button id="fold" data-act="fold">Panel</button><div id="build" class="panel"></div></div>
+  <div id="bar" class="panel">
+    <canvas id="mini" width="360" height="360"></canvas>
+    <div id="cards"></div>
+    <div id="side"><div id="build"></div></div>
+  </div>
   <div id="research" class="panel" hidden></div>
   <button id="alert" data-act="jump" hidden>Under attack: go there</button>
   <div id="chat" hidden>
@@ -184,7 +235,7 @@ button.tier { font-size: 11.5px; background: #0f4560; color: #e8f6ff; border-col
 <script>
 (async()=>{
 const DATA = {"factions":{"concord":{"name":"Lumen Concord","tech":"Lasers","hull":[0.115,0.135,0.18],"color":0,"favor":"Accord","source":"relay","doctrine":"doctrine_concord","blurb":"Laser weapons and strong shields. Earns Accord by holding Relays.","units":["sparrow","halberd","sentinel","resolve","dawnbringer"],"weaponColor":[0.15,0.85,1.0],"subs":{"aegis":{"name":"Aegis Order","unit":"warden","passive":"Ship shields are 15% stronger.","ability":{"name":"Bulwark","text":"A dome that stops incoming fire for 10 seconds.","flux":100,"cooldown":65,"radius":40,"effect":"dome"},"durability":1.017,"fleetDurability":0.969},"verdant":{"name":"Verdant Fleet","unit":"mender","passive":"Ships slowly repair themselves at all times.","ability":{"name":"Bloom","text":"Repairs every friendly ship and building in the area.","flux":120,"cooldown":70,"radius":45,"effect":"bloom"},"durability":1.113,"fleetDurability":1.044},"starwatch":{"name":"Starwatch","unit":"lancer","passive":"Weapons reach 6% further and sensors 25% further.","ability":{"name":"Farsight","text":"Marks an area: enemies there are revealed and take 30% more damage.","flux":90,"cooldown":60,"radius":55,"effect":"mark"},"durability":1.027,"fleetDurability":0.969}}},"dominion":{"name":"Hollow Dominion","tech":"Plasma","hull":[0.048,0.036,0.06],"color":1,"favor":"Tithe","source":"kills","doctrine":"doctrine_dominion","blurb":"Plasma weapons that burst on impact, and large swarms. Earns Tithe by destroying the enemy.","units":["needle","maw","thorn","ossuary","throne"],"weaponColor":[0.85,0.2,1.0],"subs":{"choir":{"name":"The Choir","unit":"cantor","passive":"Ships grouped together deal 10% more damage.","ability":{"name":"Dissonance","text":"Enemy ships in the area deal half damage and their abilities are delayed.","flux":120,"cooldown":75,"radius":50,"effect":"weaken"},"durability":1.052,"fleetDurability":1.004},"blight":{"name":"Blight Forge","unit":"rotwing","passive":"Weapons corrode unshielded targets.","ability":{"name":"Plague Cloud","text":"A lingering cloud that eats away at enemies.","flux":130,"cooldown":75,"radius":34,"effect":"plague"},"durability":1.057,"fleetDurability":1.003},"nullcourt":{"name":"Null Court","unit":"eraser","passive":"Weapons deal 25% more damage to shields.","ability":{"name":"Silence","text":"An EMP that stops enemy guns for 5 seconds.","flux":130,"cooldown":80,"radius":40,"effect":"silence"},"durability":1.039,"fleetDurability":0.978}}},"corsairs":{"name":"Rustfang Corsairs","tech":"Ballistics","hull":[0.125,0.066,0.034],"color":2,"favor":"Plunder","source":"derelict","doctrine":"doctrine_corsairs","blurb":"Autocannon and bombs, fast and cheap. Earns Plunder by holding Derelicts.","units":["jackal","cutlass","brawler","marauder","leviathan"],"weaponColor":[1.0,0.62,0.18],"subs":{"redjaw":{"name":"Redjaw Clan","unit":"ripper","passive":"Weapons deal 25% more damage to buildings.","ability":{"name":"Blood Frenzy","text":"Friendly ships fire 60% faster for 8 seconds.","flux":100,"cooldown":70,"radius":60,"effect":"frenzy"},"durability":0.884,"fleetDurability":1.036},"ghost":{"name":"Ghost Tide","unit":"wraith","passive":"Ships cloak while they wait.","ability":{"name":"Vanish","text":"Cloaks friendly ships in the area for 14 seconds.","flux":90,"cooldown":60,"radius":50,"effect":"vanish"},"durability":1.176,"fleetDurability":1.036},"barons":{"name":"Scrap Barons","unit":"magpie","passive":"Ships salvage nearby wrecks for Alloy.","ability":{"name":"Jury-Rig","text":"Wrecks in the area fight for you for 30 seconds.","flux":150,"cooldown":100,"radius":55,"effect":"juryrig"},"salvage":0.45,"durability":0.766,"fleetDurability":1.031}}}},"maps":{"duel":{"id":"duel","name":"Twin Reaches (2)","size":420,"env":"azure","seed":2207,"starts":[{"x":-300,"z":0},{"x":300,"z":0}],"nodes":[{"kind":"alloy","x":-300,"z":82,"amount":14000},{"kind":"alloy","x":-300,"z":-82,"amount":14000},{"kind":"flux","x":-232,"z":52,"amount":7000},{"kind":"alloy","x":0,"z":-234,"amount":20000},{"kind":"flux","x":0,"z":-126,"amount":9000},{"kind":"alloy","x":300,"z":-82,"amount":14000},{"kind":"alloy","x":300,"z":82,"amount":14000},{"kind":"flux","x":232,"z":-52,"amount":7000},{"kind":"alloy","x":0,"z":234,"amount":20000},{"kind":"flux","x":0,"z":126,"amount":9000}],"objectives":[{"kind":"relay","x":78,"z":-128},{"kind":"derelict","x":-195,"z":-195},{"kind":"relay","x":-78,"z":128},{"kind":"derelict","x":195,"z":195},{"kind":"relay","x":0,"z":0}]},"rings":{"id":"rings","name":"Saturn's Wake (2)","size":460,"env":"ringed","seed":912,"starts":[{"x":-290,"z":-158},{"x":290,"z":158}],"nodes":[{"kind":"alloy","x":-329,"z":-86,"amount":14000},{"kind":"alloy","x":-251,"z":-230,"amount":14000},{"kind":"flux","x":-255,"z":-80,"amount":7000},{"kind":"alloy","x":123,"z":-226,"amount":20000},{"kind":"flux","x":66,"z":-122,"amount":9000},{"kind":"alloy","x":329,"z":86,"amount":14000},{"kind":"alloy","x":251,"z":230,"amount":14000},{"kind":"flux","x":255,"z":80,"amount":7000},{"kind":"alloy","x":-123,"z":226,"amount":20000},{"kind":"flux","x":-66,"z":122,"amount":9000}],"objectives":[{"kind":"relay","x":143,"z":-82},{"kind":"derelict","x":-85,"z":-291},{"kind":"relay","x":-143,"z":82},{"kind":"derelict","x":85,"z":291},{"kind":"relay","x":0,"z":0}]},"crossfire":{"id":"crossfire","name":"Ember Crossfire (4)","size":560,"env":"ember","seed":4111,"starts":[{"x":-297,"z":-297},{"x":297,"z":-297},{"x":297,"z":297},{"x":-297,"z":297}],"nodes":[{"kind":"alloy","x":-355,"z":-239,"amount":14000},{"kind":"alloy","x":-239,"z":-355,"amount":14000},{"kind":"flux","x":-286,"z":-212,"amount":7000},{"kind":"alloy","x":0,"z":-328,"amount":20000},{"kind":"flux","x":0,"z":-176,"amount":9000},{"kind":"alloy","x":239,"z":-355,"amount":14000},{"kind":"alloy","x":355,"z":-239,"amount":14000},{"kind":"flux","x":212,"z":-286,"amount":7000},{"kind":"alloy","x":328,"z":0,"amount":20000},{"kind":"flux","x":176,"z":0,"amount":9000},{"kind":"alloy","x":355,"z":239,"amount":14000},{"kind":"alloy","x":239,"z":355,"amount":14000},{"kind":"flux","x":286,"z":212,"amount":7000},{"kind":"alloy","x":0,"z":328,"amount":20000},{"kind":"flux","x":0,"z":176,"amount":9000},{"kind":"alloy","x":-239,"z":355,"amount":14000},{"kind":"alloy","x":-355,"z":239,"amount":14000},{"kind":"flux","x":-212,"z":286,"amount":7000},{"kind":"alloy","x":-328,"z":0,"amount":20000},{"kind":"flux","x":-176,"z":0,"amount":9000}],"objectives":[{"kind":"relay","x":0,"z":-210},{"kind":"derelict","x":-54,"z":-383},{"kind":"relay","x":210,"z":0},{"kind":"derelict","x":383,"z":-54},{"kind":"relay","x":0,"z":210},{"kind":"derelict","x":54,"z":383},{"kind":"relay","x":-210,"z":0},{"kind":"derelict","x":-383,"z":54},{"kind":"relay","x":0,"z":0}]},"maelstrom":{"id":"maelstrom","name":"The Maelstrom (8)","size":760,"env":"void","seed":77,"starts":[{"x":-620,"z":0},{"x":-438,"z":-438},{"x":0,"z":-620},{"x":438,"z":-438},{"x":620,"z":0},{"x":438,"z":438},{"x":0,"z":620},{"x":-438,"z":438}],"nodes":[{"kind":"alloy","x":-620,"z":82,"amount":14000},{"kind":"alloy","x":-620,"z":-82,"amount":14000},{"kind":"flux","x":-552,"z":52,"amount":7000},{"kind":"alloy","x":-447,"z":-185,"amount":20000},{"kind":"flux","x":-241,"z":-100,"amount":9000},{"kind":"alloy","x":-496,"z":-380,"amount":14000},{"kind":"alloy","x":-380,"z":-496,"amount":14000},{"kind":"flux","x":-427,"z":-353,"amount":7000},{"kind":"alloy","x":-185,"z":-447,"amount":20000},{"kind":"flux","x":-100,"z":-241,"amount":9000},{"kind":"alloy","x":-82,"z":-620,"amount":14000},{"kind":"alloy","x":82,"z":-620,"amount":14000},{"kind":"flux","x":-52,"z":-552,"amount":7000},{"kind":"alloy","x":185,"z":-447,"amount":20000},{"kind":"flux","x":100,"z":-241,"amount":9000},{"kind":"alloy","x":380,"z":-496,"amount":14000},{"kind":"alloy","x":496,"z":-380,"amount":14000},{"kind":"flux","x":353,"z":-427,"amount":7000},{"kind":"alloy","x":447,"z":-185,"amount":20000},{"kind":"flux","x":241,"z":-100,"amount":9000},{"kind":"alloy","x":620,"z":-82,"amount":14000},{"kind":"alloy","x":620,"z":82,"amount":14000},{"kind":"flux","x":552,"z":-52,"amount":7000},{"kind":"alloy","x":447,"z":185,"amount":20000},{"kind":"flux","x":241,"z":100,"amount":9000},{"kind":"alloy","x":496,"z":380,"amount":14000},{"kind":"alloy","x":380,"z":496,"amount":14000},{"kind":"flux","x":427,"z":353,"amount":7000},{"kind":"alloy","x":185,"z":447,"amount":20000},{"kind":"flux","x":100,"z":241,"amount":9000},{"kind":"alloy","x":82,"z":620,"amount":14000},{"kind":"alloy","x":-82,"z":620,"amount":14000},{"kind":"flux","x":52,"z":552,"amount":7000},{"kind":"alloy","x":-185,"z":447,"amount":20000},{"kind":"flux","x":-100,"z":241,"amount":9000},{"kind":"alloy","x":-380,"z":496,"amount":14000},{"kind":"alloy","x":-496,"z":380,"amount":14000},{"kind":"flux","x":-353,"z":427,"amount":7000},{"kind":"alloy","x":-447,"z":185,"amount":20000},{"kind":"flux","x":-241,"z":100,"amount":9000}],"objectives":[{"kind":"relay","x":-286,"z":-119},{"kind":"derelict","x":-541,"z":-181},{"kind":"relay","x":-119,"z":-286},{"kind":"derelict","x":-255,"z":-510},{"kind":"relay","x":119,"z":-286},{"kind":"derelict","x":181,"z":-541},{"kind":"relay","x":286,"z":-119},{"kind":"derelict","x":510,"z":-255},{"kind":"relay","x":286,"z":119},{"kind":"derelict","x":541,"z":181},{"kind":"relay","x":119,"z":286},{"kind":"derelict","x":255,"z":510},{"kind":"relay","x":-119,"z":286},{"kind":"derelict","x":-181,"z":541},{"kind":"relay","x":-286,"z":119},{"kind":"derelict","x":-510,"z":255},{"kind":"relay","x":0,"z":0}]}},"ships":{"sparrow":{"name":"Sparrow","role":"interceptor","faction":"concord","model":"sparrow","size":"small","fighter":true,"squad":8,"hull":43,"armor":14,"shield":34,"shieldRegen":2.0,"speed":34.0,"turn":2.9,"accel":40,"radius":2.1,"sight":100,"cost":{"alloy":200,"flux":0},"buildTime":14,"builtAt":"shipyard","weapons":[{"weapon":"c_laser","at":[1.26,-0.1,0.88]},{"weapon":"c_laser","at":[1.26,-0.1,-0.88]}]},"halberd":{"name":"Halberd","role":"bomber","faction":"concord","model":"halberd","size":"small","fighter":true,"squad":4,"hull":82,"armor":47,"shield":48,"shieldRegen":2.5,"speed":24.0,"turn":1.7,"accel":24,"radius":2.9,"sight":115,"cost":{"alloy":260,"flux":30},"buildTime":18,"builtAt":"shipyard","weapons":[{"weapon":"c_torp","at":[0.87,-0.6,0.0]}]},"sentinel":{"name":"Sentinel","role":"gunship","faction":"concord","model":"sentinel","size":"medium","fighter":false,"squad":3,"hull":213,"armor":129,"shield":129,"shieldRegen":4,"speed":20.0,"turn":1.2,"accel":16,"radius":4.4,"sight":110,"cost":{"alloy":330,"flux":60},"buildTime":22,"builtAt":"shipyard","weapons":[{"weapon":"c_turret","at":[0.88,1.98,1.32]},{"weapon":"c_turret","at":[-1.32,1.98,-1.32]}]},"resolve":{"name":"Resolve","role":"frigate","faction":"concord","model":"resolve","size":"large","fighter":false,"squad":1,"hull":778,"armor":448,"shield":496,"shieldRegen":8,"speed":12.0,"turn":0.55,"accel":7,"radius":9.8,"sight":140,"cost":{"alloy":620,"flux":220},"buildTime":34,"builtAt":"drydock","weapons":[{"weapon":"c_lance","at":[8.82,0.7,0.0]},{"weapon":"c_point","at":[1.47,2.35,2.16]},{"weapon":"c_point","at":[-4.41,2.35,-2.16]}]},"dawnbringer":{"name":"Dawnbringer","role":"capital","faction":"concord","model":"dawnbringer","size":"large","fighter":false,"squad":1,"hull":2702,"armor":1638,"shield":1832,"shieldRegen":18,"speed":7.0,"turn":0.28,"accel":3,"radius":22,"sight":170,"cost":{"alloy":1700,"flux":750},"buildTime":75,"builtAt":"drydock","weapons":[{"weapon":"c_siege","at":[20.9,1.2,0.0]},{"weapon":"c_turret","at":[6.6,4.84,4.4]},{"weapon":"c_turret","at":[-2.2,4.84,-4.4]},{"weapon":"c_point","at":[-12.1,4.4,5.5]}]},"warden":{"name":"Warden","role":"special","faction":"concord","model":"warden","size":"large","fighter":false,"squad":1,"hull":1228,"armor":646,"shield":970,"shieldRegen":14,"speed":13.0,"turn":0.6,"accel":8,"radius":12,"sight":150,"cost":{"alloy":500,"flux":200,"favor":100},"buildTime":40,"builtAt":"drydock","weapons":[{"weapon":"c_warden","at":[9.6,1.0,0.0]},{"weapon":"c_point","at":[-2.4,3.6,3.0]},{"weapon":"c_point","at":[-2.4,3.6,-3.0]}],"aura":{"radius":55,"recharge":16},"per":150},"needle":{"name":"Needle","role":"interceptor","faction":"dominion","model":"needle","size":"small","fighter":true,"squad":9,"hull":53,"armor":17,"shield":27,"shieldRegen":2.0,"speed":34.0,"turn":2.9,"accel":40,"radius":2.1,"sight":100,"cost":{"alloy":200,"flux":0},"buildTime":14,"builtAt":"shipyard","weapons":[{"weapon":"d_bolt","at":[1.26,-0.1,0.88]},{"weapon":"d_bolt","at":[1.26,-0.1,-0.88]}]},"maw":{"name":"Maw","role":"bomber","faction":"dominion","model":"maw","size":"small","fighter":true,"squad":4,"hull":116,"armor":66,"shield":43,"shieldRegen":2.5,"speed":24.0,"turn":1.7,"accel":24,"radius":2.9,"sight":115,"cost":{"alloy":260,"flux":30},"buildTime":18,"builtAt":"shipyard","weapons":[{"weapon":"d_bomb","at":[0.87,-0.6,0.0]}]},"thorn":{"name":"Thorn","role":"gunship","faction":"dominion","model":"thorn","size":"medium","fighter":false,"squad":3,"hull":303,"armor":180,"shield":114,"shieldRegen":4,"speed":20.0,"turn":1.2,"accel":16,"radius":4.4,"sight":110,"cost":{"alloy":330,"flux":60},"buildTime":22,"builtAt":"shipyard","weapons":[{"weapon":"d_caster","at":[0.88,1.98,1.32]},{"weapon":"d_point","at":[-1.32,1.98,-1.32]}]},"ossuary":{"name":"Ossuary","role":"frigate","faction":"dominion","model":"ossuary","size":"large","fighter":false,"squad":1,"hull":1106,"armor":625,"shield":436,"shieldRegen":8,"speed":12.0,"turn":0.55,"accel":7,"radius":9.8,"sight":140,"cost":{"alloy":620,"flux":220},"buildTime":34,"builtAt":"drydock","weapons":[{"weapon":"d_lance","at":[8.82,0.7,0.0]},{"weapon":"d_point","at":[1.47,2.35,2.16]},{"weapon":"d_point","at":[-4.41,2.35,-2.16]}]},"throne":{"name":"Throne","role":"capital","faction":"dominion","model":"throne","size":"large","fighter":false,"squad":1,"hull":3841,"armor":2283,"shield":1613,"shieldRegen":18,"speed":7.0,"turn":0.28,"accel":3,"radius":22,"sight":170,"cost":{"alloy":1700,"flux":750},"buildTime":75,"builtAt":"drydock","weapons":[{"weapon":"d_mortar","at":[20.9,1.2,0.0]},{"weapon":"d_caster","at":[6.6,4.84,4.4]},{"weapon":"d_caster","at":[-2.2,4.84,-4.4]},{"weapon":"d_point","at":[-12.1,4.4,5.5]}]},"cantor":{"name":"Cantor","role":"special","faction":"dominion","model":"cantor","size":"large","fighter":false,"squad":1,"hull":1746,"armor":901,"shield":854,"shieldRegen":14,"speed":13.0,"turn":0.6,"accel":8,"radius":12,"sight":150,"cost":{"alloy":500,"flux":200,"favor":100},"buildTime":40,"builtAt":"drydock","weapons":[{"weapon":"d_cantor","at":[9.6,1.0,0.0]},{"weapon":"d_point","at":[-2.4,3.6,3.0]},{"weapon":"d_point","at":[-2.4,3.6,-3.0]}],"aura":{"radius":60,"slow":0.25},"per":150},"jackal":{"name":"Jackal","role":"interceptor","faction":"corsairs","model":"jackal","size":"small","fighter":true,"squad":8,"hull":49,"armor":13,"shield":24,"shieldRegen":2.0,"speed":38.1,"turn":2.9,"accel":40,"radius":2.1,"sight":100,"cost":{"alloy":180,"flux":0},"buildTime":14,"builtAt":"shipyard","weapons":[{"weapon":"r_gun","at":[1.26,-0.1,0.88]},{"weapon":"r_gun","at":[1.26,-0.1,-0.88]}]},"cutlass":{"name":"Cutlass","role":"bomber","faction":"corsairs","model":"cutlass","size":"small","fighter":true,"squad":4,"hull":94,"armor":44,"shield":34,"shieldRegen":2.5,"speed":26.9,"turn":1.7,"accel":24,"radius":2.9,"sight":115,"cost":{"alloy":230,"flux":30},"buildTime":18,"builtAt":"shipyard","weapons":[{"weapon":"r_bomb","at":[0.87,-0.6,0.0]}]},"brawler":{"name":"Brawler","role":"gunship","faction":"corsairs","model":"brawler","size":"medium","fighter":false,"squad":3,"hull":244,"armor":119,"shield":90,"shieldRegen":4,"speed":22.4,"turn":1.2,"accel":16,"radius":4.4,"sight":110,"cost":{"alloy":290,"flux":50},"buildTime":22,"builtAt":"shipyard","weapons":[{"weapon":"r_flak","at":[0.88,1.98,1.32]},{"weapon":"r_rocket","at":[-1.32,1.98,-1.32]}]},"marauder":{"name":"Marauder","role":"frigate","faction":"corsairs","model":"marauder","size":"large","fighter":false,"squad":1,"hull":890,"armor":414,"shield":345,"shieldRegen":8,"speed":13.4,"turn":0.55,"accel":7,"radius":9.8,"sight":140,"cost":{"alloy":550,"flux":190},"buildTime":34,"builtAt":"drydock","weapons":[{"weapon":"r_cannon","at":[8.82,0.7,0.0]},{"weapon":"r_point","at":[1.47,2.35,2.16]},{"weapon":"r_point","at":[-4.41,2.35,-2.16]}]},"leviathan":{"name":"Leviathan","role":"capital","faction":"corsairs","model":"leviathan","size":"large","fighter":false,"squad":1,"hull":3092,"armor":1513,"shield":1274,"shieldRegen":18,"speed":7.8,"turn":0.28,"accel":3,"radius":22,"sight":170,"cost":{"alloy":1500,"flux":660},"buildTime":75,"builtAt":"drydock","weapons":[{"weapon":"r_siege","at":[20.9,1.2,0.0]},{"weapon":"r_cannon","at":[6.6,4.84,4.4]},{"weapon":"r_cannon","at":[-2.2,4.84,-4.4]},{"weapon":"r_point","at":[-12.1,4.4,5.5]}]},"magpie":{"name":"Magpie","role":"special","faction":"corsairs","model":"magpie","size":"large","fighter":false,"squad":1,"hull":1406,"armor":597,"shield":675,"shieldRegen":14,"speed":19,"turn":0.6,"accel":8,"radius":12,"sight":150,"cost":{"alloy":440,"flux":180,"favor":100},"buildTime":40,"builtAt":"drydock","weapons":[{"weapon":"r_hook","at":[9.6,1.0,0.0]},{"weapon":"r_point","at":[-2.4,3.6,3.0]},{"weapon":"r_point","at":[-2.4,3.6,-3.0]}],"capture":80,"per":150},"mender":{"name":"Mender","role":"special","faction":"concord","model":"mender","size":"large","fighter":false,"squad":1,"hull":739,"armor":426,"shield":471,"shieldRegen":8,"speed":13,"turn":0.55,"accel":7,"radius":10.5,"sight":140,"cost":{"alloy":620,"flux":220,"favor":70},"buildTime":34,"builtAt":"drydock","weapons":[{"weapon":"c_point","at":[7.35,0.4,0.0]},{"weapon":"c_point","at":[-2.1,3.15,3.15]}],"aura":{"radius":60,"repair":22},"per":100},"lancer":{"name":"Lancer","role":"special","faction":"concord","model":"lancer","size":"large","fighter":false,"squad":1,"hull":467,"armor":269,"shield":298,"shieldRegen":8,"speed":12,"turn":0.55,"accel":7,"radius":9.0,"sight":185,"cost":{"alloy":620,"flux":220,"favor":55},"buildTime":34,"builtAt":"drydock","weapons":[{"weapon":"c_lancer","at":[6.3,0.4,0.0]}],"per":50},"rotwing":{"name":"Rotwing","role":"special","faction":"dominion","model":"rotwing","size":"medium","fighter":false,"squad":3,"hull":273,"armor":162,"shield":103,"shieldRegen":4,"speed":20.0,"turn":1.2,"accel":16,"radius":4.6,"sight":110,"cost":{"alloy":330,"flux":60,"favor":30},"buildTime":22,"builtAt":"shipyard","weapons":[{"weapon":"d_blight","at":[3.22,0.4,0.0]}],"cloud":true},"eraser":{"name":"Eraser","role":"special","faction":"dominion","model":"eraser","size":"medium","fighter":false,"squad":2,"hull":288,"armor":171,"shield":108,"shieldRegen":4,"speed":23,"turn":1.2,"accel":16,"radius":4.2,"sight":110,"cost":{"alloy":330,"flux":60,"favor":40},"buildTime":22,"builtAt":"shipyard","weapons":[{"weapon":"d_eraser","at":[2.94,0.4,0.0]},{"weapon":"d_eraser","at":[-0.84,1.26,1.26]}],"stealth":true},"ripper":{"name":"Ripper","role":"special","faction":"corsairs","model":"ripper","size":"medium","fighter":false,"squad":3,"hull":281,"armor":137,"shield":103,"shieldRegen":4,"speed":29,"turn":1.7,"accel":16,"radius":4.6,"sight":110,"cost":{"alloy":290,"flux":50,"favor":30},"buildTime":22,"builtAt":"shipyard","weapons":[{"weapon":"r_ripper","at":[3.22,0.4,0.0]},{"weapon":"r_ripper","at":[-0.92,1.38,1.38]}],"ram":55},"wraith":{"name":"Wraith","role":"special","faction":"corsairs","model":"wraith","size":"small","fighter":true,"squad":6,"hull":74,"armor":20,"shield":36,"shieldRegen":2.0,"speed":34,"turn":2.9,"accel":40,"radius":2.6,"sight":100,"cost":{"alloy":180,"flux":0,"favor":22},"buildTime":14,"builtAt":"shipyard","weapons":[{"weapon":"r_wraith","at":[1.82,0.4,0.0]}],"stealth":true}},"structures":{"nexus":{"name":"Command Nexus","kind":"nexus","model":"nexus","info":"Headquarters. Lose your last one and you are out.","hull":4200,"armor":2600,"shield":1800,"shieldRegen":14,"radius":22,"sight":100,"turn":0,"buildRange":160,"cost":{"alloy":0,"flux":0},"buildTime":1,"power":16,"size":"structure","weapons":[],"income":{"alloy":3,"flux":0.6}},"extractor":{"name":"Alloy Extractor","kind":"resource","model":"extractor","info":"Mines Alloy. Build on an asteroid field.","hull":420,"armor":220,"shield":150,"shieldRegen":5,"radius":7,"sight":70,"turn":0,"buildRange":75,"cost":{"alloy":150,"flux":0},"buildTime":12,"power":-2,"size":"structure","weapons":[],"extracts":"alloy","rate":6},"siphon":{"name":"Flux Siphon","kind":"resource","model":"siphon","info":"Draws Flux. Build on a nebula cloud.","hull":420,"armor":220,"shield":150,"shieldRegen":5,"radius":7,"sight":70,"turn":0,"buildRange":75,"cost":{"alloy":200,"flux":0},"buildTime":14,"power":-2,"size":"structure","weapons":[],"extracts":"flux","rate":2.2},"salvage":{"name":"Salvage Array","kind":"resource","model":"salvage","info":"Turns nearby wrecks into Alloy.","hull":420,"armor":220,"shield":150,"shieldRegen":5,"radius":7,"sight":70,"turn":0,"buildRange":75,"cost":{"alloy":150,"flux":0},"buildTime":12,"power":-2,"size":"structure","weapons":[],"reach":90,"salvage":10},"reactor":{"name":"Reactor","kind":"resource","model":"reactor","info":"Supplies Power. Towers and factories slow down when you run short.","hull":650,"armor":330,"shield":220,"shieldRegen":5,"radius":9,"sight":70,"turn":0,"buildRange":75,"cost":{"alloy":200,"flux":0},"buildTime":14,"power":16,"size":"structure","weapons":[]},"shipyard":{"name":"Shipyard","kind":"production","model":"shipyard","info":"Builds fighters, bombers and gunships.","hull":1200,"armor":600,"shield":400,"shieldRegen":5,"radius":15,"sight":70,"turn":0,"buildRange":75,"cost":{"alloy":300,"flux":0},"buildTime":20,"power":-4,"size":"structure","weapons":[]},"drydock":{"name":"Capital Drydock","kind":"production","model":"drydock","info":"Builds frigates, capital ships and your faction flagship. Needs a Shipyard.","hull":2400,"armor":1300,"shield":900,"shieldRegen":5,"radius":24,"sight":70,"turn":0,"buildRange":75,"cost":{"alloy":600,"flux":200},"buildTime":36,"power":-7,"size":"structure","weapons":[],"requires":"shipyard"},"lab":{"name":"Laboratory","kind":"research","model":"lab","info":"Produces Data and researches upgrades.","hull":700,"armor":350,"shield":280,"shieldRegen":5,"radius":10,"sight":70,"turn":0,"buildRange":75,"cost":{"alloy":250,"flux":0},"buildTime":18,"power":-3,"size":"structure","weapons":[],"dataRate":1.5},"forge":{"name":"Weapon Forge","kind":"research","model":"forge","info":"Its upgrades raise the damage of all your weapons.","hull":900,"armor":500,"shield":300,"shieldRegen":5,"radius":11,"sight":70,"turn":0,"buildRange":75,"cost":{"alloy":250,"flux":60},"buildTime":20,"power":-3,"size":"structure","weapons":[]},"bay":{"name":"Engineering Bay","kind":"research","model":"bay","info":"Its upgrades toughen all your ships.","hull":900,"armor":500,"shield":300,"shieldRegen":5,"radius":11,"sight":70,"turn":0,"buildRange":75,"cost":{"alloy":250,"flux":0},"buildTime":20,"power":-3,"size":"structure","weapons":[]},"pdturret":{"name":"Point Defence","kind":"defence","model":"pdturret","info":"Small, fast guns against fighters and bombers.","hull":420,"armor":240,"shield":150,"shieldRegen":5,"radius":4.2,"sight":88,"turn":4,"buildRange":75,"cost":{"alloy":140,"flux":0},"buildTime":9,"power":-2,"size":"structure","weapons":[{"weapon":"pd","at":[3.4,4.6,0.8]},{"weapon":"pd","at":[3.4,4.6,-0.8]}]},"battery":{"name":"Missile Battery","kind":"defence","model":"battery","info":"Homing missiles with area damage.","hull":650,"armor":380,"shield":220,"shieldRegen":5,"radius":6.5,"sight":132,"turn":2.5,"buildRange":75,"cost":{"alloy":250,"flux":60},"buildTime":18,"power":-4,"size":"structure","weapons":[{"weapon":"battery","at":[2.0,8.0,2.0]},{"weapon":"battery","at":[2.0,8.0,-2.0]}]},"bastion":{"name":"Heavy Bastion","kind":"defence","model":"bastion","info":"A large long-range gun against warships.","hull":1500,"armor":1000,"shield":500,"shieldRegen":5,"radius":10,"sight":140,"turn":1.5,"buildRange":75,"cost":{"alloy":360,"flux":120},"buildTime":26,"power":-5,"size":"structure","weapons":[{"weapon":"heavy","at":[12.0,9.0,1.2]},{"weapon":"heavy","at":[12.0,9.0,-1.2]}]},"pylon":{"name":"Shield Pylon","kind":"defence","model":"pylon","info":"Recharges the shields of nearby allies.","hull":550,"armor":300,"shield":500,"shieldRegen":5,"radius":5.5,"sight":70,"turn":0,"buildRange":75,"cost":{"alloy":200,"flux":80},"buildTime":16,"power":-4,"size":"structure","weapons":[],"aura":{"radius":55,"recharge":14}},"disruptor":{"name":"Disruptor Spire","kind":"defence","model":"disruptor","info":"Slows nearby enemies.","hull":600,"armor":300,"shield":250,"shieldRegen":5,"radius":5.5,"sight":70,"turn":0,"buildRange":75,"cost":{"alloy":250,"flux":120},"buildTime":18,"power":-4,"size":"structure","weapons":[],"aura":{"radius":65,"slow":0.3}}},"upgrades":{"sparrow":[{"name":"Vector thrusters","text":"+18% speed and agility","stats":{"speed":1.18,"turn":1.15,"accel":1.2}},{"name":"Focused emitters","text":"+20% laser damage","weapon":{"damage":1.2}},{"name":"Evasive roll","text":"Dodges half of all missiles","flags":["evade"]}],"needle":[{"name":"Brood vats","text":"Squadrons cost 10% less","costScale":0.9},{"name":"Larger swarm","text":"+1 ship per squadron","add":{"squad":1}},{"name":"Death burst","text":"Explodes when destroyed","flags":["explode"]}],"jackal":[{"name":"Afterburners","text":"+18% speed and agility","stats":{"speed":1.18,"turn":1.15,"accel":1.25}},{"name":"Shredder rounds","text":"Longer bursts","weaponAdd":{"burst":1}},{"name":"Slippery","text":"Dodges half of all missiles","flags":["evade"]}],"halberd":[{"name":"Bigger warheads","text":"+20% torpedo damage","weapon":{"damage":1.2}},{"name":"Armoured cockpit","text":"+30% hull and armour","stats":{"hull":1.3,"armor":1.3}},{"name":"Shield piercing","text":"Half the damage ignores armour","flags":["pierce"]}],"maw":[{"name":"Denser plasma","text":"+20% charge damage","weapon":{"damage":1.2}},{"name":"Chitin plating","text":"+30% hull and armour","stats":{"hull":1.3,"armor":1.3}},{"name":"Plasma pools","text":"Charges leave a burning field","flags":["trail"]}],"cutlass":[{"name":"Heavier bombs","text":"+20% bomb damage","weapon":{"damage":1.2}},{"name":"Welded plating","text":"+30% hull and armour","stats":{"hull":1.3,"armor":1.3}},{"name":"Cluster bombs","text":"+70% blast radius","weapon":{"splash":1.7}}],"sentinel":[{"name":"Reinforced frame","text":"+25% hull and armour","stats":{"hull":1.25,"armor":1.25}},{"name":"Overcharged turrets","text":"+22% damage","weapon":{"damage":1.22}},{"name":"Missile screen","text":"Shoots down incoming missiles","flags":["intercept"]}],"thorn":[{"name":"Thick spines","text":"+25% hull and armour","stats":{"hull":1.25,"armor":1.25}},{"name":"Hotter plasma","text":"+22% damage","weapon":{"damage":1.22}},{"name":"Regrowth","text":"Repairs itself out of combat","flags":["repair"]}],"brawler":[{"name":"Scrap armour","text":"+25% hull and armour","stats":{"hull":1.25,"armor":1.25}},{"name":"Bigger magazines","text":"+22% damage","weapon":{"damage":1.22}},{"name":"Boosters","text":"+25% speed","stats":{"speed":1.25,"accel":1.3}}],"resolve":[{"name":"Reinforced hull","text":"+30% hull and armour","stats":{"hull":1.3,"armor":1.3}},{"name":"Focusing array","text":"+20% lance range","weapon":{"range":1.2},"only":"beam"},{"name":"Split beam","text":"The lance also strikes a second target","flags":["split"]}],"ossuary":[{"name":"Bone lattice","text":"+30% hull and armour","stats":{"hull":1.3,"armor":1.3}},{"name":"Greater ion lance","text":"+20% lance damage","weapon":{"damage":1.2},"only":"beam"},{"name":"Searing trail","text":"The lance leaves a damaging field","flags":["trail"]}],"marauder":[{"name":"Iron belt","text":"+30% hull and armour","stats":{"hull":1.3,"armor":1.3}},{"name":"Long barrels","text":"+15% range","weapon":{"range":1.15},"stats":{"sight":1.15}},{"name":"Extra broadside","text":"+2 shells per volley","weaponAdd":{"burst":2}}],"dawnbringer":[{"name":"Citadel plating","text":"+25% hull and armour","stats":{"hull":1.25,"armor":1.25}},{"name":"Solar capacitors","text":"+20% damage","weapon":{"damage":1.2}},{"name":"Twin Sunspear","text":"Burns a second target","flags":["split"]}],"throne":[{"name":"Living hull","text":"+25% hull and armour","stats":{"hull":1.25,"armor":1.25}},{"name":"Volatile core","text":"+20% damage","weapon":{"damage":1.2}},{"name":"Hive carrier","text":"Spawns Needle squadrons while below your unit cap","flags":["carrier"]}],"leviathan":[{"name":"Triple plating","text":"+25% hull and armour","stats":{"hull":1.25,"armor":1.25}},{"name":"Heavy shells","text":"+20% damage","weapon":{"damage":1.2}},{"name":"Hidden decks","text":"Launches Jackal squadrons while below your unit cap","flags":["carrier"]}],"warden":[{"name":"Wider aegis","text":"+30% field radius","aura":{"radius":1.3}},{"name":"Bright aegis","text":"+60% shield recharge","aura":{"recharge":1.6}},{"name":"Citadel","text":"+35% hull, armour and shield","stats":{"hull":1.35,"armor":1.35,"shield":1.35}}],"cantor":[{"name":"Wider chorus","text":"+30% field radius","aura":{"radius":1.3}},{"name":"Deeper dirge","text":"Slows much more","aura":{"slow":1.6}},{"name":"Crescendo","text":"+35% damage","weapon":{"damage":1.35}}],"magpie":[{"name":"Long hooks","text":"+30% capture reach","stats":{"capture":1.3}},{"name":"Stripped engines","text":"+25% speed","stats":{"speed":1.25,"accel":1.3}},{"name":"Grand heist","text":"Captures far more often","flags":["heist"]}],"mender":[{"name":"More drones","text":"+35% repair rate","aura":{"repair":1.35}},{"name":"Wide bloom","text":"+30% repair radius","aura":{"radius":1.3}},{"name":"Living hull","text":"+35% hull, armour and shield","stats":{"hull":1.35,"armor":1.35,"shield":1.35}}],"lancer":[{"name":"Long barrel","text":"+12% range","weapon":{"range":1.12},"stats":{"sight":1.12}},{"name":"Charged core","text":"+20% damage","weapon":{"damage":1.2}},{"name":"Through-shot","text":"Shots pass through a line of ships","flags":["through"]}],"rotwing":[{"name":"Bigger cloud","text":"+35% blast radius","weapon":{"splash":1.35}},{"name":"Thick shell","text":"+30% hull and armour","stats":{"hull":1.3,"armor":1.3}},{"name":"Virulence","text":"+35% damage","weapon":{"damage":1.35}}],"eraser":[{"name":"Quiet drive","text":"+18% speed","stats":{"speed":1.18,"turn":1.15,"accel":1.2}},{"name":"Long silence","text":"+25% damage","weapon":{"damage":1.25}},{"name":"Point null","text":"Shoots down incoming missiles","flags":["intercept"]}],"ripper":[{"name":"Ram prow","text":"+50% ram damage","stats":{"ram":1.5}},{"name":"Scrap armour","text":"+30% hull and armour","stats":{"hull":1.3,"armor":1.3}},{"name":"Too angry to die","text":"Survives one fatal hit","flags":["lastStand"]}],"wraith":[{"name":"Silent running","text":"+18% speed","stats":{"speed":1.18,"turn":1.15,"accel":1.2}},{"name":"Twin torpedoes","text":"Fires two at a time","weaponAdd":{"burst":1}},{"name":"Fade out","text":"Cloaks again much sooner","flags":["quickCloak"]}],"nexus":[{"name":"Armour","text":"+40% durability","stats":{"hull":1.4,"armor":1.4,"shield":1.4}},{"name":"Wider command","text":"+35% build radius","stats":{"buildRange":1.35}},{"name":"Orbital Lance","text":"Superweapon: strikes any point","flags":["strike"]}],"shipyard":[{"name":"Faster builds","text":"+35% build speed","stats":{"buildSpeed":1.35}},{"name":"Parallel queue","text":"Builds two orders at once","flags":["parallel"]},{"name":"Fortified yard","text":"+60% durability","stats":{"hull":1.6,"armor":1.6,"shield":1.6}}],"drydock":[{"name":"Faster builds","text":"+35% build speed","stats":{"buildSpeed":1.35}},{"name":"Capital slip","text":"Unlocks your capital ship","flags":["unlockCapital"]},{"name":"Parallel queue","text":"Builds two orders at once","flags":["parallel"]}],"extractor":[{"name":"Faster mining","text":"+25% mining rate","stats":{"rate":1.25}},{"name":"Extra drone","text":"+20% mining rate","stats":{"rate":1.2},"flags":["drone"]},{"name":"Refinery","text":"The field lasts 40% longer","flags":["refine"]}],"siphon":[{"name":"Faster draw","text":"+25% draw rate","stats":{"rate":1.25}},{"name":"Fine filters","text":"The cloud lasts 40% longer","flags":["refine"]},{"name":"Cloud seeding","text":"The cloud slowly regrows","flags":["regrow"]}],"salvage":[{"name":"Wider reach","text":"+50% collection range","stats":{"reach":1.5}},{"name":"Fast processing","text":"Processes twice as fast","stats":{"salvage":2}},{"name":"Data recovery","text":"Wrecks also yield Data","flags":["data"]}],"reactor":[{"name":"More power","text":"+40% Power","stats":{"power":1.4}},{"name":"Armoured core","text":"+60% durability","stats":{"hull":1.6,"armor":1.6}},{"name":"Overcharge","text":"Towers fire faster when you are attacked","flags":["overcharge"]}],"lab":[{"name":"Faster research","text":"+30% research speed","stats":{"researchSpeed":1.3}},{"name":"Second project","text":"Researches two things at once","flags":["slot2"]},{"name":"Deep archive","text":"Doubles Data output","stats":{"dataRate":2}}],"forge":[{"name":"Damage I","text":"+7% weapon damage, all units"},{"name":"Damage II","text":"+14% in total"},{"name":"Damage III","text":"+22% in total"}],"bay":[{"name":"Hull tech","text":"+10% ship hull and armour"},{"name":"Shield tech","text":"+12% ship shields"},{"name":"Nanite repair","text":"Ships slowly repair themselves"}],"pdturret":[{"name":"Fire rate","text":"+33% rate of fire","weapon":{"cooldown":0.75}},{"name":"Missile interception","text":"Shoots down missiles","flags":["intercept"]},{"name":"Quad barrels","text":"+60% damage","weapon":{"damage":1.6}}],"battery":[{"name":"Larger salvo","text":"+2 missiles per salvo","weaponAdd":{"burst":2}},{"name":"Seeker upgrade","text":"Much better homing","weapon":{"tracking":1.7}},{"name":"Cluster warheads","text":"+80% blast radius","weapon":{"splash":1.8,"damage":1.1}}],"bastion":[{"name":"Range","text":"+20% range","weapon":{"range":1.2},"stats":{"sight":1.2}},{"name":"Armour piercing","text":"Half the damage ignores armour","flags":["pierce"]},{"name":"Overpenetration","text":"Shots pass through targets","flags":["through"]}],"pylon":[{"name":"Radius","text":"+35% field radius","aura":{"radius":1.35}},{"name":"Recharge","text":"+70% recharge rate","aura":{"recharge":1.7}},{"name":"Barrier link","text":"Nearby pylons form a wall against fire","flags":["wall"]}],"disruptor":[{"name":"Stronger slow","text":"Slows much more","aura":{"slow":1.6}},{"name":"Shield drain","text":"Also drains enemy shields","flags":["drain"]},{"name":"EMP pulse","text":"Periodically silences enemy guns","flags":["emp"]}],"doctrine_concord":[{"name":"Accord of Shields","text":"+8% ship shields"},{"name":"Accord of Light","text":"+16% shields, +5% damage"},{"name":"Grand Accord","text":"+25% shields, +10% damage"}],"doctrine_dominion":[{"name":"First Tithe","text":"+6% weapon damage"},{"name":"Second Tithe","text":"+12% damage, +5% hull"},{"name":"Final Tithe","text":"+18% damage, +10% hull"}],"doctrine_corsairs":[{"name":"Black Flag","text":"+6% ship speed"},{"name":"Blood Money","text":"+12% speed, +5% damage"},{"name":"Pirate Kings","text":"+18% speed, +10% damage"}]},"weapons":{"c_laser":{"name":"Pulse Laser","type":"pulse","damageType":"thermal","damage":3.3,"cooldown":0.5,"range":62,"vs":[1.0,0.8,0.45,0.4],"arc":0.4,"visual":{"color":[0.2,0.85,1.0],"glow":3.6,"width":0.24,"length":7,"impact":1.4,"light":8},"speed":260,"spread":0.02,"burst":2,"burstGap":0.08},"c_torp":{"name":"Photon Torpedo","type":"missile","damageType":"thermal","damage":72,"cooldown":6.0,"range":108,"vs":[0.3,0.85,1.35,1.7],"arc":1.0,"visual":{"color":[0.45,0.65,1.0],"glow":3.0,"width":0.6,"length":3,"impact":4.5,"light":22,"trail":[0.2,0.45,1.0]},"speed":46,"spread":0.02,"burst":1,"burstGap":0.08,"splash":6,"tracking":1.6},"c_turret":{"name":"Twin Laser Turret","type":"pulse","damageType":"thermal","damage":5.2,"cooldown":0.46,"range":72,"vs":[1.5,1.0,0.6,0.5],"arc":3.2,"visual":{"color":[0.3,1.0,0.85],"glow":3.0,"width":0.3,"length":7,"impact":1.4,"light":8},"speed":240,"spread":0.02,"burst":2,"burstGap":0.08},"c_lance":{"name":"Dawn Lance","type":"beam","damageType":"thermal","damage":70,"cooldown":4.0,"range":115,"vs":[0.45,1.3,1.1,0.9],"arc":3.2,"visual":{"color":[0.3,1.0,0.85],"glow":3.0,"width":0.9,"length":3,"impact":3,"light":30},"duration":1.2,"effects":{"armorShred":0.25}},"c_siege":{"name":"Sunspear","type":"beam","damageType":"thermal","damage":280,"cooldown":6.5,"range":155,"vs":[0.25,0.9,1.35,1.3],"arc":3.2,"visual":{"color":[0.55,0.95,1.0],"glow":3.0,"width":2.2,"length":3,"impact":6,"light":55},"duration":2.0,"effects":{"armorShred":0.3}},"c_point":{"name":"Point Laser","type":"pulse","damageType":"thermal","damage":3.0,"cooldown":0.4,"range":66,"vs":[1.4,0.8,0.3,0.3],"arc":3.2,"visual":{"color":[0.2,0.85,1.0],"glow":3.0,"width":0.22,"length":5,"impact":1.4,"light":8},"speed":260,"spread":0.02,"burst":1,"burstGap":0.08},"c_warden":{"name":"Aegis Lance","type":"beam","damageType":"thermal","damage":90,"cooldown":3.6,"range":110,"vs":[0.45,1.3,1.1,0.9],"arc":3.2,"visual":{"color":[0.7,1.0,0.9],"glow":3.0,"width":1.1,"length":3,"impact":3,"light":30},"duration":1.2},"d_bolt":{"name":"Plasma Spitter","type":"plasma","damageType":"plasma","damage":6.6,"cooldown":0.55,"range":55,"vs":[1.0,0.8,0.45,0.4],"arc":0.4,"visual":{"color":[0.7,0.25,1.0],"glow":3.2,"width":0.55,"length":1.2,"impact":1.4,"light":8},"speed":125,"spread":0.02,"burst":1,"burstGap":0.08},"d_bomb":{"name":"Plasma Charge","type":"bomb","damageType":"plasma","damage":82,"cooldown":6.2,"range":92,"vs":[0.3,0.85,1.35,1.7],"arc":0.8,"visual":{"color":[1.0,0.18,0.75],"glow":3.0,"width":1.5,"length":3,"impact":6,"light":30},"speed":58,"spread":0.02,"burst":1,"burstGap":0.08,"splash":10},"d_caster":{"name":"Plasma Caster","type":"plasma","damageType":"plasma","damage":25,"cooldown":0.9,"range":68,"vs":[1.5,1.0,0.6,0.5],"arc":3.2,"visual":{"color":[1.0,0.18,0.75],"glow":3.0,"width":0.85,"length":1.5,"impact":2.5,"light":8},"speed":130,"spread":0.02,"burst":1,"burstGap":0.08,"splash":4.5},"d_lance":{"name":"Ion Lance","type":"beam","damageType":"ion","damage":70,"cooldown":4.3,"range":112,"vs":[0.45,1.3,1.1,0.9],"arc":3.2,"visual":{"color":[0.7,0.25,1.0],"glow":3.0,"width":1.0,"length":3,"impact":3,"light":30},"duration":1.5,"effects":{"slow":0.4}},"d_mortar":{"name":"Star Mortar","type":"plasma","damageType":"plasma","damage":165,"cooldown":3.4,"range":150,"vs":[0.25,0.9,1.35,1.3],"arc":3.2,"visual":{"color":[1.0,0.35,0.9],"glow":3.0,"width":3.2,"length":4,"impact":10,"light":50},"speed":92,"spread":0.02,"burst":1,"burstGap":0.08,"splash":15},"d_point":{"name":"Spore Guns","type":"plasma","damageType":"plasma","damage":3.2,"cooldown":0.44,"range":62,"vs":[1.4,0.8,0.3,0.3],"arc":3.2,"visual":{"color":[0.45,1.0,0.25],"glow":3.0,"width":0.35,"length":1,"impact":1.4,"light":8},"speed":150,"spread":0.02,"burst":1,"burstGap":0.08},"d_cantor":{"name":"Dirge Orb","type":"plasma","damageType":"plasma","damage":70,"cooldown":2.4,"range":105,"vs":[0.45,1.3,1.1,0.9],"arc":3.2,"visual":{"color":[0.45,1.0,0.25],"glow":3.0,"width":2.2,"length":3,"impact":7,"light":35},"speed":85,"spread":0.02,"burst":1,"burstGap":0.08,"splash":10},"r_gun":{"name":"Autocannon","type":"bullet","damageType":"kinetic","damage":1.55,"cooldown":0.44,"range":55,"vs":[1.0,0.8,0.45,0.4],"arc":0.4,"visual":{"color":[1.0,0.62,0.18],"glow":3.4,"width":0.14,"length":3.4,"impact":0.9,"light":5},"speed":205,"spread":0.045,"burst":4,"burstGap":0.05},"r_bomb":{"name":"Iron Bombs","type":"bomb","damageType":"explosive","damage":40,"cooldown":5.6,"range":82,"vs":[0.3,0.85,1.35,1.7],"arc":0.8,"visual":{"color":[1.0,0.38,0.08],"glow":3.0,"width":0.9,"length":3,"impact":5,"light":24},"speed":55,"spread":0.09,"burst":3,"burstGap":0.18,"splash":8},"r_flak":{"name":"Flak Cannon","type":"bullet","damageType":"explosive","damage":17,"cooldown":0.72,"range":66,"vs":[1.5,1.0,0.6,0.5],"arc":3.2,"visual":{"color":[1.0,0.82,0.4],"glow":3.0,"width":0.4,"length":2.4,"impact":2.6,"light":8},"speed":150,"spread":0.05,"burst":1,"burstGap":0.08,"splash":5},"r_cannon":{"name":"Broadside Cannons","type":"bullet","damageType":"kinetic","damage":14,"cooldown":2.5,"range":106,"vs":[0.45,1.3,1.1,0.9],"arc":3.2,"visual":{"color":[1.0,0.62,0.18],"glow":4,"width":0.55,"length":8,"impact":2.2,"light":14},"speed":190,"spread":0.025,"burst":4,"burstGap":0.12},"r_siege":{"name":"Siege Battery","type":"bullet","damageType":"explosive","damage":70,"cooldown":4.0,"range":142,"vs":[0.25,0.9,1.35,1.3],"arc":3.2,"visual":{"color":[1.0,0.82,0.4],"glow":4.5,"width":1.1,"length":11,"impact":6,"light":30},"speed":155,"spread":0.03,"burst":3,"burstGap":0.3,"splash":9},"r_rocket":{"name":"Rocket Pods","type":"missile","damageType":"explosive","damage":17,"cooldown":6.0,"range":90,"vs":[1.5,1.0,0.6,0.5],"arc":1.2,"visual":{"color":[1.0,0.38,0.08],"glow":3.0,"width":0.34,"length":3,"impact":2.4,"light":12,"trail":[1.0,0.38,0.08]},"speed":60,"spread":0.6,"burst":4,"burstGap":0.12,"splash":4,"tracking":1.8},"r_point":{"name":"Scatter Guns","type":"bullet","damageType":"kinetic","damage":1.25,"cooldown":0.48,"range":62,"vs":[1.4,0.8,0.3,0.3],"arc":3.2,"visual":{"color":[1.0,0.62,0.18],"glow":3.0,"width":0.13,"length":3,"impact":1.4,"light":8},"speed":205,"spread":0.07,"burst":3,"burstGap":0.05},"r_hook":{"name":"Harpoon Cannon","type":"bullet","damageType":"kinetic","damage":55,"cooldown":2.2,"range":95,"vs":[0.45,1.3,1.1,0.9],"arc":3.2,"visual":{"color":[1.0,0.82,0.4],"glow":3.0,"width":0.6,"length":9,"impact":3,"light":16},"speed":200,"spread":0.02,"burst":1,"burstGap":0.08,"effects":{"slow":0.55}},"c_lancer":{"name":"Starpiercer","type":"pulse","damageType":"thermal","damage":150,"cooldown":4.6,"range":165,"vs":[0.25,0.9,1.35,1.3],"arc":3.2,"visual":{"color":[0.75,0.95,1.0],"glow":5,"width":0.9,"length":26,"impact":5,"light":34},"speed":520,"spread":0.02,"burst":1,"burstGap":0.08,"effects":{"pierce":true}},"d_blight":{"name":"Blight Sacs","type":"bomb","damageType":"plasma","damage":24,"cooldown":5.0,"range":90,"vs":[0.3,0.85,1.35,1.7],"arc":1.0,"visual":{"color":[0.45,1.0,0.25],"glow":3.0,"width":1.1,"length":3,"impact":4.5,"light":20},"speed":56,"spread":0.05,"burst":1,"burstGap":0.08,"splash":9},"d_eraser":{"name":"Null Beam","type":"beam","damageType":"ion","damage":34,"cooldown":3.0,"range":76,"vs":[1.5,1.0,0.6,0.5],"arc":3.2,"visual":{"color":[0.45,0.3,1.0],"glow":3.0,"width":0.7,"length":3,"impact":2.5,"light":18},"duration":1.0,"effects":{"jam":0.35}},"r_ripper":{"name":"Sawn-off Guns","type":"bullet","damageType":"kinetic","damage":2.6,"cooldown":0.55,"range":42,"vs":[1.5,1.0,0.6,0.5],"arc":1.4,"visual":{"color":[1.0,0.3,0.1],"glow":3.0,"width":0.2,"length":3,"impact":1.4,"light":8},"speed":190,"spread":0.09,"burst":4,"burstGap":0.05},"r_wraith":{"name":"Ghost Torpedo","type":"missile","damageType":"explosive","damage":44,"cooldown":5.5,"range":95,"vs":[0.45,1.3,1.1,0.9],"arc":1.2,"visual":{"color":[0.3,1.0,0.7],"glow":3.0,"width":0.5,"length":3,"impact":4,"light":18,"trail":[0.2,0.8,0.55]},"speed":52,"spread":0.02,"burst":1,"burstGap":0.08,"splash":4,"tracking":1.7},"pd_concord":{"name":"Point Defence Guns","type":"pulse","damageType":"thermal","damage":3.2,"cooldown":0.26,"range":76,"vs":[1.4,0.8,0.3,0.3],"arc":0.4,"visual":{"color":[0.15,0.85,1.0],"glow":3.0,"width":0.24,"length":4,"impact":1.4,"light":8},"speed":260,"spread":0.03,"burst":1,"burstGap":0.05},"heavy_concord":{"name":"Siege Laser","type":"pulse","damageType":"thermal","damage":88,"cooldown":3.2,"range":138,"vs":[0.35,1.1,1.3,1.0],"arc":0.16,"visual":{"color":[0.15,0.85,1.0],"glow":4.5,"width":0.7,"length":18,"impact":4.5,"light":26},"speed":380,"spread":0.004,"burst":1,"burstGap":0.08},"battery_concord":{"name":"Seeker Array","type":"missile","damageType":"explosive","damage":30,"cooldown":5.2,"range":132,"vs":[0.8,1.0,1.0,0.8],"arc":0.6,"visual":{"color":[0.15,0.85,1.0],"glow":3.0,"width":0.55,"length":3,"impact":3.8,"light":18,"trail":[0.15,0.85,1.0]},"speed":50,"spread":0.8,"burst":3,"burstGap":0.22,"splash":7,"tracking":1.9},"pd_dominion":{"name":"Point Defence Guns","type":"plasma","damageType":"plasma","damage":3.2,"cooldown":0.26,"range":76,"vs":[1.4,0.8,0.3,0.3],"arc":0.4,"visual":{"color":[0.85,0.2,1.0],"glow":3.0,"width":0.4,"length":1,"impact":1.4,"light":8},"speed":160,"spread":0.03,"burst":1,"burstGap":0.05},"heavy_dominion":{"name":"Plasma Cannon","type":"plasma","damageType":"plasma","damage":78,"cooldown":3.2,"range":138,"vs":[0.35,1.1,1.3,1.0],"arc":0.16,"visual":{"color":[0.85,0.2,1.0],"glow":4.5,"width":2.0,"length":3,"impact":4.5,"light":26},"speed":130,"spread":0.004,"burst":1,"burstGap":0.08,"splash":6},"battery_dominion":{"name":"Spore Launcher","type":"missile","damageType":"explosive","damage":30,"cooldown":5.2,"range":132,"vs":[0.8,1.0,1.0,0.8],"arc":0.6,"visual":{"color":[0.85,0.2,1.0],"glow":3.0,"width":0.55,"length":3,"impact":3.8,"light":18,"trail":[0.85,0.2,1.0]},"speed":50,"spread":0.8,"burst":3,"burstGap":0.22,"splash":7,"tracking":1.9},"pd_corsairs":{"name":"Point Defence Guns","type":"bullet","damageType":"kinetic","damage":1.6,"cooldown":0.36,"range":76,"vs":[1.4,0.8,0.3,0.3],"arc":0.4,"visual":{"color":[1.0,0.62,0.18],"glow":3.0,"width":0.24,"length":4,"impact":1.4,"light":8},"speed":210,"spread":0.03,"burst":3,"burstGap":0.05},"heavy_corsairs":{"name":"Rail Gun","type":"bullet","damageType":"kinetic","damage":88,"cooldown":3.2,"range":138,"vs":[0.35,1.1,1.3,1.0],"arc":0.16,"visual":{"color":[1.0,0.62,0.18],"glow":4.5,"width":0.7,"length":18,"impact":4.5,"light":26},"speed":360,"spread":0.004,"burst":1,"burstGap":0.08},"battery_corsairs":{"name":"Missile Rack","type":"missile","damageType":"explosive","damage":30,"cooldown":5.2,"range":132,"vs":[0.8,1.0,1.0,0.8],"arc":0.6,"visual":{"color":[1.0,0.62,0.18],"glow":3.0,"width":0.55,"length":3,"impact":3.8,"light":18,"trail":[1.0,0.62,0.18]},"speed":50,"spread":0.8,"burst":3,"burstGap":0.22,"splash":7,"tracking":1.9}}};
-const BUILD = '4918c678d2e7';
+const BUILD = 'b08ec275f78f';
 // ============================================================================
 // Geometry for the simulation. Browsers may round Math.sin, atan2 and hypot
 // differently, which would pull online players apart. These use only + - * / and
@@ -705,6 +756,8 @@ function createSim(data, setup) {
     : data;
   // fleet battles are one head-on clash, so sub-factions need their own balance there
   const content = { ...custom, fleet: setup.mode === 'fleet', balance: cleanBalance(setup.balance) };
+  // a fleet battle can start with every ship already upgraded
+  const tier = setup.mode === 'fleet' && Number.isFinite(setup.tier) ? Math.max(0, Math.min(3, Math.floor(setup.tier))) : 0;
   const BASE = baseDefs(content);
   const war = setup.mode !== 'fleet';
   const map = setup.map;
@@ -718,7 +771,7 @@ function createSim(data, setup) {
       id: i, faction: p.faction, sub: subKey(content, p.faction, p.sub), roster: rosterOf(content, p.faction, p.sub), abilityReady: 40, side: p.team, control: p.control, level: p.level || 'normal', alive: p.control !== 'closed',
       alloy: war ? 600 : 0, flux: war ? 150 : 0, data: 0, favor: 0, alloyRate: 0, fluxRate: 0, dataRate: 0, favorRate: 0,
       supply: 0, draw: 0, power: 1, boost: 0, boostReady: 0, strikeReady: 0, income: 1, lastAlert: -9,
-      units: 0, queued: 0, kills: 0, lost: 0, levels: {}, projects: [], has: {}, defs: {}, reserve: [],
+      units: 0, queued: 0, kills: 0, lost: 0, levels: tier ? Object.fromEntries(Object.keys(content.ships).map((id) => [id, tier])) : {}, projects: [], has: {}, defs: {}, reserve: [],
     })),
   };
   const P = sim.players;
@@ -821,25 +874,46 @@ function createSim(data, setup) {
   };
 
   // a mixed battle group of about `size` ships, for fleet battles
+  // the ships the player chose, as [type, squads, most ships of that type]; null for the standard mix
+  function chosenFleet(p) {
+    const pick = setup.players[p].fleet;
+    if (!pick) return null;
+    const own = Object.keys(content.ships).filter((id) => content.ships[id].custom && content.ships[id].faction === P[p].faction).sort();
+    const all = [...P[p].roster, ...own];
+    const capital = (id) => content.ships[id].role === 'capital';
+    const plan = [];
+    for (const id of [...all.filter(capital), ...all.filter((id) => !capital(id))]) {
+      const squads = Object.hasOwn(pick, id) && Number.isFinite(pick[id]) ? Math.min(500, Math.floor(pick[id])) : 0;
+      if (squads < 1) continue;
+      const def = defOf(p, id), per = def.role === 'capital' ? 80 : def.per;
+      plan.push([id, squads, per ? Math.max(1, Math.floor(cap / per)) : Infinity]);
+    }
+    return plan.length ? plan : null;
+  }
   function fleet(p, size) {
     const ids = P[p].roster;
     const start = map.starts[p], heading = facing(p);
     const c = dcos(heading), s = dsin(heading);
-    const plan = [];
-    const share = [0.46, 0.18, 0.2, 0.13];
-    const capitals = Math.max(1, Math.round(size / 110));
-    plan.push([ids[4], capitals]);
-    for (let role = 0; role < 4; role++) {
-      const squad = defOf(p, ids[role]).squad;
-      plan.push([ids[role], Math.max(1, Math.round((size * share[role]) / squad))]);
+    let plan = chosenFleet(p);
+    if (!plan) {
+      plan = [];
+      const share = [0.46, 0.18, 0.2, 0.13];
+      const capitals = Math.max(1, Math.round(size / 110));
+      plan.push([ids[4], capitals]);
+      for (let role = 0; role < 4; role++) {
+        const squad = defOf(p, ids[role]).squad;
+        plan.push([ids[role], Math.max(1, Math.round((size * share[role]) / squad))]);
+      }
+      if (size >= 100) plan.push([ids[5], 1]);
     }
-    if (size >= 100) plan.push([ids[5], 1]);
     let left = Math.min(size, cap), slot = 0;
     const perRow = Math.ceil(Math.sqrt(size / 4)) + 2;
-    for (const [type, squads] of plan) {
-      for (let i = 0; i < squads && left > 0; i++) {
+    for (const [type, squads, most = Infinity] of plan) {
+      let have = 0;
+      for (let i = 0; i < squads && left > 0 && have < most; i++) {
         const def = defOf(p, type);
-        const n = Math.min(def.squad, left);
+        const n = Math.min(def.squad, left, most - have);
+        have += n;
         const row = Math.floor(slot / perRow), col = slot % perRow;
         const fx = -row * 34, fz = (col - (perRow - 1) / 2) * 34;
         slot += def.role === 'capital' ? 2 : 1;
@@ -4719,7 +4793,7 @@ const SOUND = createSound();
 // Turns the simulation into instances and sprites. Camera lives here too.
 // ============================================================================
 const cam = { x: 0, z: 0, dist: 210, wantDist: 210, yaw: -Math.PI / 2, pitch: 0.92, fov: 0.75 };
-const view = { eye: [0, 0, 0], f: [0, 0, 0], r: [0, 0, 0], u: [0, 0, 0], w: 1, h: 1, th: 1, aspect: 1 };
+const view = { eye: [0, 0, 0], f: [0, 0, 0], r: [0, 0, 0], u: [0, 0, 0], w: 1, h: 1, th: 1, aspect: 1, screenH: innerHeight };
 
 function updateCamera(dt, time) {
   cam.dist += (cam.wantDist - cam.dist) * Math.min(1, dt * 10);
@@ -4764,11 +4838,11 @@ function project(x, y, z) {
   if (depth < 1) return null;
   const px = (dx * view.r[0] + dy * view.r[1] + dz * view.r[2]) / (depth * view.th * view.aspect);
   const py = (dx * view.u[0] + dy * view.u[1] + dz * view.u[2]) / (depth * view.th);
-  return { x: (px * 0.5 + 0.5) * innerWidth, y: (0.5 - py * 0.5) * innerHeight, scale: innerHeight / (2 * depth * view.th) };
+  return { x: (px * 0.5 + 0.5) * innerWidth, y: (0.5 - py * 0.5) * view.screenH, scale: view.screenH / (2 * depth * view.th) };
 }
 
 function groundAt(sx, sy) {
-  const nx = (sx / innerWidth) * 2 - 1, ny = 1 - (sy / innerHeight) * 2;
+  const nx = (sx / innerWidth) * 2 - 1, ny = 1 - (sy / view.screenH) * 2;
   const d = [0, 1, 2].map((i) => view.f[i] + view.r[i] * nx * view.th * view.aspect + view.u[i] * ny * view.th);
   if (d[1] > -0.02) return null;
   const t = -view.eye[1] / d[1];
@@ -4835,11 +4909,11 @@ function makeScenery() {
 }
 
 const ORE = [1.0, 0.62, 0.2], GAS = [0.55, 0.25, 1.0], GAS2 = [0.1, 0.75, 0.8], NEUTRAL = [0.75, 0.8, 0.9];
-const onScreen = (p, margin) => p && p.x > -margin && p.x < innerWidth + margin && p.y > -margin && p.y < innerHeight + margin;
+const onScreen = (p, margin) => p && p.x > -margin && p.x < innerWidth + margin && p.y > -margin && p.y < view.screenH + margin;
 
 function drawScenery(time) {
   const meshes = G.renderer.meshes, fx = G.fx;
-  const { eye, f, r, u } = view, halfW = view.th * view.aspect, halfH = view.th, pxPerUnit = innerHeight / (2 * view.th);
+  const { eye, f, r, u } = view, halfW = view.th * view.aspect, halfH = view.th, pxPerUnit = view.screenH / (2 * view.th);
   const put = (o, size) => {
     const dx = o.x - eye[0], dy = o.y - eye[1], dz = o.z - eye[2];
     const depth = dx * f[0] + dy * f[1] + dz * f[2];
@@ -4920,7 +4994,7 @@ function buildScene(alpha, dt, time) {
   const sd = renderer.shieldData;
   const margin = 80, busy = sim.ships.length > 700;
   const vx = view.eye[0], vy = view.eye[1], vz = view.eye[2], f = view.f, r = view.r, u = view.u;
-  const halfW = view.th * view.aspect, halfH = view.th, pxPerUnit = innerHeight / (2 * view.th);
+  const halfW = view.th * view.aspect, halfH = view.th, pxPerUnit = view.screenH / (2 * view.th);
 
   for (let n = 0; n < sim.ships.length; n++) {
     const s = sim.ships[n], def = s.def;
@@ -5373,7 +5447,6 @@ function panelAction(act, arg) {
   else if (act === 'aim') { G.aiming = !G.aiming; G.placing = null; G.casting = false; G.warping = null; }
   else if (act === 'cast') { G.casting = !G.casting; G.placing = null; G.aiming = false; G.warping = null; $('research').hidden = true; }
   else if (act === 'jump' && hud.alertAt) { cam.x = hud.alertAt.x; cam.z = hud.alertAt.z; hud.alertUntil = 0; }
-  else if (act === 'fold') { $('side').classList.toggle('folded'); }
   else if (act === 'deselect') { G.selected = new Set(); }
   hud.timer = 0;
 }
@@ -5426,14 +5499,7 @@ function updateBuildPanel() {
     else if (!yardId && buildMenu.before) { buildMenu.tab = buildMenu.before; buildMenu.before = null; }
     buildMenu.yard = yardId;
   }
-  const size = store.get('menuSize', 1);
-  const side = $('side');
-  if (side.style.zoom !== String(size)) {
-    side.style.zoom = size;
-    side.style.maxHeight = `calc((100vh - 76px) / ${size})`;
-  }
-  let html = '<div class="sizer"><span>Menu size</span><button data-act="size" data-arg="-1" aria-label="Smaller menu">−</button><button data-act="size" data-arg="1" aria-label="Larger menu">+</button></div>';
-  html += '<button data-act="open" class="wide"><b>Research &amp; upgrades</b><em>U</em></button>';
+  let html = '';
   const waiting = new Map();
   for (const r of me.reserve) waiting.set(r.type, (waiting.get(r.type) || 0) + 1);
   if (G.warping && !waiting.has(G.warping)) G.warping = null;
@@ -5442,8 +5508,11 @@ function updateBuildPanel() {
     html += button('warp', type, `Warp in ${sim.def(G.me, type).name}${count > 1 ? ` ×${count}` : ''}`, first ? '0' : '', 'Ready in hyperspace', false, 'Choose where it drops out of light speed', G.warping === type).replace('class="', 'class="wide ');
     first = false;
   }
-  if (site) html += `<h3>${site.def.name}: building</h3><button data-act="cancel" class="wide"><b>Cancel</b><em>Del</em><small>75% refund</small></button>`;
-  html += `<div class="tabs">${MENU_TABS.map(([id, label]) => `<button data-act="tab" data-arg="${id}" class="${buildMenu.tab === id ? 'active' : ''}">${label}</button>`).join('')}</div>`;
+  if (site) html += `<h3 class="wide">${site.def.name}: building</h3><button data-act="cancel" class="wide"><b>Cancel</b><em>Del</em><small>75% refund</small></button>`;
+  const head = '<div class="head">' +
+    MENU_TABS.map(([id, label]) => `<button data-act="tab" data-arg="${id}" class="tab ${buildMenu.tab === id ? 'active' : ''}">${label}</button>`).join('') +
+    '<button data-act="open" class="tool" title="Research and upgrades (U)">Research</button>' +
+    '<button data-act="size" data-arg="-1" class="size" aria-label="Smaller command bar">−</button><button data-act="size" data-arg="1" class="size" aria-label="Larger command bar">+</button></div>';
 
   const shipButton = (u, o, key, act) => {
     const def = sim.def(G.me, u);
@@ -5481,7 +5550,10 @@ function updateBuildPanel() {
       if (s.alive && s.p === G.me && s.queue?.length) html += `<div class="queue">${s.def.name}: ${s.queue.map((q) => sim.def(G.me, q.type).name).join(' → ')}</div>`;
     }
   }
-  setHtml('build', html);
+  // keep the list where it was scrolled to while its numbers change
+  const scrolled = $('build').querySelector('.body')?.scrollTop;
+  setHtml('build', `${head}<div class="body">${html}</div>`);
+  if (scrolled) $('build').querySelector('.body').scrollTop = scrolled;
   const bar = $('progress');
   if (bar && yard && yard.queue.length) bar.style.width = `${(100 * yard.work) / sim.def(G.me, yard.queue[0].type).buildTime}%`;
 }
@@ -5530,7 +5602,15 @@ function updateCards() {
   }).join(''));
 }
 
+function applyMenuSize() {
+  const size = store.get('menuSize', 1);
+  if ($('bar').style.zoom === String(size)) return;
+  $('bar').style.zoom = size;
+  $('hud').style.setProperty('--ui', size);
+}
+
 function updateTopBar(fps) {
+  applyMenuSize();
   const sim = G.sim, me = sim.players[G.me], war = sim.mode === 'war';
   const chip = (label, value, cls) => `<span class="${cls}">${label} <b>${value}</b></span>`;
   const rate = (v, d = 0) => `<small>+${v.toFixed(d)}</small>`;
@@ -5541,7 +5621,7 @@ function updateTopBar(fps) {
       chip('Power', `${Math.round(me.draw)}/${Math.round(me.supply)}`, me.draw > me.supply ? 'low' : 'power');
   }
   html += chip('Units', war ? `${me.units}/${sim.cap}` : me.units, 'units') + chip('', `${Math.floor(sim.time / 60)}:${String(Math.floor(sim.time % 60)).padStart(2, '0')}`, 'clock');
-  setHtml('top', html);
+  setHtml('stats', html);
   $('fps').textContent = store.get('fps', true) ? `${fps.toFixed(0)} fps · ${sim.ships.length} units${G.net ? ` · ${G.net.ping} ms` : ''}` : '';
 }
 
@@ -5588,11 +5668,11 @@ function updateHud(dt, fps) {
 // ---------------------------------------------------------------- overlay and minimap
 function drawOverlay(ov, overlay) {
   const dpr = Math.min(devicePixelRatio || 1, 2);
-  if (overlay.width !== Math.round(innerWidth * dpr) || overlay.height !== Math.round(innerHeight * dpr)) {
-    overlay.width = Math.round(innerWidth * dpr); overlay.height = Math.round(innerHeight * dpr);
+  if (overlay.width !== Math.round(innerWidth * dpr) || overlay.height !== Math.round(view.screenH * dpr)) {
+    overlay.width = Math.round(innerWidth * dpr); overlay.height = Math.round(view.screenH * dpr);
   }
   ov.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ov.clearRect(0, 0, innerWidth, innerHeight);
+  ov.clearRect(0, 0, innerWidth, view.screenH);
   const sim = G.sim;
   let drawn = 0;
   for (const s of sim.ships) {
@@ -5645,7 +5725,7 @@ function drawMini(mini, mc) {
   mc.strokeStyle = 'rgba(255,255,255,.55)';
   mc.lineWidth = 1.5;
   mc.beginPath();
-  [[0, 0], [innerWidth, 0], [innerWidth, innerHeight], [0, innerHeight]].forEach(([x, y], i) => {
+  [[0, 0], [innerWidth, 0], [innerWidth, view.screenH], [0, view.screenH]].forEach(([x, y], i) => {
     const g = groundAt(x, y) || { x: cam.x + view.f[0] * 900, z: cam.z + view.f[2] * 900 };
     mc[i ? 'lineTo' : 'moveTo'](to(g.x), to(g.z));
   });
@@ -5960,16 +6040,16 @@ const option = (value, label, chosen) => `<option value="${value}" ${String(valu
 
 screens.main = {
   html: () => `
-    <h1>Starfall Reach</h1>
-    <p>Command a fleet, build a base and hold the objectives your faction needs.</p>
+    <h1>Starfall <span>Reach</span></h1>
+    <p class="dim">Command a fleet, build a base and hold the objectives your faction needs.</p>
     <div class="stack">
-      <button id="learn">Tutorial${store.get('tutorialDone', false) ? '' : ' (start here)'}</button>
-      <button data-go="skirmish">Skirmish</button>
-      <button data-go="fleet">Fleet battle</button>
-      <button data-go="online">Online multiplayer</button>
-      <button data-go="conquest">Galaxy conquest</button>
-      <button data-go="editors">Editors</button>
-      <button data-go="settings">Settings</button>
+      <button id="learn">Tutorial<small>${store.get('tutorialDone', false) ? 'Play it again' : 'Start here'}</small></button>
+      <button data-go="skirmish">Skirmish<small>Build a base against the computer</small></button>
+      <button data-go="fleet">Fleet battle<small>Two fleets, no building</small></button>
+      <button data-go="online">Multiplayer<small>Up to eight players</small></button>
+      <button data-go="conquest">Galaxy conquest<small>Take the sector system by system</small></button>
+      <button data-go="editors">Editors<small>Ships, weapons, maps and galaxies</small></button>
+      <button data-go="settings">Settings<small>Graphics, sound and balance</small></button>
     </div>
     <p class="dim">Works offline. Only online multiplayer uses a connection.</p>`,
   wire(root) { root.querySelector('#learn').onclick = () => startMatch(tutorialSetup()); },
@@ -6044,23 +6124,95 @@ function wireSetup(root, d, redraw, online) {
         for (const peer of lobby.peers) if (peer.slot === guest.at) peer.slot = at;
       }
     } else if (field === 'cap') d.cap = +el.value;
+    else if (field === 'tier') d.tier = +el.value;
     redraw();
   });
 }
 
 // turn a form into what the simulation needs
+// ---------------------------------------------------------------- fleet builder
+const TIER_NAMES = ['None', 'Tier I', 'Tier II', 'Tier III'];
+// every ship this player could bring: the faction's, the sub-faction's and your own designs
+function fleetChoices(slot) {
+  const custom = cleanCustom(customContent()).ships;
+  const own = Object.keys(custom).filter((id) => custom[id].faction === slot.faction).sort();
+  const ids = [...rosterOf(DATA, slot.faction, subKey(DATA, slot.faction, slot.sub)), ...own];
+  return ids.map((id) => ({ id, def: custom[id] || DATA.ships[id] }));
+}
+const shipLimit = (def, cap) => {
+  const per = def.role === 'capital' ? 80 : def.per;
+  return per ? Math.max(1, Math.floor(cap / per)) : Infinity;
+};
+// the mix a fleet has when nothing is chosen, as squads of each type
+function standardFleet(slot, cap) {
+  const ids = rosterOf(DATA, slot.faction, subKey(DATA, slot.faction, slot.sub)), share = [0.46, 0.18, 0.2, 0.13];
+  const fleet = { [ids[4]]: Math.max(1, Math.round(cap / 110)) };
+  for (let i = 0; i < 4; i++) fleet[ids[i]] = Math.max(1, Math.round((cap * share[i]) / DATA.ships[ids[i]].squad));
+  if (cap >= 100) fleet[ids[5]] = 1;
+  return fleet;
+}
+// ships a choice of squads comes to, type by type, filling up to the size of the fleet
+function countFleet(slot, cap) {
+  let left = cap;
+  return fleetChoices(slot).map((choice) => {
+    const squads = slot.fleet?.[choice.id] || 0;
+    const ships = Math.min(squads * choice.def.squad, shipLimit(choice.def, cap), left);
+    left -= ships;
+    return { ...choice, squads, ships };
+  });
+}
+function fleetBuilder(d) {
+  const slots = d.slots.map((s, i) => ({ s, i })).filter(({ s }) => s.control !== 'closed' && s.control !== 'open');
+  return `<div class="row"><label>Starting upgrades <select data-field="tier">${TIER_NAMES.map((n, i) => option(i, n, d.tier || 0)).join('')}</select></label></div>` +
+    slots.map(({ s, i }) => {
+      const rows = s.fleet ? countFleet(s, d.cap) : [];
+      const total = rows.reduce((a, r) => a + r.ships, 0);
+      const name = s.control === 'human' ? 'Your fleet' : `${PLAYER_COLORS[s.color].name} fleet`;
+      return `<details class="fleet" data-fleet="${i}" ${d.open === i ? 'open' : ''}>
+        <summary><span style="color:${PLAYER_COLORS[s.color].css}">■</span> <b>${name}</b> <span class="dim">${s.fleet ? (total ? `your own mix, ${total} of ${d.cap} ships` : 'empty: the standard mix will be used') : 'standard mix'}</span></summary>
+        ${s.fleet ? `<table class="slots">${rows.map((r) => {
+          const full = r.squads && (total >= d.cap || r.ships >= shipLimit(r.def, d.cap));
+          return `<tr><td>${esc(r.def.name)}<small class="dim"> ${ROLE_NAMES[r.def.role] || 'Specialist'} · ${r.def.squad} per squad</small></td>
+            <td class="count"><button data-less="${i}:${r.id}" ${r.squads ? '' : 'disabled'}>−</button><b>${r.squads}</b><button data-more="${i}:${r.id}" ${total >= d.cap || full ? 'disabled' : ''}>+</button></td><td class="dim">${r.ships} ship${r.ships === 1 ? '' : 's'}</td></tr>`;
+        }).join('')}</table>
+        <div class="row"><button data-standard="${i}">Use the standard mix</button><button data-empty="${i}">Empty</button></div>`
+      : `<div class="row"><button data-custom="${i}">Choose the ships</button></div>`}
+      </details>`;
+    }).join('');
+}
+function wireFleetBuilder(root, d, redraw) {
+  root.querySelectorAll('details.fleet').forEach((el) => el.addEventListener('toggle', () => {
+    if (el.open) d.open = +el.dataset.fleet;
+    else if (d.open === +el.dataset.fleet) d.open = null;
+  }));
+  root.querySelector('.box').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-more], [data-less], [data-custom], [data-standard], [data-empty]');
+    if (!b) return;
+    const { more, less, custom, standard, empty } = b.dataset;
+    const [index, id] = (more || less || custom || standard || empty).split(':');
+    const slot = d.slots[+index];
+    if (custom !== undefined) slot.fleet = standardFleet(slot, d.cap);
+    else if (standard !== undefined) delete slot.fleet;
+    else if (empty !== undefined) slot.fleet = {};
+    else slot.fleet[id] = Math.max(0, (slot.fleet[id] || 0) + (more ? 1 : -1));
+    d.open = +index;
+    redraw();
+  });
+}
+
 function makeSetup(d) {
   const map = allMaps()[d.map];
   const custom = cleanCustom(customContent());
   d.mapName = map.name;
   return {
     mode: d.mode === 'fleet' ? 'fleet' : 'war', map, cap: d.cap, fleetSize: d.cap,
-    seed: (Math.random() * 1e9) | 0, custom, balance: cleanBalance(store.get('balance', null)),
+    seed: (Math.random() * 1e9) | 0, custom, balance: cleanBalance(store.get('balance', null)), tier: d.mode === 'fleet' ? d.tier || 0 : 0,
     players: map.starts.map((_, i) => {
       const s = d.slots[i];
       const closed = s.control === 'closed' || s.control === 'open';
       const name = s.name || (s.control === 'human' ? 'You' : s.control === 'ai' ? `AI ${PLAYER_COLORS[s.color].name}` : `Player ${i + 1}`);
-      return { faction: s.faction, sub: subKey(DATA, s.faction, s.sub), team: s.team, color: s.color, level: s.level, control: closed ? 'closed' : s.control, name };
+      const fleet = d.mode === 'fleet' && !closed ? s.fleet : undefined;
+      return { faction: s.faction, sub: subKey(DATA, s.faction, s.sub), team: s.team, color: s.color, level: s.level, control: closed ? 'closed' : s.control, name, ...(fleet && { fleet }) };
     }),
   };
 }
@@ -6071,8 +6223,12 @@ function setupScreen(mode, title, blurb) {
   return {
     wide: true,
     html() {
-      d ||= draft(mode);
+      if (!d) {
+        d = draft(mode);
+        d.tier = store.get(`setup.${mode}`, null)?.tier || 0;
+      }
       return `<h2>${title}</h2><p>${blurb}</p>${setupForm(d, false)}
+        ${mode === 'fleet' ? fleetBuilder(d) : ''}
         <div class="factions">${FACTION_IDS().map(factionCard).join('')}</div>
         <p id="warn" class="error"></p>
         <button id="go">Start</button> <button data-go="main">Back</button>`;
@@ -6080,10 +6236,11 @@ function setupScreen(mode, title, blurb) {
     wire(root) {
       root.querySelector('.box').onchange = null;
       wireSetup(root.querySelector('.box'), d, () => showScreen(mode), false);
+      if (mode === 'fleet') wireFleetBuilder(root, d, () => showScreen(mode));
       root.querySelector('#go').onclick = () => {
         const setup = makeSetup(d);
         if (soloSide(setup)) { root.querySelector('#warn').textContent = 'At least two different teams need to take part.'; return; }
-        store.set(`setup.${mode}`, { map: d.map, cap: d.cap, slots: d.slots });
+        store.set(`setup.${mode}`, { map: d.map, cap: d.cap, slots: d.slots, tier: d.tier });
         startMatch(setup);
       };
     },
@@ -6148,10 +6305,12 @@ function togglePause() {
 // ============================================================================
 // Online play without a game server.
 //
-// Players join the host by IP address. A web page cannot accept connections, so
-// the host runs the desktop program's relay, which passes messages between the
-// browsers (WebSocket). Everyone runs the same simulation; only commands travel,
-// in turns of 3 steps that the host puts in order ("lockstep").
+// A web page cannot accept connections, so a relay passes messages between the
+// browsers (WebSocket). Either the page comes from a Starfall web server, which
+// lists the open matches, or it was opened from a file and players join the
+// host's IP address, where the desktop program runs the relay. Everyone runs the
+// same simulation; only commands travel, in turns of 3 steps that the host puts
+// in order ("lockstep").
 // ============================================================================
 const TURN = 3;                 // simulation steps per turn (100 ms)
 const MAX_AHEAD = 25;           // turns the host may run ahead of the slowest player
@@ -6164,6 +6323,22 @@ const NET_VERSION = (() => {    // players must run the same build
 
 // ---------------------------------------------------------------- addresses
 const RELAY_PORT = 7777;
+// the open matches if this page came from a Starfall web server, otherwise null
+async function webMatches() {
+  if (!location.protocol.startsWith('http')) return null;
+  try {
+    const answer = await fetch(new URL('relay/matches', location.href), { cache: 'no-store' });
+    const list = answer.ok ? await answer.json() : null;
+    return Array.isArray(list) ? list : null;
+  } catch { return null; }
+}
+// a connection to the web server this page came from
+function webUrl(path, params) {
+  const url = new URL(`relay/${path}`, location.href);
+  url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  return url.href;
+}
 // "192.168.1.20" or "192.168.1.20:7777" as a socket address, or null if it is neither
 function relayUrl(address, path) {
   const text = String(address).trim().replace(/^(ws|http):\/\//i, '').replace(/\/+$/, '');
@@ -6242,9 +6417,10 @@ function addChatLine(log, who, text, color) {
 }
 
 // ---------------------------------------------------------------- session
-function createSession(isHost, name, address) {
+// `room` is the match on a web server ({id, name}); without it, `address` is the host's
+function createSession(isHost, name, address, room = null) {
   const net = {
-    isHost, address, name: cleanName(name), me: 0, ping: 0, waiting: false, phase: 0,
+    isHost, address, room, name: cleanName(name), me: 0, ping: 0, waiting: false, phase: 0,
     peers: [],        // host: one per guest; guest: just the host
     lobby: null,      // {map, cap, slots} as the host has it
     status: '', onChange: () => {},
@@ -6267,16 +6443,19 @@ function createSession(isHost, name, address) {
   };
 
   // ------------------------------------------------ host
+  const hasRoom = () => !net.lobby || net.lobby.slots.some((s) => s.control === 'open');
   const shareLobby = () => {
     for (const peer of net.peers) if (peer.slot !== null) sendJson(peer.channel, { t: 'lobby', lobby: net.lobby, you: peer.slot, version: NET_VERSION });
+    if (!hasRoom() && spare) { const full = spare; spare = null; full.channel.close(); }
+    else net.listen();
     net.onChange();
   };
   net.shareLobby = shareLobby;
 
   // wait at the relay for the next player
   net.listen = () => {
-    if (spare || running || closed) return;
-    const url = relayUrl(net.address, 'host');
+    if (spare || running || closed || !hasRoom()) return;
+    const url = room ? webUrl('host', { room: room.id, name: room.name }) : relayUrl(net.address, 'host');
     if (!url) { net.status = 'That is not an address.'; net.onChange(); return; }
     const channel = new WebSocket(url);
     const peer = { channel, slot: null, acked: 0, ready: false };
@@ -6286,7 +6465,7 @@ function createSession(isHost, name, address) {
         spare = null;
         if (running || closed) return;
         net.listening = false;
-        net.status = 'No relay found. Start Starfall Reach.exe, choose Online multiplayer and start the browser relay.';
+        net.status = room ? 'Lost the game server. Trying again…' : 'No relay found. Start Starfall Reach.exe, choose Online multiplayer and start the browser relay.';
         net.onChange();
         clearTimeout(retry);
         retry = setTimeout(net.listen, 2500);
@@ -6310,10 +6489,11 @@ function createSession(isHost, name, address) {
       // the first word from a guest: this connection is theirs now, so wait for the next one
       if (spare === peer) { spare = null; net.peers.push(peer); net.listen(); }
       if (m.t === 'hello' && peer.slot === null) {
-        if (m.version !== NET_VERSION) { sendJson(channel, { t: 'refuse', why: 'Your game is a different version from the host’s.' }); return; }
+        const refuse = (why) => { sendJson(channel, { t: 'refuse', why }); setTimeout(() => channel.close(), 500); };
+        if (m.version !== NET_VERSION) { refuse('Your game is a different version from the host’s.'); return; }
         const slots = net.lobby.slots;
         const at = slots.findIndex((s) => s.control === 'open');
-        if (at < 0 || running) { sendJson(channel, { t: 'refuse', why: 'There is no free place in this match.' }); return; }
+        if (at < 0 || running) { refuse('There is no free place in this match.'); return; }
         peer.slot = at;
         Object.assign(slots[at], { control: 'net', name: cleanName(m.name) });
         chatLine('Game', `${slots[at].name} joined`);
@@ -6353,7 +6533,7 @@ function createSession(isHost, name, address) {
 
   // ------------------------------------------------ guest
   net.join = () => {
-    const url = relayUrl(net.address, 'join');
+    const url = room ? webUrl('join', { room: room.id }) : relayUrl(net.address, 'join');
     if (!url) { net.status = 'Type the host’s IP address, such as 192.168.1.20.'; net.onChange(); return; }
     const channel = new WebSocket(url);
     const peer = { channel };
@@ -6365,7 +6545,7 @@ function createSession(isHost, name, address) {
       if (!net.peers.length || closed) return;
       net.peers = [];
       if (running) { chatLine('Game', 'Connection to the host was lost.'); net.waiting = false; net.dead = true; toast('Connection to the host was lost. Open the menu to leave.', 30); return; }
-      if (!reached) net.status = 'Could not reach that address. Check it, and that the host has the browser relay running.';
+      if (!reached) net.status = room ? 'Could not reach the game server.' : 'Could not reach that address. Check it, and that the host has the browser relay running.';
       else if (!net.refused) net.status = 'Connection to the host was lost.';
       net.onChange();
     };
@@ -6487,29 +6667,67 @@ function wireLobbyChat(root) {
 }
 function closeLobby() { lobby?.leave(); lobby = null; chatHistory.length = 0; }
 
+// drop into a session and show its screen
+function enterSession(host, name, address, room) {
+  store.set('name', name);
+  lobby = createSession(host, name, address, room);
+  showScreen(host ? 'host' : 'join');
+  if (host) lobby.listen(); else lobby.join();
+}
+
 screens.online = {
   html: () => `
     <h2>Online multiplayer</h2>
-    <p>Up to 8 players. Friends join by the host’s IP address. No game server: the host runs <b>Starfall Reach.exe</b> and starts its browser relay (under Online multiplayer), which passes messages between the browsers.</p>
+    <p>Up to 8 players.</p>
     <div class="row"><label>Your name <input id="playerName" maxlength="18" value="${esc(store.get('name', 'Player'))}"></label></div>
-    <div class="row"><button id="hostGame">Host a match</button><span class="dim">with the relay running on this computer</span></div>
-    <div class="row"><label>Host’s IP address <input id="hostAddress" maxlength="80" placeholder="192.168.1.20" value="${esc(store.get('address', ''))}"></label><button id="joinGame">Join</button></div>
+    <div id="onlineBody"><p class="dim">Looking for a game server…</p></div>
     <p id="warn" class="error"></p>
     <button data-go="main">Back</button>`,
   wire(root) {
     closeLobby();
-    const begin = (host) => {
-      const name = root.querySelector('#playerName').value;
-      const address = host ? 'localhost' : root.querySelector('#hostAddress').value.trim();
-      if (!host && !relayUrl(address, 'join')) { root.querySelector('#warn').textContent = 'Type the host’s IP address, such as 192.168.1.20.'; return; }
-      store.set('name', name);
-      if (!host) store.set('address', address);
-      lobby = createSession(host, name, address);
-      showScreen(host ? 'host' : 'join');
-      if (host) lobby.listen(); else lobby.join();
+    const body = root.querySelector('#onlineBody'), name = () => root.querySelector('#playerName').value;
+    const byAddress = () => {
+      body.innerHTML = `<p class="dim">Friends join by the host’s IP address. The host runs <b>Starfall Reach.exe</b> and starts its browser relay (under Online multiplayer), which passes messages between the browsers.</p>
+        <div class="row"><button id="hostGame">Host a match</button><span class="dim">with the relay running on this computer</span></div>
+        <div class="row"><label>Host’s IP address <input id="hostAddress" maxlength="80" placeholder="192.168.1.20" value="${esc(store.get('address', ''))}"></label><button id="joinGame">Join</button></div>`;
+      body.querySelector('#hostGame').onclick = () => enterSession(true, name(), 'localhost');
+      body.querySelector('#joinGame').onclick = () => {
+        const address = body.querySelector('#hostAddress').value.trim();
+        if (!relayUrl(address, 'join')) { root.querySelector('#warn').textContent = 'Type the host’s IP address, such as 192.168.1.20.'; return; }
+        store.set('address', address);
+        enterSession(false, name(), address);
+      };
     };
-    root.querySelector('#hostGame').onclick = () => begin(true);
-    root.querySelector('#joinGame').onclick = () => begin(false);
+    // the list keeps itself up to date for as long as this screen is showing
+    const list = (matches) => {
+      body.querySelector('#matches').innerHTML = matches.length
+        ? matches.map((m, i) => `<div class="row"><button data-match="${i}">Join</button><b>${esc(cleanText(m.name) || 'A match')}</b><span class="dim">${Number(m.players) || 1} player${m.players > 1 ? 's' : ''}</span></div>`).join('')
+        : '<p class="dim">Nobody is waiting for players. Host a match and it appears here for others.</p>';
+      body.querySelectorAll('[data-match]').forEach((b) => (b.onclick = () => enterSession(false, name(), '', matches[+b.dataset.match])));
+    };
+    let shown = '';
+    const refresh = async () => {
+      const matches = await webMatches();
+      if (!body.isConnected || currentScreen !== 'online') return;
+      if (matches && JSON.stringify(matches) !== shown) { shown = JSON.stringify(matches); list(matches); }
+      setTimeout(refresh, 2500);
+    };
+    webMatches().then((matches) => {
+      if (!body.isConnected || currentScreen !== 'online') return;
+      if (!matches) { byAddress(); return; }
+      body.innerHTML = `<div class="row"><label>Match name <input id="matchName" maxlength="32" value="${esc(store.get('matchName', `${cleanName(name())}’s match`))}"></label><button id="hostGame">Host a match</button></div>
+        <h3>Open matches</h3><div id="matches"></div>
+        <p class="dim">Everyone who opens this site can see and join an open match.</p>`;
+      body.querySelector('#hostGame').onclick = () => {
+        const title = cleanText(body.querySelector('#matchName').value).slice(0, 32) || 'A match';
+        store.set('matchName', title);
+        const id = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join('');
+        enterSession(true, name(), '', { id, name: title });
+      };
+      shown = JSON.stringify(matches);
+      list(matches);
+      setTimeout(refresh, 2500);
+    });
   },
 };
 
@@ -6525,7 +6743,7 @@ screens.host = {
     const free = d.slots.filter((s) => s.control === 'open').length;
     return `<h2>Host a match</h2>
       ${setupForm(d, true)}
-      <p class="${lobby.listening ? '' : 'dim'}">${lobby.listening ? `Ready: friends choose <b>Join</b> and type the IP address shown by Starfall Reach.exe. ${free} open place${free === 1 ? '' : 's'}.` : 'Looking for the relay on this computer…'}</p>
+      <p class="${lobby.listening ? '' : 'dim'}">${!free ? 'The match is full.' : !lobby.listening ? (lobby.room ? 'Reaching the game server…' : 'Looking for the relay on this computer…') : `Ready: friends choose <b>Join</b> ${lobby.room ? `beside “${esc(lobby.room.name)}” under Online multiplayer` : 'and type the IP address shown by Starfall Reach.exe'}. ${free} open place${free === 1 ? '' : 's'}.`}</p>
       <p id="warn" class="error">${esc(lobby.status)}</p>
       ${lobbyChat()}
       <p class="dim">Open places nobody joins are left empty.</p>
@@ -6551,7 +6769,7 @@ screens.join = {
     const l = lobby.lobby;
     if (!l) {
       return `<h2>Join a match</h2>
-        <p>${esc(lobby.address)}</p>
+        <p>${esc(lobby.room ? lobby.room.name : lobby.address)}</p>
         <p id="warn" class="error">${esc(lobby.status)}</p>
         <button data-go="online">Back</button>`;
     }
@@ -7669,8 +7887,14 @@ function frame(now) {
   if (slowFor > 3 && resolutionScale > 0.5) { resolutionScale -= 0.1; slowFor = 0; }
   if (slowFor < -12 && resolutionScale < 1) { resolutionScale += 0.1; slowFor = 0; }
   const scale = Math.min(Math.min(devicePixelRatio || 1, 2) * Q.scale * resolutionScale, Q.maxWidth / innerWidth);
+  const bar = G.started ? Math.round($('bar').getBoundingClientRect().height) : 0;
+  const screenH = Math.max(120, innerHeight - bar);
+  if (view.screenH !== screenH) {
+    view.screenH = screenH;
+    canvas.style.height = overlay.style.height = `${screenH}px`;
+  }
   view.w = Math.max(2, Math.round(innerWidth * scale));
-  view.h = Math.max(2, Math.round(innerHeight * scale));
+  view.h = Math.max(2, Math.round(screenH * scale));
   G.renderer.resize(view.w, view.h);
 
   const t0 = performance.now();
@@ -7717,11 +7941,11 @@ $('tutorial').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tut]');
   if (b) { tutorialAction(b.dataset.tut); b.blur(); }
 });
-for (const id of ['side', 'research', 'alert', 'actions']) {
+for (const id of ['side', 'research', 'alert', 'actions', 'top']) {
   $(id).addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
-    if (id === 'actions') actionButton(b.dataset.act);
+    if (id === 'actions' || id === 'top') actionButton(b.dataset.act);
     else panelAction(b.dataset.act, b.dataset.arg);
     b.blur();
   });

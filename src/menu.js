@@ -39,16 +39,16 @@ const option = (value, label, chosen) => `<option value="${value}" ${String(valu
 
 screens.main = {
   html: () => `
-    <h1>Starfall Reach</h1>
-    <p>Command a fleet, build a base and hold the objectives your faction needs.</p>
+    <h1>Starfall <span>Reach</span></h1>
+    <p class="dim">Command a fleet, build a base and hold the objectives your faction needs.</p>
     <div class="stack">
-      <button id="learn">Tutorial${store.get('tutorialDone', false) ? '' : ' (start here)'}</button>
-      <button data-go="skirmish">Skirmish</button>
-      <button data-go="fleet">Fleet battle</button>
-      <button data-go="online">Online multiplayer</button>
-      <button data-go="conquest">Galaxy conquest</button>
-      <button data-go="editors">Editors</button>
-      <button data-go="settings">Settings</button>
+      <button id="learn">Tutorial<small>${store.get('tutorialDone', false) ? 'Play it again' : 'Start here'}</small></button>
+      <button data-go="skirmish">Skirmish<small>Build a base against the computer</small></button>
+      <button data-go="fleet">Fleet battle<small>Two fleets, no building</small></button>
+      <button data-go="online">Multiplayer<small>Up to eight players</small></button>
+      <button data-go="conquest">Galaxy conquest<small>Take the sector system by system</small></button>
+      <button data-go="editors">Editors<small>Ships, weapons, maps and galaxies</small></button>
+      <button data-go="settings">Settings<small>Graphics, sound and balance</small></button>
     </div>
     <p class="dim">Works offline. Only online multiplayer uses a connection.</p>`,
   wire(root) { root.querySelector('#learn').onclick = () => startMatch(tutorialSetup()); },
@@ -123,23 +123,95 @@ function wireSetup(root, d, redraw, online) {
         for (const peer of lobby.peers) if (peer.slot === guest.at) peer.slot = at;
       }
     } else if (field === 'cap') d.cap = +el.value;
+    else if (field === 'tier') d.tier = +el.value;
     redraw();
   });
 }
 
 // turn a form into what the simulation needs
+// ---------------------------------------------------------------- fleet builder
+const TIER_NAMES = ['None', 'Tier I', 'Tier II', 'Tier III'];
+// every ship this player could bring: the faction's, the sub-faction's and your own designs
+function fleetChoices(slot) {
+  const custom = cleanCustom(customContent()).ships;
+  const own = Object.keys(custom).filter((id) => custom[id].faction === slot.faction).sort();
+  const ids = [...rosterOf(DATA, slot.faction, subKey(DATA, slot.faction, slot.sub)), ...own];
+  return ids.map((id) => ({ id, def: custom[id] || DATA.ships[id] }));
+}
+const shipLimit = (def, cap) => {
+  const per = def.role === 'capital' ? 80 : def.per;
+  return per ? Math.max(1, Math.floor(cap / per)) : Infinity;
+};
+// the mix a fleet has when nothing is chosen, as squads of each type
+function standardFleet(slot, cap) {
+  const ids = rosterOf(DATA, slot.faction, subKey(DATA, slot.faction, slot.sub)), share = [0.46, 0.18, 0.2, 0.13];
+  const fleet = { [ids[4]]: Math.max(1, Math.round(cap / 110)) };
+  for (let i = 0; i < 4; i++) fleet[ids[i]] = Math.max(1, Math.round((cap * share[i]) / DATA.ships[ids[i]].squad));
+  if (cap >= 100) fleet[ids[5]] = 1;
+  return fleet;
+}
+// ships a choice of squads comes to, type by type, filling up to the size of the fleet
+function countFleet(slot, cap) {
+  let left = cap;
+  return fleetChoices(slot).map((choice) => {
+    const squads = slot.fleet?.[choice.id] || 0;
+    const ships = Math.min(squads * choice.def.squad, shipLimit(choice.def, cap), left);
+    left -= ships;
+    return { ...choice, squads, ships };
+  });
+}
+function fleetBuilder(d) {
+  const slots = d.slots.map((s, i) => ({ s, i })).filter(({ s }) => s.control !== 'closed' && s.control !== 'open');
+  return `<div class="row"><label>Starting upgrades <select data-field="tier">${TIER_NAMES.map((n, i) => option(i, n, d.tier || 0)).join('')}</select></label></div>` +
+    slots.map(({ s, i }) => {
+      const rows = s.fleet ? countFleet(s, d.cap) : [];
+      const total = rows.reduce((a, r) => a + r.ships, 0);
+      const name = s.control === 'human' ? 'Your fleet' : `${PLAYER_COLORS[s.color].name} fleet`;
+      return `<details class="fleet" data-fleet="${i}" ${d.open === i ? 'open' : ''}>
+        <summary><span style="color:${PLAYER_COLORS[s.color].css}">■</span> <b>${name}</b> <span class="dim">${s.fleet ? (total ? `your own mix, ${total} of ${d.cap} ships` : 'empty: the standard mix will be used') : 'standard mix'}</span></summary>
+        ${s.fleet ? `<table class="slots">${rows.map((r) => {
+          const full = r.squads && (total >= d.cap || r.ships >= shipLimit(r.def, d.cap));
+          return `<tr><td>${esc(r.def.name)}<small class="dim"> ${ROLE_NAMES[r.def.role] || 'Specialist'} · ${r.def.squad} per squad</small></td>
+            <td class="count"><button data-less="${i}:${r.id}" ${r.squads ? '' : 'disabled'}>−</button><b>${r.squads}</b><button data-more="${i}:${r.id}" ${total >= d.cap || full ? 'disabled' : ''}>+</button></td><td class="dim">${r.ships} ship${r.ships === 1 ? '' : 's'}</td></tr>`;
+        }).join('')}</table>
+        <div class="row"><button data-standard="${i}">Use the standard mix</button><button data-empty="${i}">Empty</button></div>`
+      : `<div class="row"><button data-custom="${i}">Choose the ships</button></div>`}
+      </details>`;
+    }).join('');
+}
+function wireFleetBuilder(root, d, redraw) {
+  root.querySelectorAll('details.fleet').forEach((el) => el.addEventListener('toggle', () => {
+    if (el.open) d.open = +el.dataset.fleet;
+    else if (d.open === +el.dataset.fleet) d.open = null;
+  }));
+  root.querySelector('.box').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-more], [data-less], [data-custom], [data-standard], [data-empty]');
+    if (!b) return;
+    const { more, less, custom, standard, empty } = b.dataset;
+    const [index, id] = (more || less || custom || standard || empty).split(':');
+    const slot = d.slots[+index];
+    if (custom !== undefined) slot.fleet = standardFleet(slot, d.cap);
+    else if (standard !== undefined) delete slot.fleet;
+    else if (empty !== undefined) slot.fleet = {};
+    else slot.fleet[id] = Math.max(0, (slot.fleet[id] || 0) + (more ? 1 : -1));
+    d.open = +index;
+    redraw();
+  });
+}
+
 function makeSetup(d) {
   const map = allMaps()[d.map];
   const custom = cleanCustom(customContent());
   d.mapName = map.name;
   return {
     mode: d.mode === 'fleet' ? 'fleet' : 'war', map, cap: d.cap, fleetSize: d.cap,
-    seed: (Math.random() * 1e9) | 0, custom, balance: cleanBalance(store.get('balance', null)),
+    seed: (Math.random() * 1e9) | 0, custom, balance: cleanBalance(store.get('balance', null)), tier: d.mode === 'fleet' ? d.tier || 0 : 0,
     players: map.starts.map((_, i) => {
       const s = d.slots[i];
       const closed = s.control === 'closed' || s.control === 'open';
       const name = s.name || (s.control === 'human' ? 'You' : s.control === 'ai' ? `AI ${PLAYER_COLORS[s.color].name}` : `Player ${i + 1}`);
-      return { faction: s.faction, sub: subKey(DATA, s.faction, s.sub), team: s.team, color: s.color, level: s.level, control: closed ? 'closed' : s.control, name };
+      const fleet = d.mode === 'fleet' && !closed ? s.fleet : undefined;
+      return { faction: s.faction, sub: subKey(DATA, s.faction, s.sub), team: s.team, color: s.color, level: s.level, control: closed ? 'closed' : s.control, name, ...(fleet && { fleet }) };
     }),
   };
 }
@@ -150,8 +222,12 @@ function setupScreen(mode, title, blurb) {
   return {
     wide: true,
     html() {
-      d ||= draft(mode);
+      if (!d) {
+        d = draft(mode);
+        d.tier = store.get(`setup.${mode}`, null)?.tier || 0;
+      }
       return `<h2>${title}</h2><p>${blurb}</p>${setupForm(d, false)}
+        ${mode === 'fleet' ? fleetBuilder(d) : ''}
         <div class="factions">${FACTION_IDS().map(factionCard).join('')}</div>
         <p id="warn" class="error"></p>
         <button id="go">Start</button> <button data-go="main">Back</button>`;
@@ -159,10 +235,11 @@ function setupScreen(mode, title, blurb) {
     wire(root) {
       root.querySelector('.box').onchange = null;
       wireSetup(root.querySelector('.box'), d, () => showScreen(mode), false);
+      if (mode === 'fleet') wireFleetBuilder(root, d, () => showScreen(mode));
       root.querySelector('#go').onclick = () => {
         const setup = makeSetup(d);
         if (soloSide(setup)) { root.querySelector('#warn').textContent = 'At least two different teams need to take part.'; return; }
-        store.set(`setup.${mode}`, { map: d.map, cap: d.cap, slots: d.slots });
+        store.set(`setup.${mode}`, { map: d.map, cap: d.cap, slots: d.slots, tier: d.tier });
         startMatch(setup);
       };
     },

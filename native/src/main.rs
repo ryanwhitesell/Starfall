@@ -33,6 +33,24 @@ fn main() {
         Some("--verify") => return verify::run(args.get(1).expect("--verify cases.json")),
         Some("--meshes") => return verify::meshes(),
         Some("--selftest") => return selftest::run(),
+        // a web server for the browser game, for a machine with no screen
+        Some("--web") => {
+            let options = relay::Options {
+                web: Some(args.get(1).map_or("starfall.html", String::as_str).into()),
+                bind: value("--bind").unwrap_or_else(|| "127.0.0.1".into()),
+                port: value("--port").and_then(|p| p.parse().ok()).unwrap_or(net::PORT),
+            };
+            println!("Starfall Reach web server on http://{}:{}", options.bind, options.port);
+            match relay::serve_on(options) {
+                Ok(_server) => loop {
+                    std::thread::park();
+                },
+                Err(error) => {
+                    eprintln!("{error}");
+                    std::process::exit(1);
+                }
+            }
+        }
         // only the relay for browser players, with no window
         Some("--relay") => match relay::start(net::PORT) {
             Ok(_relay) => loop {

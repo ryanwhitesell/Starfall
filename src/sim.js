@@ -39,6 +39,8 @@ function createSim(data, setup) {
     : data;
   // fleet battles are one head-on clash, so sub-factions need their own balance there
   const content = { ...custom, fleet: setup.mode === 'fleet', balance: cleanBalance(setup.balance) };
+  // a fleet battle can start with every ship already upgraded
+  const tier = setup.mode === 'fleet' && Number.isFinite(setup.tier) ? Math.max(0, Math.min(3, Math.floor(setup.tier))) : 0;
   const BASE = baseDefs(content);
   const war = setup.mode !== 'fleet';
   const map = setup.map;
@@ -52,7 +54,7 @@ function createSim(data, setup) {
       id: i, faction: p.faction, sub: subKey(content, p.faction, p.sub), roster: rosterOf(content, p.faction, p.sub), abilityReady: 40, side: p.team, control: p.control, level: p.level || 'normal', alive: p.control !== 'closed',
       alloy: war ? 600 : 0, flux: war ? 150 : 0, data: 0, favor: 0, alloyRate: 0, fluxRate: 0, dataRate: 0, favorRate: 0,
       supply: 0, draw: 0, power: 1, boost: 0, boostReady: 0, strikeReady: 0, income: 1, lastAlert: -9,
-      units: 0, queued: 0, kills: 0, lost: 0, levels: {}, projects: [], has: {}, defs: {}, reserve: [],
+      units: 0, queued: 0, kills: 0, lost: 0, levels: tier ? Object.fromEntries(Object.keys(content.ships).map((id) => [id, tier])) : {}, projects: [], has: {}, defs: {}, reserve: [],
     })),
   };
   const P = sim.players;
@@ -155,25 +157,46 @@ function createSim(data, setup) {
   };
 
   // a mixed battle group of about `size` ships, for fleet battles
+  // the ships the player chose, as [type, squads, most ships of that type]; null for the standard mix
+  function chosenFleet(p) {
+    const pick = setup.players[p].fleet;
+    if (!pick) return null;
+    const own = Object.keys(content.ships).filter((id) => content.ships[id].custom && content.ships[id].faction === P[p].faction).sort();
+    const all = [...P[p].roster, ...own];
+    const capital = (id) => content.ships[id].role === 'capital';
+    const plan = [];
+    for (const id of [...all.filter(capital), ...all.filter((id) => !capital(id))]) {
+      const squads = Object.hasOwn(pick, id) && Number.isFinite(pick[id]) ? Math.min(500, Math.floor(pick[id])) : 0;
+      if (squads < 1) continue;
+      const def = defOf(p, id), per = def.role === 'capital' ? 80 : def.per;
+      plan.push([id, squads, per ? Math.max(1, Math.floor(cap / per)) : Infinity]);
+    }
+    return plan.length ? plan : null;
+  }
   function fleet(p, size) {
     const ids = P[p].roster;
     const start = map.starts[p], heading = facing(p);
     const c = dcos(heading), s = dsin(heading);
-    const plan = [];
-    const share = [0.46, 0.18, 0.2, 0.13];
-    const capitals = Math.max(1, Math.round(size / 110));
-    plan.push([ids[4], capitals]);
-    for (let role = 0; role < 4; role++) {
-      const squad = defOf(p, ids[role]).squad;
-      plan.push([ids[role], Math.max(1, Math.round((size * share[role]) / squad))]);
+    let plan = chosenFleet(p);
+    if (!plan) {
+      plan = [];
+      const share = [0.46, 0.18, 0.2, 0.13];
+      const capitals = Math.max(1, Math.round(size / 110));
+      plan.push([ids[4], capitals]);
+      for (let role = 0; role < 4; role++) {
+        const squad = defOf(p, ids[role]).squad;
+        plan.push([ids[role], Math.max(1, Math.round((size * share[role]) / squad))]);
+      }
+      if (size >= 100) plan.push([ids[5], 1]);
     }
-    if (size >= 100) plan.push([ids[5], 1]);
     let left = Math.min(size, cap), slot = 0;
     const perRow = Math.ceil(Math.sqrt(size / 4)) + 2;
-    for (const [type, squads] of plan) {
-      for (let i = 0; i < squads && left > 0; i++) {
+    for (const [type, squads, most = Infinity] of plan) {
+      let have = 0;
+      for (let i = 0; i < squads && left > 0 && have < most; i++) {
         const def = defOf(p, type);
-        const n = Math.min(def.squad, left);
+        const n = Math.min(def.squad, left, most - have);
+        have += n;
         const row = Math.floor(slot / perRow), col = slot % perRow;
         const fx = -row * 34, fz = (col - (perRow - 1) / 2) * 34;
         slot += def.role === 'capital' ? 2 : 1;

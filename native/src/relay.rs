@@ -1,26 +1,49 @@
-//! Lets browser players join by IP address. A web page cannot wait for others to connect to it, so
-//! this program does: the host's browser and each guest's browser connect here (WebSocket), and
-//! their messages are passed straight across. It knows nothing about the game.
+//! Lets browser players play each other. A web page cannot wait for others to connect to it, so
+//! this passes messages between the host's browser and each guest's (WebSocket). It knows nothing
+//! about the game.
 //!
-//! The host keeps one spare connection open at `/host`. A guest arriving at `/join` is paired with
-//! it, and the host's page then opens another spare for the next guest.
+//! A host keeps one spare connection open at `/host`. A guest arriving at `/join` is paired with
+//! it, and the host's page then opens another spare for the next guest. Each match has its own
+//! room; `/matches` lists the rooms that are waiting for players.
+//!
+//! Two ways to run it:
+//! * on a player's own computer (the program's "browser relay"): others join by IP address, and only
+//!   a browser on that computer may host;
+//! * as a web server (`--web starfall.html`), behind a proxy that adds HTTPS: it also serves the
+//!   game, and anyone who opens the page may host or join.
 use std::io::{Read, Write};
 use std::net::{IpAddr, Shutdown, TcpListener, TcpStream};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 const MAX_FRAME: u64 = 1_000_000;
-const MAX_CONNECTIONS: usize = 40;
+/// a ping goes out after this long without a word, and three unanswered ones end the connection
+const QUIET: Duration = Duration::from_secs(25);
+
+pub struct Options {
+    pub bind: String,
+    pub port: u16,
+    /// serve this page, and let anyone host
+    pub web: Option<PathBuf>,
+}
 
 struct Conn {
     out: Mutex<TcpStream>,
     partner: Mutex<Option<Arc<Conn>>>,
+    room: String,
+    /// what the list of matches calls it
+    name: String,
 }
 
 #[derive(Default)]
 struct Shared {
+    web: Option<PathBuf>,
+    most: usize,
     waiting: Mutex<Vec<Arc<Conn>>>,
+    /// every open host connection, to count the players in each room
+    hosts: Mutex<Vec<Weak<Conn>>>,
     open: AtomicUsize,
     stop: AtomicBool,
 }
@@ -35,15 +58,21 @@ impl Drop for Relay {
     }
 }
 
+/// the relay a player runs on their own computer
 pub fn start(port: u16) -> Result<Relay, String> {
-    let listener = TcpListener::bind(("0.0.0.0", port)).map_err(|e| format!("Cannot use port {port}: {e}"))?;
+    serve_on(Options { bind: "0.0.0.0".into(), port, web: None })
+}
+
+pub fn serve_on(options: Options) -> Result<Relay, String> {
+    let listener = TcpListener::bind((options.bind.as_str(), options.port)).map_err(|e| format!("Cannot use port {}: {e}", options.port))?;
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
-    let shared = Arc::new(Shared::default());
+    let most = if options.web.is_some() { 600 } else { 40 };
+    let shared = Arc::new(Shared { web: options.web, most, ..Shared::default() });
     let all = shared.clone();
     std::thread::spawn(move || {
         while !all.stop.load(Ordering::Relaxed) {
             match listener.accept() {
-                Ok((stream, _)) if all.open.load(Ordering::Relaxed) < MAX_CONNECTIONS => {
+                Ok((stream, _)) if all.open.load(Ordering::Relaxed) < all.most => {
                     all.open.fetch_add(1, Ordering::Relaxed);
                     let shared = all.clone();
                     std::thread::spawn(move || {
@@ -59,13 +88,63 @@ pub fn start(port: u16) -> Result<Relay, String> {
     Ok(Relay { shared })
 }
 
-/// hosting is only for a browser on this computer, not for whoever can reach the port
+/// on a player's own computer, hosting is only for a browser on that computer
 fn may_host(stream: &TcpStream, origin: Option<&str>) -> bool {
     let (Ok(from), Ok(to)) = (stream.peer_addr(), stream.local_addr()) else { return false };
     let here: IpAddr = from.ip();
     // and not for a web site that the same browser happens to have open
     let page = origin.is_none_or(|o| o == "null" || o.starts_with("file:") || o.starts_with("http://localhost") || o.starts_with("http://127.0.0.1"));
     (here.is_loopback() || here == to.ip()) && page
+}
+
+/// a value from the address's query, with %XX and + undone
+fn query(path: &str, key: &str) -> String {
+    let Some((_, all)) = path.split_once('?') else { return String::new() };
+    let Some(raw) = all.split('&').filter_map(|p| p.split_once('=')).find(|p| p.0 == key).map(|p| p.1) else { return String::new() };
+    let bytes = raw.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = (bytes[i] == b'%').then(|| raw.get(i + 1..i + 3)).flatten().and_then(|h| u8::from_str_radix(h, 16).ok());
+        match hex {
+            Some(b) => {
+                out.push(b);
+                i += 3;
+            }
+            None => {
+                out.push(if bytes[i] == b'+' { b' ' } else { bytes[i] });
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).chars().filter(|c| !c.is_control()).take(48).collect()
+}
+
+fn reply(stream: &mut TcpStream, status: &str, kind: &str, body: &[u8]) {
+    let head = format!("HTTP/1.1 {status}\r\nContent-Type: {kind}\r\nContent-Length: {}\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n", body.len());
+    if stream.write_all(head.as_bytes()).is_ok() {
+        let _ = stream.write_all(body);
+    }
+}
+
+/// the rooms with a place waiting, for the page to list
+fn matches(shared: &Shared) -> String {
+    let waiting: Vec<(String, String)> = shared.waiting.lock().map(|w| w.iter().filter(|c| !c.room.is_empty()).map(|c| (c.room.clone(), c.name.clone())).collect()).unwrap_or_default();
+    let taken = |room: &str| {
+        shared.hosts.lock().map_or(0, |mut all| {
+            all.retain(|c| c.strong_count() > 0);
+            all.iter().filter_map(Weak::upgrade).filter(|c| c.room == room && c.partner.lock().is_ok_and(|p| p.is_some())).count()
+        })
+    };
+    let mut seen: Vec<String> = Vec::new();
+    let mut list = Vec::new();
+    for (room, name) in waiting {
+        if !seen.contains(&room) {
+            list.push(serde_json::json!({ "id": room, "name": name, "players": taken(&room) + 1 }));
+            seen.push(room);
+        }
+    }
+    serde_json::Value::Array(list).to_string()
 }
 
 fn serve(shared: &Shared, mut stream: TcpStream) {
@@ -84,21 +163,35 @@ fn serve(shared: &Shared, mut stream: TcpStream) {
     }
     let head = String::from_utf8_lossy(&head);
     let path = head.split_whitespace().nth(1).unwrap_or("/");
+    let route = path.split('?').next().unwrap_or("/");
+    let last = route.rsplit('/').next().unwrap_or("");
     let header = |name: &str| head.lines().filter_map(|l| l.split_once(':')).find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.trim());
     let Some(key) = header("sec-websocket-key") else {
-        let text = "Starfall Reach is ready for browser players.\nOpen starfall.html, choose Online multiplayer, and join with this computer's IP address.\n";
-        let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}", text.len());
+        match &shared.web {
+            Some(_) if last == "matches" => reply(&mut stream, "200 OK", "application/json", matches(shared).as_bytes()),
+            Some(page) if route == "/" || last == "index.html" || last == "starfall.html" => match std::fs::read(page) {
+                Ok(body) => reply(&mut stream, "200 OK", "text/html; charset=utf-8", &body),
+                Err(e) => reply(&mut stream, "500 Internal Server Error", "text/plain", format!("Cannot read the game page: {e}").as_bytes()),
+            },
+            Some(_) => reply(&mut stream, "404 Not Found", "text/plain", b"Not found"),
+            None => reply(&mut stream, "200 OK", "text/plain; charset=utf-8", b"Starfall Reach is ready for browser players.\nOpen starfall.html, choose Online multiplayer, and join with this computer's IP address.\n"),
+        }
         return;
     };
-    let hosting = path == "/host";
-    if hosting && !may_host(&stream, header("origin")) {
-        let _ = stream.write_all(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+    let hosting = last == "host";
+    if hosting && shared.web.is_none() && !may_host(&stream, header("origin")) {
+        reply(&mut stream, "403 Forbidden", "text/plain", b"Hosting is only for this computer");
         return;
     }
     let answer = format!("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {}\r\n\r\n", accept_key(key));
     let Ok(out) = stream.try_clone() else { return };
-    let me = Arc::new(Conn { out: Mutex::new(out), partner: Mutex::new(None) });
-    let found = if hosting { None } else { shared.waiting.lock().ok().and_then(|mut w| w.pop()) };
+    let room: String = query(path, "room").chars().filter(char::is_ascii_alphanumeric).take(16).collect();
+    let me = Arc::new(Conn { out: Mutex::new(out), partner: Mutex::new(None), room, name: query(path, "name") });
+    let found = if hosting {
+        None
+    } else {
+        shared.waiting.lock().ok().and_then(|mut w| w.iter().rposition(|c| c.room == me.room).map(|i| w.remove(i)))
+    };
     if let Some(host) = &found {
         if let (Ok(mut mine), Ok(mut theirs)) = (me.partner.lock(), host.partner.lock()) {
             *mine = Some(host.clone());
@@ -109,17 +202,33 @@ fn serve(shared: &Shared, mut stream: TcpStream) {
         return leave(shared, &me);
     }
     if hosting {
+        if let Ok(mut all) = shared.hosts.lock() {
+            all.push(Arc::downgrade(&me));
+        }
         if let Ok(mut w) = shared.waiting.lock() {
             w.push(me.clone());
         }
     } else if found.is_none() {
-        send(&me, 0x81, br#"{"t":"refuse","why":"Nobody is hosting at that address yet."}"#);
+        send(&me, 0x81, br#"{"t":"refuse","why":"That match is not open. It may have started, or nobody is hosting."}"#);
         send(&me, 0x88, &[]);
         std::thread::sleep(Duration::from_millis(200));
         return;
     }
-    let _ = stream.set_read_timeout(None);
-    while let Some((first, data)) = read_frame(&mut stream) {
+    let mut unanswered = 0;
+    loop {
+        // wait without taking anything off the wire, so that a ping never splits a frame
+        let _ = stream.set_read_timeout(Some(QUIET));
+        match stream.peek(&mut byte) {
+            Ok(0) => break,
+            Ok(_) => unanswered = 0,
+            Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) && unanswered < 3 => {
+                unanswered += 1;
+                send(&me, 0x89, &[]);
+                continue;
+            }
+            Err(_) => break,
+        }
+        let Some((first, data)) = read_frame(&mut stream) else { break };
         match first & 0x0f {
             8 => break,
             9 => send(&me, 0x8a, &data),

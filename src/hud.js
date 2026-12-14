@@ -132,7 +132,6 @@ function panelAction(act, arg) {
   else if (act === 'aim') { G.aiming = !G.aiming; G.placing = null; G.casting = false; G.warping = null; }
   else if (act === 'cast') { G.casting = !G.casting; G.placing = null; G.aiming = false; G.warping = null; $('research').hidden = true; }
   else if (act === 'jump' && hud.alertAt) { cam.x = hud.alertAt.x; cam.z = hud.alertAt.z; hud.alertUntil = 0; }
-  else if (act === 'fold') { $('side').classList.toggle('folded'); }
   else if (act === 'deselect') { G.selected = new Set(); }
   hud.timer = 0;
 }
@@ -185,14 +184,7 @@ function updateBuildPanel() {
     else if (!yardId && buildMenu.before) { buildMenu.tab = buildMenu.before; buildMenu.before = null; }
     buildMenu.yard = yardId;
   }
-  const size = store.get('menuSize', 1);
-  const side = $('side');
-  if (side.style.zoom !== String(size)) {
-    side.style.zoom = size;
-    side.style.maxHeight = `calc((100vh - 76px) / ${size})`;
-  }
-  let html = '<div class="sizer"><span>Menu size</span><button data-act="size" data-arg="-1" aria-label="Smaller menu">−</button><button data-act="size" data-arg="1" aria-label="Larger menu">+</button></div>';
-  html += '<button data-act="open" class="wide"><b>Research &amp; upgrades</b><em>U</em></button>';
+  let html = '';
   const waiting = new Map();
   for (const r of me.reserve) waiting.set(r.type, (waiting.get(r.type) || 0) + 1);
   if (G.warping && !waiting.has(G.warping)) G.warping = null;
@@ -201,8 +193,11 @@ function updateBuildPanel() {
     html += button('warp', type, `Warp in ${sim.def(G.me, type).name}${count > 1 ? ` ×${count}` : ''}`, first ? '0' : '', 'Ready in hyperspace', false, 'Choose where it drops out of light speed', G.warping === type).replace('class="', 'class="wide ');
     first = false;
   }
-  if (site) html += `<h3>${site.def.name}: building</h3><button data-act="cancel" class="wide"><b>Cancel</b><em>Del</em><small>75% refund</small></button>`;
-  html += `<div class="tabs">${MENU_TABS.map(([id, label]) => `<button data-act="tab" data-arg="${id}" class="${buildMenu.tab === id ? 'active' : ''}">${label}</button>`).join('')}</div>`;
+  if (site) html += `<h3 class="wide">${site.def.name}: building</h3><button data-act="cancel" class="wide"><b>Cancel</b><em>Del</em><small>75% refund</small></button>`;
+  const head = '<div class="head">' +
+    MENU_TABS.map(([id, label]) => `<button data-act="tab" data-arg="${id}" class="tab ${buildMenu.tab === id ? 'active' : ''}">${label}</button>`).join('') +
+    '<button data-act="open" class="tool" title="Research and upgrades (U)">Research</button>' +
+    '<button data-act="size" data-arg="-1" class="size" aria-label="Smaller command bar">−</button><button data-act="size" data-arg="1" class="size" aria-label="Larger command bar">+</button></div>';
 
   const shipButton = (u, o, key, act) => {
     const def = sim.def(G.me, u);
@@ -240,7 +235,10 @@ function updateBuildPanel() {
       if (s.alive && s.p === G.me && s.queue?.length) html += `<div class="queue">${s.def.name}: ${s.queue.map((q) => sim.def(G.me, q.type).name).join(' → ')}</div>`;
     }
   }
-  setHtml('build', html);
+  // keep the list where it was scrolled to while its numbers change
+  const scrolled = $('build').querySelector('.body')?.scrollTop;
+  setHtml('build', `${head}<div class="body">${html}</div>`);
+  if (scrolled) $('build').querySelector('.body').scrollTop = scrolled;
   const bar = $('progress');
   if (bar && yard && yard.queue.length) bar.style.width = `${(100 * yard.work) / sim.def(G.me, yard.queue[0].type).buildTime}%`;
 }
@@ -289,7 +287,15 @@ function updateCards() {
   }).join(''));
 }
 
+function applyMenuSize() {
+  const size = store.get('menuSize', 1);
+  if ($('bar').style.zoom === String(size)) return;
+  $('bar').style.zoom = size;
+  $('hud').style.setProperty('--ui', size);
+}
+
 function updateTopBar(fps) {
+  applyMenuSize();
   const sim = G.sim, me = sim.players[G.me], war = sim.mode === 'war';
   const chip = (label, value, cls) => `<span class="${cls}">${label} <b>${value}</b></span>`;
   const rate = (v, d = 0) => `<small>+${v.toFixed(d)}</small>`;
@@ -300,7 +306,7 @@ function updateTopBar(fps) {
       chip('Power', `${Math.round(me.draw)}/${Math.round(me.supply)}`, me.draw > me.supply ? 'low' : 'power');
   }
   html += chip('Units', war ? `${me.units}/${sim.cap}` : me.units, 'units') + chip('', `${Math.floor(sim.time / 60)}:${String(Math.floor(sim.time % 60)).padStart(2, '0')}`, 'clock');
-  setHtml('top', html);
+  setHtml('stats', html);
   $('fps').textContent = store.get('fps', true) ? `${fps.toFixed(0)} fps · ${sim.ships.length} units${G.net ? ` · ${G.net.ping} ms` : ''}` : '';
 }
 
@@ -347,11 +353,11 @@ function updateHud(dt, fps) {
 // ---------------------------------------------------------------- overlay and minimap
 function drawOverlay(ov, overlay) {
   const dpr = Math.min(devicePixelRatio || 1, 2);
-  if (overlay.width !== Math.round(innerWidth * dpr) || overlay.height !== Math.round(innerHeight * dpr)) {
-    overlay.width = Math.round(innerWidth * dpr); overlay.height = Math.round(innerHeight * dpr);
+  if (overlay.width !== Math.round(innerWidth * dpr) || overlay.height !== Math.round(view.screenH * dpr)) {
+    overlay.width = Math.round(innerWidth * dpr); overlay.height = Math.round(view.screenH * dpr);
   }
   ov.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ov.clearRect(0, 0, innerWidth, innerHeight);
+  ov.clearRect(0, 0, innerWidth, view.screenH);
   const sim = G.sim;
   let drawn = 0;
   for (const s of sim.ships) {
@@ -404,7 +410,7 @@ function drawMini(mini, mc) {
   mc.strokeStyle = 'rgba(255,255,255,.55)';
   mc.lineWidth = 1.5;
   mc.beginPath();
-  [[0, 0], [innerWidth, 0], [innerWidth, innerHeight], [0, innerHeight]].forEach(([x, y], i) => {
+  [[0, 0], [innerWidth, 0], [innerWidth, view.screenH], [0, view.screenH]].forEach(([x, y], i) => {
     const g = groundAt(x, y) || { x: cam.x + view.f[0] * 900, z: cam.z + view.f[2] * 900 };
     mc[i ? 'lineTo' : 'moveTo'](to(g.x), to(g.z));
   });

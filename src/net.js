@@ -1,10 +1,12 @@
 // ============================================================================
 // Online play without a game server.
 //
-// Players join the host by IP address. A web page cannot accept connections, so
-// the host runs the desktop program's relay, which passes messages between the
-// browsers (WebSocket). Everyone runs the same simulation; only commands travel,
-// in turns of 3 steps that the host puts in order ("lockstep").
+// A web page cannot accept connections, so a relay passes messages between the
+// browsers (WebSocket). Either the page comes from a Starfall web server, which
+// lists the open matches, or it was opened from a file and players join the
+// host's IP address, where the desktop program runs the relay. Everyone runs the
+// same simulation; only commands travel, in turns of 3 steps that the host puts
+// in order ("lockstep").
 // ============================================================================
 const TURN = 3;                 // simulation steps per turn (100 ms)
 const MAX_AHEAD = 25;           // turns the host may run ahead of the slowest player
@@ -17,6 +19,22 @@ const NET_VERSION = (() => {    // players must run the same build
 
 // ---------------------------------------------------------------- addresses
 const RELAY_PORT = 7777;
+// the open matches if this page came from a Starfall web server, otherwise null
+async function webMatches() {
+  if (!location.protocol.startsWith('http')) return null;
+  try {
+    const answer = await fetch(new URL('relay/matches', location.href), { cache: 'no-store' });
+    const list = answer.ok ? await answer.json() : null;
+    return Array.isArray(list) ? list : null;
+  } catch { return null; }
+}
+// a connection to the web server this page came from
+function webUrl(path, params) {
+  const url = new URL(`relay/${path}`, location.href);
+  url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
+  return url.href;
+}
 // "192.168.1.20" or "192.168.1.20:7777" as a socket address, or null if it is neither
 function relayUrl(address, path) {
   const text = String(address).trim().replace(/^(ws|http):\/\//i, '').replace(/\/+$/, '');
@@ -95,9 +113,10 @@ function addChatLine(log, who, text, color) {
 }
 
 // ---------------------------------------------------------------- session
-function createSession(isHost, name, address) {
+// `room` is the match on a web server ({id, name}); without it, `address` is the host's
+function createSession(isHost, name, address, room = null) {
   const net = {
-    isHost, address, name: cleanName(name), me: 0, ping: 0, waiting: false, phase: 0,
+    isHost, address, room, name: cleanName(name), me: 0, ping: 0, waiting: false, phase: 0,
     peers: [],        // host: one per guest; guest: just the host
     lobby: null,      // {map, cap, slots} as the host has it
     status: '', onChange: () => {},
@@ -120,16 +139,19 @@ function createSession(isHost, name, address) {
   };
 
   // ------------------------------------------------ host
+  const hasRoom = () => !net.lobby || net.lobby.slots.some((s) => s.control === 'open');
   const shareLobby = () => {
     for (const peer of net.peers) if (peer.slot !== null) sendJson(peer.channel, { t: 'lobby', lobby: net.lobby, you: peer.slot, version: NET_VERSION });
+    if (!hasRoom() && spare) { const full = spare; spare = null; full.channel.close(); }
+    else net.listen();
     net.onChange();
   };
   net.shareLobby = shareLobby;
 
   // wait at the relay for the next player
   net.listen = () => {
-    if (spare || running || closed) return;
-    const url = relayUrl(net.address, 'host');
+    if (spare || running || closed || !hasRoom()) return;
+    const url = room ? webUrl('host', { room: room.id, name: room.name }) : relayUrl(net.address, 'host');
     if (!url) { net.status = 'That is not an address.'; net.onChange(); return; }
     const channel = new WebSocket(url);
     const peer = { channel, slot: null, acked: 0, ready: false };
@@ -139,7 +161,7 @@ function createSession(isHost, name, address) {
         spare = null;
         if (running || closed) return;
         net.listening = false;
-        net.status = 'No relay found. Start Starfall Reach.exe, choose Online multiplayer and start the browser relay.';
+        net.status = room ? 'Lost the game server. Trying again…' : 'No relay found. Start Starfall Reach.exe, choose Online multiplayer and start the browser relay.';
         net.onChange();
         clearTimeout(retry);
         retry = setTimeout(net.listen, 2500);
@@ -163,10 +185,11 @@ function createSession(isHost, name, address) {
       // the first word from a guest: this connection is theirs now, so wait for the next one
       if (spare === peer) { spare = null; net.peers.push(peer); net.listen(); }
       if (m.t === 'hello' && peer.slot === null) {
-        if (m.version !== NET_VERSION) { sendJson(channel, { t: 'refuse', why: 'Your game is a different version from the host’s.' }); return; }
+        const refuse = (why) => { sendJson(channel, { t: 'refuse', why }); setTimeout(() => channel.close(), 500); };
+        if (m.version !== NET_VERSION) { refuse('Your game is a different version from the host’s.'); return; }
         const slots = net.lobby.slots;
         const at = slots.findIndex((s) => s.control === 'open');
-        if (at < 0 || running) { sendJson(channel, { t: 'refuse', why: 'There is no free place in this match.' }); return; }
+        if (at < 0 || running) { refuse('There is no free place in this match.'); return; }
         peer.slot = at;
         Object.assign(slots[at], { control: 'net', name: cleanName(m.name) });
         chatLine('Game', `${slots[at].name} joined`);
@@ -206,7 +229,7 @@ function createSession(isHost, name, address) {
 
   // ------------------------------------------------ guest
   net.join = () => {
-    const url = relayUrl(net.address, 'join');
+    const url = room ? webUrl('join', { room: room.id }) : relayUrl(net.address, 'join');
     if (!url) { net.status = 'Type the host’s IP address, such as 192.168.1.20.'; net.onChange(); return; }
     const channel = new WebSocket(url);
     const peer = { channel };
@@ -218,7 +241,7 @@ function createSession(isHost, name, address) {
       if (!net.peers.length || closed) return;
       net.peers = [];
       if (running) { chatLine('Game', 'Connection to the host was lost.'); net.waiting = false; net.dead = true; toast('Connection to the host was lost. Open the menu to leave.', 30); return; }
-      if (!reached) net.status = 'Could not reach that address. Check it, and that the host has the browser relay running.';
+      if (!reached) net.status = room ? 'Could not reach the game server.' : 'Could not reach that address. Check it, and that the host has the browser relay running.';
       else if (!net.refused) net.status = 'Connection to the host was lost.';
       net.onChange();
     };
@@ -340,29 +363,67 @@ function wireLobbyChat(root) {
 }
 function closeLobby() { lobby?.leave(); lobby = null; chatHistory.length = 0; }
 
+// drop into a session and show its screen
+function enterSession(host, name, address, room) {
+  store.set('name', name);
+  lobby = createSession(host, name, address, room);
+  showScreen(host ? 'host' : 'join');
+  if (host) lobby.listen(); else lobby.join();
+}
+
 screens.online = {
   html: () => `
     <h2>Online multiplayer</h2>
-    <p>Up to 8 players. Friends join by the host’s IP address. No game server: the host runs <b>Starfall Reach.exe</b> and starts its browser relay (under Online multiplayer), which passes messages between the browsers.</p>
+    <p>Up to 8 players.</p>
     <div class="row"><label>Your name <input id="playerName" maxlength="18" value="${esc(store.get('name', 'Player'))}"></label></div>
-    <div class="row"><button id="hostGame">Host a match</button><span class="dim">with the relay running on this computer</span></div>
-    <div class="row"><label>Host’s IP address <input id="hostAddress" maxlength="80" placeholder="192.168.1.20" value="${esc(store.get('address', ''))}"></label><button id="joinGame">Join</button></div>
+    <div id="onlineBody"><p class="dim">Looking for a game server…</p></div>
     <p id="warn" class="error"></p>
     <button data-go="main">Back</button>`,
   wire(root) {
     closeLobby();
-    const begin = (host) => {
-      const name = root.querySelector('#playerName').value;
-      const address = host ? 'localhost' : root.querySelector('#hostAddress').value.trim();
-      if (!host && !relayUrl(address, 'join')) { root.querySelector('#warn').textContent = 'Type the host’s IP address, such as 192.168.1.20.'; return; }
-      store.set('name', name);
-      if (!host) store.set('address', address);
-      lobby = createSession(host, name, address);
-      showScreen(host ? 'host' : 'join');
-      if (host) lobby.listen(); else lobby.join();
+    const body = root.querySelector('#onlineBody'), name = () => root.querySelector('#playerName').value;
+    const byAddress = () => {
+      body.innerHTML = `<p class="dim">Friends join by the host’s IP address. The host runs <b>Starfall Reach.exe</b> and starts its browser relay (under Online multiplayer), which passes messages between the browsers.</p>
+        <div class="row"><button id="hostGame">Host a match</button><span class="dim">with the relay running on this computer</span></div>
+        <div class="row"><label>Host’s IP address <input id="hostAddress" maxlength="80" placeholder="192.168.1.20" value="${esc(store.get('address', ''))}"></label><button id="joinGame">Join</button></div>`;
+      body.querySelector('#hostGame').onclick = () => enterSession(true, name(), 'localhost');
+      body.querySelector('#joinGame').onclick = () => {
+        const address = body.querySelector('#hostAddress').value.trim();
+        if (!relayUrl(address, 'join')) { root.querySelector('#warn').textContent = 'Type the host’s IP address, such as 192.168.1.20.'; return; }
+        store.set('address', address);
+        enterSession(false, name(), address);
+      };
     };
-    root.querySelector('#hostGame').onclick = () => begin(true);
-    root.querySelector('#joinGame').onclick = () => begin(false);
+    // the list keeps itself up to date for as long as this screen is showing
+    const list = (matches) => {
+      body.querySelector('#matches').innerHTML = matches.length
+        ? matches.map((m, i) => `<div class="row"><button data-match="${i}">Join</button><b>${esc(cleanText(m.name) || 'A match')}</b><span class="dim">${Number(m.players) || 1} player${m.players > 1 ? 's' : ''}</span></div>`).join('')
+        : '<p class="dim">Nobody is waiting for players. Host a match and it appears here for others.</p>';
+      body.querySelectorAll('[data-match]').forEach((b) => (b.onclick = () => enterSession(false, name(), '', matches[+b.dataset.match])));
+    };
+    let shown = '';
+    const refresh = async () => {
+      const matches = await webMatches();
+      if (!body.isConnected || currentScreen !== 'online') return;
+      if (matches && JSON.stringify(matches) !== shown) { shown = JSON.stringify(matches); list(matches); }
+      setTimeout(refresh, 2500);
+    };
+    webMatches().then((matches) => {
+      if (!body.isConnected || currentScreen !== 'online') return;
+      if (!matches) { byAddress(); return; }
+      body.innerHTML = `<div class="row"><label>Match name <input id="matchName" maxlength="32" value="${esc(store.get('matchName', `${cleanName(name())}’s match`))}"></label><button id="hostGame">Host a match</button></div>
+        <h3>Open matches</h3><div id="matches"></div>
+        <p class="dim">Everyone who opens this site can see and join an open match.</p>`;
+      body.querySelector('#hostGame').onclick = () => {
+        const title = cleanText(body.querySelector('#matchName').value).slice(0, 32) || 'A match';
+        store.set('matchName', title);
+        const id = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join('');
+        enterSession(true, name(), '', { id, name: title });
+      };
+      shown = JSON.stringify(matches);
+      list(matches);
+      setTimeout(refresh, 2500);
+    });
   },
 };
 
@@ -378,7 +439,7 @@ screens.host = {
     const free = d.slots.filter((s) => s.control === 'open').length;
     return `<h2>Host a match</h2>
       ${setupForm(d, true)}
-      <p class="${lobby.listening ? '' : 'dim'}">${lobby.listening ? `Ready: friends choose <b>Join</b> and type the IP address shown by Starfall Reach.exe. ${free} open place${free === 1 ? '' : 's'}.` : 'Looking for the relay on this computer…'}</p>
+      <p class="${lobby.listening ? '' : 'dim'}">${!free ? 'The match is full.' : !lobby.listening ? (lobby.room ? 'Reaching the game server…' : 'Looking for the relay on this computer…') : `Ready: friends choose <b>Join</b> ${lobby.room ? `beside “${esc(lobby.room.name)}” under Online multiplayer` : 'and type the IP address shown by Starfall Reach.exe'}. ${free} open place${free === 1 ? '' : 's'}.`}</p>
       <p id="warn" class="error">${esc(lobby.status)}</p>
       ${lobbyChat()}
       <p class="dim">Open places nobody joins are left empty.</p>
@@ -404,7 +465,7 @@ screens.join = {
     const l = lobby.lobby;
     if (!l) {
       return `<h2>Join a match</h2>
-        <p>${esc(lobby.address)}</p>
+        <p>${esc(lobby.room ? lobby.room.name : lobby.address)}</p>
         <p id="warn" class="error">${esc(lobby.status)}</p>
         <button data-go="online">Back</button>`;
     }

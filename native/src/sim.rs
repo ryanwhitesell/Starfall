@@ -39,6 +39,9 @@ pub struct PlayerSetup {
     pub control: String,
     #[serde(default)]
     pub name: String,
+    /// fleet battles: squads of each ship type; empty for the standard mix
+    #[serde(default)]
+    pub fleet: std::collections::BTreeMap<String, f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -81,6 +84,9 @@ pub struct Setup {
     pub players: Vec<PlayerSetup>,
     #[serde(default)]
     pub tutorial: bool,
+    /// fleet battles: the upgrade level every ship starts with
+    #[serde(default)]
+    pub tier: f64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -490,6 +496,7 @@ impl Sim {
         let type_of: HashMap<String, usize> = base.iter().enumerate().map(|(i, b)| (b.id.clone(), i)).collect();
         let war = setup.mode != Mode::Fleet;
         let balance = setup.balance.clean();
+        let tier = if setup.mode == Mode::Fleet && setup.tier.is_finite() { setup.tier.floor().clamp(0.0, 3.0) as usize } else { 0 };
         let map = &setup.map;
         let cap = if setup.cap > 0.0 { setup.cap } else { 100.0 };
         let nodes = if war { map.nodes.iter().map(|n| MapNode { x: n.x, z: n.z, gas: n.kind == "flux", amount: n.amount, max: n.amount, owner: 0 }).collect() } else { Vec::new() };
@@ -532,7 +539,7 @@ impl Sim {
                     queued: 0.0,
                     kills: 0,
                     lost: 0,
-                    levels: Levels::new(),
+                    levels: if tier > 0 { base.iter().filter(|b| !b.structure).map(|b| (b.id.clone(), tier)).collect() } else { Levels::new() },
                     projects: Vec::new(),
                     has: Has { types: vec![false; base.len()], ..Has::default() },
                     defs: vec![None; base.len()],
@@ -814,30 +821,62 @@ impl Sim {
     }
 
     /// a mixed battle group of about `size` ships, for fleet battles
+    /// the ships the player chose, as (type, squads, most ships of that type); None for the standard mix
+    fn chosen_fleet(&mut self, p: usize) -> Option<Vec<(usize, f64, f64)>> {
+        if self.setup.players[p].fleet.is_empty() {
+            return None;
+        }
+        let pick = self.setup.players[p].fleet.clone();
+        let faction = self.players[p].faction.clone();
+        let mut own: Vec<String> = self.setup.custom.ships.iter().filter(|(_, u)| u.faction == faction).map(|(id, _)| id.clone()).collect();
+        own.sort_unstable();
+        let mut all = self.players[p].roster.clone();
+        all.extend(own.iter().filter_map(|id| self.type_id(id)));
+        all.sort_by_key(|&ty| self.base[ty].unit.role != "capital");
+        let mut plan = Vec::new();
+        for ty in all {
+            let squads = pick.get(&self.base[ty].id).map_or(0.0, |n| if n.is_finite() { n.floor().min(500.0) } else { 0.0 });
+            if squads < 1.0 {
+                continue;
+            }
+            let def = self.def(p, ty);
+            plan.push((ty, squads, self.limit_of(&def)));
+        }
+        (!plan.is_empty()).then_some(plan)
+    }
+
     fn fleet(&mut self, p: usize, size: f64) {
         let ids = self.players[p].roster.clone();
         let start = self.setup.map.starts[p];
         let heading = self.facing(p);
         let (c, s) = (dcos(heading), dsin(heading));
-        let mut plan: Vec<(usize, f64)> = Vec::new();
-        let share = [0.46, 0.18, 0.2, 0.13];
-        let capitals = jround(size / 110.0).max(1.0);
-        plan.push((ids[4], capitals));
-        for role in 0..4 {
-            let squad = self.def(p, ids[role]).u.squad;
-            plan.push((ids[role], jround((size * share[role]) / squad).max(1.0)));
-        }
-        if size >= 100.0 {
-            plan.push((ids[5], 1.0));
-        }
+        let plan = match self.chosen_fleet(p) {
+            Some(plan) => plan,
+            None => {
+                let mut plan = Vec::new();
+                let share = [0.46, 0.18, 0.2, 0.13];
+                let capitals = jround(size / 110.0).max(1.0);
+                plan.push((ids[4], capitals, f64::INFINITY));
+                for role in 0..4 {
+                    let squad = self.def(p, ids[role]).u.squad;
+                    plan.push((ids[role], jround((size * share[role]) / squad).max(1.0), f64::INFINITY));
+                }
+                if size >= 100.0 {
+                    plan.push((ids[5], 1.0, f64::INFINITY));
+                }
+                plan
+            }
+        };
         let mut left = size.min(self.cap);
         let mut slot: f64 = 0.0;
         let per_row = (size / 4.0).sqrt().ceil() + 2.0;
-        for (ty, squads) in plan {
+        for (ty, squads, most) in plan {
             let mut i = 0.0;
-            while i < squads && left > 0.0 {
+            let mut have = 0.0;
+            while i < squads && left > 0.0 && have < most {
                 let def = self.def(p, ty);
-                let n = def.u.squad.min(left);
+                let n = def.u.squad.min(left).min(most - have);
+                have += n;
                 let row = (slot / per_row).floor();
                 let col = slot % per_row;
                 let fx = -row * 34.0;
