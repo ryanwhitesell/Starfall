@@ -30,7 +30,7 @@ FACTIONS = {
         'weaponColor': [0.85, 0.2, 1.0],
     },
     'corsairs': {
-        'name': 'Rustfang Corsairs', 'tech': 'Ballistics', 'hull': [0.125, 0.066, 0.034], 'color': 2,
+        'name': 'Rustfang Corsairs', 'tech': 'Ballistics', 'hull': [0.105, 0.098, 0.088], 'color': 2,
         'favor': 'Plunder', 'source': 'derelict', 'doctrine': 'doctrine_corsairs',
         'blurb': 'Autocannon and bombs, fast and cheap. Earns Plunder by holding Derelicts.',
         'units': ['jackal', 'cutlass', 'brawler', 'marauder', 'leviathan', 'magpie'],
@@ -167,6 +167,9 @@ LOADOUT = {
     'marauder': ['r_cannon', 'r_point', 'r_point'], 'leviathan': ['r_siege', 'r_cannon', 'r_cannon', 'r_point'], 'magpie': ['r_hook', 'r_point', 'r_point'],
 }
 
+# Corsair hulls are built bigger than everyone else's
+SIZE = {'corsairs': 1.4}
+
 SHIPS = {}
 for fac, info in FACTIONS.items():
     m = dict(FACTION_MODS[fac])
@@ -185,8 +188,8 @@ for fac, info in FACTIONS.items():
             'name': NAMES[uid], 'role': role, 'faction': fac, 'model': uid, 'size': t['size'], 'fighter': t['fighter'], 'squad': squad,
             'hull': round(t['hull'] * m['hull'] * hp), 'armor': round(t['armor'] * m['armor'] * hp), 'shield': round(t['shield'] * m['shield'] * hp),
             'shieldRegen': t['regen'], 'speed': round(t['speed'] * m['speed'], 1), 'turn': t['turn'], 'accel': t['accel'],
-            'radius': t['radius'], 'sight': t['sight'], 'cost': cost, 'buildTime': t['time'], 'builtAt': t['at'],
-            'weapons': [{'weapon': w, 'at': [round(v, 2) for v in mounts(role, t['radius'])[i]]} for i, w in enumerate(LOADOUT[uid])],
+            'radius': round(t['radius'] * SIZE.get(fac, 1), 1), 'sight': t['sight'], 'cost': cost, 'buildTime': t['time'], 'builtAt': t['at'],
+            'weapons': [{'weapon': w, 'at': [round(v, 2) for v in mounts(role, round(t['radius'] * SIZE.get(fac, 1), 1))[i]]} for i, w in enumerate(LOADOUT[uid])],
         }
         SHIPS[uid] = ship
 
@@ -223,9 +226,9 @@ specialist('rotwing', 'Rotwing', 'dominion', 'thorn', ['d_blight'], 30, **scaled
 specialist('eraser', 'Eraser', 'dominion', 'thorn', ['d_eraser', 'd_eraser'], 40, **scaled('thorn', 0.95),
            radius=4.2, stealth=True, squad=2, builtAt='shipyard', speed=23)
 specialist('ripper', 'Ripper', 'corsairs', 'brawler', ['r_ripper', 'r_ripper'], 30, **scaled('brawler', 1.15),
-           radius=4.6, ram=55, squad=3, builtAt='shipyard', speed=29, turn=1.7)
+           radius=6.4, ram=55, squad=3, builtAt='shipyard', speed=29, turn=1.7)
 specialist('wraith', 'Wraith', 'corsairs', 'jackal', ['r_wraith'], 22, **scaled('jackal', 1.5),
-           radius=2.6, stealth=True, squad=6, builtAt='shipyard', speed=34)
+           radius=3.6, stealth=True, squad=6, builtAt='shipyard', speed=34)
 
 # ------------------------------------------------------------------ sub-factions
 def subfaction(name, unit, passive, ability, text, flux, cooldown, radius, effect):
@@ -260,7 +263,7 @@ SUBS = {
     },
 }
 # found by simulating thousands of full computer-vs-computer matches between sub-factions
-SUB_DURABILITY = {'aegis': 1.017, 'verdant': 1.113, 'starwatch': 1.027, 'choir': 1.052, 'blight': 1.057, 'nullcourt': 1.039, 'redjaw': 0.884, 'ghost': 1.176, 'barons': 0.766}
+SUB_DURABILITY = {'aegis': 1.017, 'verdant': 1.113, 'starwatch': 1.027, 'choir': 1.052, 'blight': 1.057, 'nullcourt': 1.039, 'redjaw': 1.07, 'ghost': 1.176, 'barons': 0.81}
 # Fleet battles are a single clash with no economy, so they are balanced separately
 FLEET_DURABILITY = {'aegis': 0.969, 'verdant': 1.044, 'starwatch': 0.969, 'choir': 1.004, 'blight': 1.003, 'nullcourt': 0.978, 'redjaw': 1.036, 'ghost': 1.036, 'barons': 1.031}
 # Alloy a Scrap Barons fleet strips from one wreck every half second
