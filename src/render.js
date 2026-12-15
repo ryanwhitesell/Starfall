@@ -169,11 +169,22 @@ async function createRenderer(canvas, qualityName) {
   const sphere = sphereMesh();
   const sphereBuffer = vertexBuffer(sphere);
 
+  // the outermost points of a hull: both wingtips and the top of the mast
+  function tipsOf(data) {
+    let left = 0, right = 0, top = 0;
+    for (let i = 7; i < data.length; i += 7) {
+      if (data[i + 2] < data[left + 2]) left = i;
+      if (data[i + 2] > data[right + 2]) right = i;
+      if (data[i + 1] > data[top + 1]) top = i;
+    }
+    return [left, right, top].map((i) => [data[i], data[i + 1], data[i + 2]]);
+  }
+
   function addMesh(name, data, extra) {
     const old = meshes.get(name);
     if (old) old.buffer.destroy();
     // instance storage grows as needed
-    meshes.set(name, { name, buffer: vertexBuffer(data), verts: data.length / 7, data: new Float32Array(16 * INST_FLOATS), count: 0, ...extra });
+    meshes.set(name, { name, buffer: vertexBuffer(data), verts: data.length / 7, data: new Float32Array(16 * INST_FLOATS), count: 0, tips: tipsOf(data), ...extra });
   }
 
   const scope = await device.popErrorScope();

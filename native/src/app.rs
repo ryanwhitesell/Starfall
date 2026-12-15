@@ -55,6 +55,8 @@ struct Shell {
     menu: Menu,
     editors: Editors,
     updater: Updater,
+    /// frame, simulation and scene-building milliseconds, for STARFALL_BENCH
+    times: Vec<[f64; 3]>,
     sound: Sound,
     fx: Fx,
     cam: Camera,
@@ -136,6 +138,7 @@ impl Shell {
             menu: Menu { data: data.clone(), store: store.clone(), drafts: [None, None], warning: String::new() },
             editors: Editors::new(data.clone(), store),
             updater: Updater::new(),
+            times: Vec::new(),
             window,
             gpu,
             renderer,
@@ -335,6 +338,14 @@ impl Shell {
                 self.start_match(setup, Screen::Main);
                 (self.cam.x, self.cam.z, self.cam.want_dist, self.cam.dist) = (0.0, 0.0, 900.0, 900.0);
                 self.show_help = false;
+                // STRESS_AT=seconds starts the measurement with the fleets already fighting
+                let at: f64 = std::env::var("STRESS_AT").ok().and_then(|s| s.parse().ok()).unwrap_or(0.0);
+                for _ in 0..(at / DT) as usize {
+                    self.game.sim.step(&[]);
+                }
+                if let Some(d) = std::env::var("STRESS_DIST").ok().and_then(|s| s.parse().ok()) {
+                    (self.cam.want_dist, self.cam.dist) = (d, d);
+                }
             }
             "input" => {
                 let d = menu::draft(&self.data, &self.menu.store, "demo");
@@ -932,7 +943,9 @@ impl Shell {
                 self.start_online(*setup, me);
             }
         }
+        let stepping = Instant::now();
         self.step(real);
+        let stepped = stepping.elapsed().as_secs_f64() * 1000.0;
         if self.game.started {
             if self.screen == Screen::None {
                 self.pan_keys(real);
@@ -975,7 +988,12 @@ impl Shell {
             mouse: self.pointer.pos,
             tutorial_mark: mark,
         };
+        let building = Instant::now();
         scene::build(&mut stage, &self.scenery, &mut self.models, &mut self.seen, &self.view, self.cam.dist, &mut self.renderer, &mut self.fx, alpha, real, time);
+        self.times.push([real * 1000.0, stepped, building.elapsed().as_secs_f64() * 1000.0]);
+        if self.times.len() > 600 {
+            self.times.remove(0);
+        }
 
         // interface
         let raw = self.egui_input.take_egui_input(&self.window);
@@ -1109,6 +1127,9 @@ impl Shell {
             if let Some((path, _)) = self.shot.take() {
                 save_picture(&self.gpu, texture, &path);
                 println!("fps {:.1} units {} instances {} sprites {} triangles {} sound {}", self.fps, self.game.sim.ships.len(), self.renderer.instances, self.renderer.sprites.len() / 12, self.renderer.triangles, self.sound.available());
+                if std::env::var_os("STARFALL_BENCH").is_some() {
+                    report_times(&self.times);
+                }
                 self.exit = true;
             }
         }
@@ -1118,6 +1139,16 @@ impl Shell {
         if self.scripted {
             self.script();
         }
+    }
+}
+
+/// average, and the slow frames that are felt as stutter
+fn report_times(times: &[[f64; 3]]) {
+    for (i, name) in ["frame", "simulation", "scene"].iter().enumerate() {
+        let mut v: Vec<f64> = times.iter().map(|t| t[i]).collect();
+        v.sort_by(f64::total_cmp);
+        let mean = v.iter().sum::<f64>() / v.len().max(1) as f64;
+        println!("{name:>10}: mean {mean:6.2} ms  p50 {:6.2}  p95 {:6.2}  p99 {:6.2}", v[v.len() / 2], v[v.len() * 95 / 100], v[v.len() * 99 / 100]);
     }
 }
 

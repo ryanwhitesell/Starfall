@@ -78,6 +78,24 @@ struct Boom {
     color: Color,
 }
 
+/// a ship breaking up: still drawn, tumbling and burning, until it blows apart
+struct Hulk {
+    model: String,
+    pos: [f32; 3],
+    vel: [f32; 3],
+    yaw: f32,
+    pitch: f32,
+    roll: f32,
+    spin: [f32; 3],
+    cls: usize,
+    radius: f32,
+    color: Color,
+    hull: Color,
+    life: f32,
+    age: f32,
+    next: f32,
+}
+
 /// the sprite list the renderer draws
 /// shape: 0 glow, 1 line, 2 ring, 3 shockwave, 4 fireball, 5 plasma orb
 #[inline]
@@ -93,6 +111,7 @@ pub struct Fx {
     debris: Vec<Debris>,
     flashes: Vec<Flash>,
     booms: Vec<Boom>,
+    hulks: Vec<Hulk>,
     pub shake: f32,
     /// the area worth simulating: x, z, radius
     pub focus: (f32, f32, f32),
@@ -109,7 +128,7 @@ fn scaled(c: Color, k: f32, a: f32) -> [f32; 4] {
 
 impl Fx {
     pub fn new() -> Fx {
-        Fx { particles: Vec::new(), rings: Vec::new(), debris: Vec::new(), flashes: Vec::new(), booms: Vec::new(), shake: 0.0, focus: (0.0, 0.0, 500.0), amount: 1.0, max_particles: 9000, max_debris: 500, max_sprites: 70000, rand: Jitter::new(12345.0) }
+        Fx { particles: Vec::new(), rings: Vec::new(), debris: Vec::new(), flashes: Vec::new(), booms: Vec::new(), hulks: Vec::new(), shake: 0.0, focus: (0.0, 0.0, 500.0), amount: 1.0, max_particles: 9000, max_debris: 500, max_sprites: 70000, rand: Jitter::new(12345.0) }
     }
     pub fn set_quality(&mut self, renderer: &Renderer) {
         self.amount = renderer.quality.particles;
@@ -123,6 +142,7 @@ impl Fx {
         self.debris.clear();
         self.flashes.clear();
         self.booms.clear();
+        self.hulks.clear();
         self.shake = 0.0;
     }
 
@@ -195,13 +215,125 @@ impl Fx {
         if r > 1.5 {
             self.shock(pos, r * 0.8, r * 6.5, 0.45 + r * 0.02, [0.55, 0.65, 1.0], 0.7);
         }
+        // slow embers that hang where something large went up
+        if r > 3.0 {
+            self.sparks(pos, (r * 2.0).round(), [1.0, 0.45, 0.12], 5.0 + r * 0.6, 2.4, 0.11 + r * 0.006, 3.0);
+        }
+    }
+
+    fn scatter(&mut self, pos: [f32; 3], cls: usize, radius: f32, carry: (f32, f32), hull: Color) {
+        let pieces = if cls == 0 { 3.0 } else { (radius * 1.6).round() };
+        let mut i = 0.0;
+        while i < pieces * self.amount && self.debris.len() < self.max_debris {
+            i += 1.0;
+            let a = self.rand.range(0.0, PI * 2.0);
+            let s = self.rand.range(3.0, if cls == 0 { 18.0 } else { 14.0 });
+            let d = Debris {
+                pos,
+                vel: [a.cos() * s + carry.0, self.rand.range(-6.0, 6.0), a.sin() * s + carry.1],
+                size: if cls == 0 { self.rand.range(0.15, 0.55) } else { self.rand.range(0.4, 1.7) },
+                rx: self.rand.range(0.0, 6.0),
+                ry: self.rand.range(0.0, 6.0),
+                sx: self.rand.range(-4.0, 4.0),
+                sy: self.rand.range(-4.0, 4.0),
+                life: self.rand.range(1.6, if cls == 0 { 3.0 } else { 6.0 }),
+                age: 0.0,
+                hull,
+            };
+            self.debris.push(d);
+        }
+    }
+
+    /// the last blast, and what is thrown out by it
+    #[allow(clippy::too_many_arguments)]
+    fn blow_up(&mut self, pos: [f32; 3], cls: usize, radius: f32, color: Color, carry: (f32, f32), hull: Color, aftershocks: f32) {
+        if cls == 0 {
+            self.explode(pos, 2.0, color, carry);
+        } else {
+            let r = if cls == 1 { 4.0 } else { radius * if cls == 3 { 0.75 } else { 0.62 } };
+            self.explode([pos[0], pos[1] + if cls == 3 { 3.0 } else { 0.0 }, pos[2]], r, color, carry);
+            // secondary detonations along the hull
+            if cls >= 2 {
+                for _ in 0..(radius * aftershocks).round() as usize {
+                    let s = radius * 0.9;
+                    let delay = self.rand.range(0.1, if radius > 16.0 { 2.6 } else { 1.3 });
+                    let at = [pos[0] + self.rand.range(-s, s), pos[1] + self.rand.range(-3.0, 6.0), pos[2] + self.rand.range(-s, s)];
+                    let r = self.rand.range(1.5, radius * 0.28);
+                    self.booms.push(Boom { delay, pos: at, r, color });
+                }
+                self.shock(pos, radius, radius * 8.0, 0.9, [1.0, 0.75, 0.45], 0.5);
+                if radius > 12.0 {
+                    self.shake = self.shake.max(1.1);
+                }
+            }
+        }
+        self.scatter(pos, cls, radius, carry, hull);
+    }
+
+    fn along(&mut self, pos: [f32; 3], yaw: f32, radius: f32) -> [f32; 3] {
+        let (s, c) = yaw.sin_cos();
+        let a = self.rand.range(-0.9, 0.9) * radius;
+        let b = self.rand.range(-0.35, 0.35) * radius;
+        [pos[0] + c * a - s * b, pos[1] + self.rand.range(-0.15, 0.3) * radius, pos[2] + s * a + c * b]
+    }
+
+    fn update_hulks(&mut self, dt: f32, renderer: &mut Renderer) {
+        let mut hulks = std::mem::take(&mut self.hulks);
+        hulks.retain_mut(|h| {
+            h.age += dt;
+            let carry = (h.vel[0] * 0.5, h.vel[2] * 0.5);
+            if h.age >= h.life {
+                self.blow_up(h.pos, h.cls, h.radius, h.color, carry, h.hull, 0.3);
+                return false;
+            }
+            let slow = (-(if h.cls == 0 { 0.3 } else { 0.6 }) * dt).exp();
+            for i in 0..3 {
+                h.vel[i] *= slow;
+                h.pos[i] += h.vel[i] * dt;
+            }
+            h.yaw += h.spin[0] * dt;
+            h.pitch += h.spin[1] * dt;
+            h.roll += h.spin[2] * dt;
+            // engines out, hull glowing where it is torn
+            let far = if self.focus.2 < 520.0 { None } else { renderer.mesh(&format!("{}:far", h.model)) };
+            if let Some(mesh) = far.or_else(|| renderer.mesh(&h.model)) {
+                write_instance(&mut renderer.meshes[mesh], h.pos, h.yaw, h.pitch, h.roll, 1.0, h.hull, 0.58, [1.0, 0.4, 0.1], 0.0);
+            }
+            if self.rand.next() < dt * if h.cls == 0 { 30.0 } else { 14.0 + h.radius } * self.amount {
+                let pos = if h.cls == 0 { h.pos } else { self.along(h.pos, h.yaw, h.radius) };
+                let size = (h.radius * 0.17).max(0.5);
+                let vy = self.rand.range(0.0, 2.0);
+                let life = self.rand.range(0.35, 0.8);
+                self.particle(Particle { pos, vel: [0.0, vy, 0.0], size, grow: size * 1.8, life, color: [1.0, 0.33, 0.05], k: 1.7, kind: 4, ..PARTICLE });
+            }
+            h.next -= dt;
+            if h.cls >= 2 && h.next <= 0.0 {
+                h.next = self.rand.range(0.12, 0.34);
+                let pos = self.along(h.pos, h.yaw, h.radius);
+                let r = self.rand.range(1.2, h.radius * 0.2);
+                self.explode(pos, r, h.color, carry);
+            }
+            // power arcing across a dying warship
+            if h.cls >= 2 && self.rand.next() < dt * 14.0 {
+                let mut from = self.along(h.pos, h.yaw, h.radius);
+                for _ in 0..4 {
+                    let j = h.radius * 0.22;
+                    let to = [from[0] + self.rand.range(-j, j), from[1] + self.rand.range(-j, j) * 0.6, from[2] + self.rand.range(-j, j)];
+                    self.line(&mut renderer.sprites, from, to, 0.22, [0.55, 0.75, 1.0], 3.0, 0.9);
+                    from = to;
+                }
+            }
+            true
+        });
+        hulks.append(&mut self.hulks);
+        self.hulks = hulks;
     }
 
     pub fn handle(&mut self, events: &[Event], looks: &[Look]) {
         let at = |x: f64, y: f64, z: f64| [x as f32, y as f32, z as f32];
         for e in events {
             match e {
-                Event::Fire { x, y, z, w, .. } => {
+                Event::Fire { x, y, z, w, angle } => {
                     let p = at(*x, *y, *z);
                     if !self.seen(p[0], p[2]) {
                         continue;
@@ -211,6 +343,10 @@ impl Fx {
                     self.particle(Particle { pos: p, size: v.width * if bullet { 8.0 } else { 4.5 }, life: 0.07, color: if bullet { [1.0, 0.8, 0.45] } else { v.color }, k: v.glow, ..PARTICLE });
                     if matches!(w.kind, WeaponType::Missile | WeaponType::Bomb) {
                         self.flash(p, v.light, v.color, 4.0, 0.25);
+                    } else if self.focus.2 < 520.0 {
+                        // a tongue of flame or light out of the muzzle, when close enough to see
+                        let a = *angle as f32;
+                        self.particle(Particle { pos: p, vel: [a.cos() * 80.0, 0.0, a.sin() * 80.0], drag: 14.0, size: v.width * 1.7, life: 0.07, color: if bullet { [1.0, 0.7, 0.3] } else { v.color }, k: 3.0, kind: 1, ..PARTICLE });
                     }
                 }
                 Event::Beam { x, y, z, w } => {
@@ -255,54 +391,28 @@ impl Fx {
                         }
                     }
                 }
-                Event::Death { x, y, z, radius, p, cls, heading, speed } => {
+                Event::Death { x, y, z, radius, p, cls, heading, speed, model } => {
                     let pos = at(*x, *y, *z);
                     let look = looks[*p];
                     if !self.seen(pos[0], pos[2]) {
                         continue;
                     }
                     let carry = ((heading.cos() * speed * 0.5) as f32, (heading.sin() * speed * 0.5) as f32);
-                    let radius = *radius as f32;
-                    let big = *cls >= 2;
-                    if *cls == 0 {
-                        self.explode(pos, 2.0, look.engine, carry);
-                    } else {
-                        let r = if *cls == 1 { 4.0 } else { radius * if *cls == 3 { 0.75 } else { 0.62 } };
-                        self.explode([pos[0], pos[1] + if *cls == 3 { 3.0 } else { 0.0 }, pos[2]], r, look.engine, carry);
-                        // secondary detonations along the hull
-                        if big {
-                            for _ in 0..(radius * 0.7).round() as usize {
-                                let s = radius * 0.9;
-                                let delay = self.rand.range(0.1, if radius > 16.0 { 2.6 } else { 1.3 });
-                                let at = [pos[0] + self.rand.range(-s, s), pos[1] + self.rand.range(-3.0, 6.0), pos[2] + self.rand.range(-s, s)];
-                                let r = self.rand.range(1.5, radius * 0.28);
-                                self.booms.push(Boom { delay, pos: at, r, color: look.engine });
-                            }
-                            if radius > 12.0 {
-                                self.shake = self.shake.max(1.1);
-                            }
-                        }
+                    let (radius, cls) = (*radius as f32, *cls);
+                    let small = cls == 0;
+                    if self.hulks.len() >= (70.0 * self.amount) as usize || (small && self.rand.next() > 0.45) {
+                        self.blow_up(pos, cls, radius, look.engine, carry, look.hull, 0.7);
+                        continue;
                     }
-                    let pieces = if *cls == 0 { 3.0 } else { (radius * 1.6).round() };
-                    let mut i = 0.0;
-                    while i < pieces * self.amount && self.debris.len() < self.max_debris {
-                        i += 1.0;
-                        let a = self.rand.range(0.0, PI * 2.0);
-                        let s = self.rand.range(3.0, if *cls == 0 { 18.0 } else { 14.0 });
-                        let d = Debris {
-                            pos,
-                            vel: [a.cos() * s + carry.0, self.rand.range(-6.0, 6.0), a.sin() * s + carry.1],
-                            size: if *cls == 0 { self.rand.range(0.15, 0.55) } else { self.rand.range(0.4, 1.7) },
-                            rx: self.rand.range(0.0, 6.0),
-                            ry: self.rand.range(0.0, 6.0),
-                            sx: self.rand.range(-4.0, 4.0),
-                            sy: self.rand.range(-4.0, 4.0),
-                            life: self.rand.range(1.6, if *cls == 0 { 3.0 } else { 6.0 }),
-                            age: 0.0,
-                            hull: look.hull,
-                        };
-                        self.debris.push(d);
-                    }
+                    let spin: f32 = match cls { 0 => 9.0, 1 => 2.2, 2 => 0.7, _ => 0.28 };
+                    // a first hit tears it open
+                    self.explode(pos, if small { 0.9 } else { (radius * 0.22).min(3.0) }, look.engine, carry);
+                    let drift = if small { 2.4 } else { 0.9 };
+                    let vel = [carry.0 * drift + self.rand.range(-2.0, 2.0), if small { self.rand.range(-7.0, 3.0) } else { self.rand.range(-1.2, 0.4) }, carry.1 * drift + self.rand.range(-2.0, 2.0)];
+                    let side = if self.rand.next() < 0.5 { -1.0 } else { 1.0 };
+                    let turn = [self.rand.range(-0.4, 0.4) * spin, self.rand.range(-0.5, 0.5) * spin, side * self.rand.range(0.5, 1.0) * spin];
+                    let life = match cls { 0 => self.rand.range(0.45, 1.0), 1 => self.rand.range(0.8, 1.4), 2 => self.rand.range(1.6, 2.2), _ => self.rand.range(2.8, 3.6) };
+                    self.hulks.push(Hulk { model: model.clone(), pos, vel, yaw: *heading as f32, pitch: 0.0, roll: 0.0, spin: turn, cls, radius, color: look.engine, hull: look.hull, life, age: 0.0, next: 0.15 });
                 }
                 Event::Placed { x, z, .. } => self.shock(at(*x, -2.0, *z), 2.0, 24.0, 0.7, [0.3, 1.0, 0.6], 0.8),
                 Event::Ready { x, z, radius, .. } => self.shock(at(*x, -2.0, *z), 2.0, *radius as f32 * 3.0, 0.7, [0.3, 1.0, 0.6], 0.8),
@@ -385,6 +495,15 @@ impl Fx {
                         let life = self.rand.range(0.25, 0.7);
                         self.particle(Particle { pos, vel: [bx * speed, 0.0, bz * speed], size, life, color: [0.6, 0.85, 1.0], k: 3.0, ..PARTICLE });
                     }
+                    // the last of the light-speed streaks, running on past the ship
+                    for _ in 0..(9.0 * self.amount).ceil() as usize {
+                        let side = self.rand.range(-r, r);
+                        let pos = [*x as f32 - bz * side, self.rand.range(-4.0, 5.0), *z as f32 + bx * side];
+                        let (vx, vz) = (bx * self.rand.range(420.0, 760.0), bz * self.rand.range(420.0, 760.0));
+                        let size = self.rand.range(0.3, 0.8);
+                        let life = self.rand.range(0.25, 0.45);
+                        self.particle(Particle { pos, vel: [vx, 0.0, vz], drag: 7.0, size, life, color: [0.6, 0.82, 1.0], k: 3.5, kind: 1, ..PARTICLE });
+                    }
                     self.shock(at(*x, 0.0, *z), 2.0, r * 4.0, 0.6, [0.55, 0.8, 1.0], 0.8);
                     self.flash(at(*x, 6.0, *z), r * 9.0, [0.7, 0.85, 1.0], 12.0, 0.7);
                     self.shake = self.shake.max(0.5);
@@ -453,6 +572,8 @@ impl Fx {
             sprite(out, max, r.pos, radius, [0.0; 3], 3.0, [r.color[0] * r.k, r.color[1] * r.k, r.color[2] * r.k, (1.0 - t) * (1.0 - t)]);
             true
         });
+
+        self.update_hulks(dt, renderer);
 
         let rock = renderer.mesh_ids.get("debris").copied();
         let mut debris = std::mem::take(&mut self.debris);

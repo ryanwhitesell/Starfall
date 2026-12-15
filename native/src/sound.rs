@@ -202,6 +202,7 @@ fn gap(kind: &str) -> f64 {
         "big" => 0.2,
         "alert" => 7.0,
         "intercept" => 0.12,
+        "final" => 0.4,
         "click" => 0.04,
         _ => 0.0,
     }
@@ -389,6 +390,12 @@ impl Sound {
                     self.heat = (self.heat + 0.02 + *cls as f64 * 0.02).min(1.0);
                     if (g >= 0.05 || *cls >= 2) && self.ready(if size > 8.0 { "big" } else { "boom" }) {
                         self.explosion(size, g.max(if size > 8.0 { 0.2 } else { 0.0 }), pan);
+                    }
+                    // large ships take a while to come apart: the last blast is heard when it happens
+                    if *cls >= 2 && self.ready("final") {
+                        let (delay, loud) = (if *cls == 3 { 3.1 } else { 1.8 }, g.max(0.25));
+                        self.voice(Voice { from: 78.0, to: 22.0, dur: 1.6, gain: 0.34 * loud, delay, pan, ..VOICE });
+                        self.voice(Voice { wave: Wave::Noise, dur: 1.9, gain: 0.3 * loud, delay, filter: Filter::Low, cutoff: 1500.0, cutoff_to: 50.0, pan, ..VOICE });
                     }
                 }
                 Event::Splash { x, z, w, .. } => {

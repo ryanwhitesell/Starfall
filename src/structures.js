@@ -56,10 +56,50 @@ const TOWER_HEADS = ['pdturret', 'battery', 'bastion'];
 
 function buildStructure(name, faction, detail) {
   const m = builder(detail, detail ? 0 : 1.4);
-  STRUCTURES[name](stationKit(m, faction), faction);
+  const kit = stationKit(m, faction);
+  STRUCTURES[name](kit, faction);
+  kit.fine(() => dressStation(kit, name, faction));
   const data = m.done(), k = STRUCTURE_SCALE[name] || 1;
   for (let i = 0; i < data.length; i += 7) { data[i] *= k; data[i + 1] *= k; data[i + 2] *= k; }
   return { data, engines: [] };
+}
+
+// Close-up trim: [rim radius, deck height, how many stations round it]
+const TRIM = {
+  nexus: [11.4, 0.4, 16], extractor: [5.2, 0.5, 8], siphon: [3.4, 0.9, 8], salvage: [4.0, 0.3, 8], reactor: [5.2, -0.4, 12],
+  lab: [6.0, 0, 12], forge: [6.2, 0.6, 10], battery: [4.2, 0.6, 8], pylon: [3.2, 0.4, 8], disruptor: [3.6, 0.5, 8],
+  pdturret: [3.4, 0.6, 8], bastion: [5.4, 1.2, 12],
+};
+function dressStation(m, name, faction) {
+  const trim = TRIM[name];
+  if (!trim) return;
+  const [R, y, n] = trim, s = Math.max(0.6, R * 0.11);
+  if (faction === 'concord') {
+    // a catwalk ring hung with landing lights
+    m.ring(y + s * 1.3, R * 0.86, s * 0.16, 3);
+    m.around(n, (c, sn, i) => {
+      m.box(c * R * 0.86, y + s * 0.6, sn * R * 0.86, s * 0.22, s * 1.4, s * 0.22, 3);
+      m.box(c * R * 0.86, y + s * 1.55, sn * R * 0.86, s * 0.45, s * 0.3, s * 0.45, i % 2 ? 4 : 0);
+      m.box(c * R * 1.02, y - s * 0.9, sn * R * 1.02, s * 0.3, s * 0.3, s * 0.3, 4);
+    });
+  } else if (faction === 'dominion') {
+    // bone hooks and glowing nodules
+    m.around(n, (c, sn, i) => {
+      m.spike([c * R * 0.82, y, sn * R * 0.82], [c * R * 1.18, y + s * (i % 2 ? 1.6 : 3), sn * R * 1.18], s * 0.34, i % 2 ? 3 : 0);
+      if (i % 2) m.lathe([[s * 0.1, y - s * 0.5], [s * 0.6, y + s * 0.1], [s * 0.1, y + s * 0.8]], 4, { x: c * R * 0.62, z: sn * R * 0.62, n: 6 });
+      m.box(c * R * 0.98, y - s * 1.1, sn * R * 0.98, s * 0.28, s * 0.5, s * 0.28, 4);
+    });
+  } else {
+    // stacked crates, fuel drums, hazard stripes and work lamps
+    m.around(n, (c, sn, i) => {
+      const x = c * R * 0.84, z = sn * R * 0.84;
+      if (i % 3 === 0) { m.box(x, y + s * 0.5, z, s * 1.5, s, s * 1.2, 0); m.box(x, y + s * 1.35, z, s * 0.9, s * 0.7, s * 0.9, i % 2 ? 1 : 3); }
+      else if (i % 3 === 1) { m.lathe([[s * 0.5, y], [s * 0.55, y + s * 1.4], [s * 0.35, y + s * 1.7]], 3, { x, z, n: 8 }); m.box(x, y + s * 1.8, z, s * 0.3, s * 0.2, s * 0.3, 1); }
+      else { m.box(x, y + s * 1.1, z, s * 0.2, s * 2.2, s * 0.2, 3); m.box(x, y + s * 2.3, z, s * 0.55, s * 0.3, s * 0.55, 4); }
+      m.box(c * R * 1.02, y - s * 0.6, sn * R * 1.02, s * 0.9, s * 0.35, s * 0.9, i % 2 ? 1 : 3);
+    });
+  }
+  m.greeble(400 + name.length * 7, -R * 0.55, R * 0.55, -R * 0.55, R * 0.55, y, Math.round(R * 4), s * 0.8);
 }
 
 const STRUCTURES = {

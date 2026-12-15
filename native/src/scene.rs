@@ -255,12 +255,12 @@ pub fn make_scenery(sim: &Sim, renderer: &Renderer) -> Scenery {
         let (cx, cz) = clusters[i % clusters.len()];
         let big = r.next() < 0.05;
         let x = cx + (r.next() - 0.5) * 180.0;
-        let y = -90.0 - r.next() * 170.0;
+        let y = -115.0 - r.next() * 175.0;
         let z = cz + (r.next() - 0.5) * 180.0;
-        let size = if big { 7.0 + r.next() * 8.0 } else { 0.7 + r.next() * r.next() * 4.5 };
+        let size = if big { 5.0 + r.next() * 5.0 } else { 0.6 + r.next() * r.next() * 3.6 };
         let (a, b) = (r.next() * 6.0, r.next() * 6.0);
         let spin = (r.next() - 0.5) * 0.1;
-        let tone = [(0.05 + r.next() * 0.03) as f32, (0.044 + r.next() * 0.018) as f32, (0.04 + r.next() * 0.018) as f32];
+        let tone = [(0.032 + r.next() * 0.018) as f32, (0.03 + r.next() * 0.012) as f32, (0.029 + r.next() * 0.012) as f32];
         let glow = if r.next() < 0.1 { 1.5 } else { 0.0 };
         rocks.push(Rock { mesh: renderer.mesh(names[i % 3]).unwrap(), x, y, z, size, a: a as f32, b: b as f32, spin: spin as f32, tone, glow, node: None });
         i += 1;
@@ -393,7 +393,7 @@ fn draw_scenery(sim: &Sim, looks: &[Look], scenery: &Scenery, view: &View, rende
             continue;
         }
         // the far version of a rock is the next mesh along
-        let mesh = if px > 22.0 { o.mesh } else { o.mesh + 1 };
+        let mesh = if px > 30.0 { o.mesh } else { o.mesh + 1 };
         write_instance(&mut renderer.meshes[mesh], v(o.x, o.y, o.z), o.a + t * o.spin, 0.0, o.b + t * o.spin * 0.6, size as f32, o.tone, 0.3, ORE, o.glow);
     }
     let out = &mut renderer.sprites;
@@ -545,10 +545,25 @@ pub fn build(stage: &mut Stage, scenery: &Scenery, cache: &mut ModelCache, seen:
                         fx.glow(&mut renderer.sprites, a, size * 2.6, look.engine, 0.6 + thrust * 0.8, 1.0);
                     }
                     fx.line(&mut renderer.sprites, a, [a[0] - c * len, a[1], a[2] - sn * len], size, look.engine, 1.6, 0.3 + 0.6 * thrust);
+                    // a white-hot core down the middle of the plume
+                    if detailed && !busy && thrust > 0.2 {
+                        fx.line(&mut renderer.sprites, a, [a[0] - c * len * 0.36, a[1], a[2] - sn * len * 0.36], size * 0.45, [0.85, 0.92, 1.0], 2.2, 0.75 * thrust);
+                    }
                 }
             } else {
                 // too small to read: a single light in the player's colour
                 fx.glow(&mut renderer.sprites, [pos[0] - c * radius, pos[1], pos[2] - sn * radius], (radius * 0.9).max(depth as f32 * 0.0028), look.engine, 1.3, 1.0);
+            }
+            // warning strobes at the wingtips and masthead of the larger ships
+            if detailed && !def.u.fighter && !s.cloak && px > 16.0 {
+                let beat = (time * 0.62 + s.id as f64 * 0.37) % 1.0;
+                if beat < 0.05 || (beat > 0.11 && beat < 0.16) {
+                    let (sr, cr) = roll.sin_cos();
+                    for [tx, ty, tz] in renderer.meshes[mesh].tips {
+                        let (side, up) = (tz * cr - ty * sr, ty * cr + tz * sr);
+                        fx.glow(&mut renderer.sprites, [pos[0] + c * tx - sn * side, pos[1] + up, pos[2] + sn * tx + c * side], radius * 0.06 + 0.35, [1.0, 0.93, 0.85], 2.6, 1.0);
+                    }
+                }
             }
             // burning hulls vent fire
             if health < 0.45 && px > 8.0 && fx.rand.next() < dt as f32 * if def.u.fighter { 5.0 } else { 14.0 } * quality.particles {

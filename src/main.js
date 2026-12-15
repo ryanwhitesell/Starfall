@@ -210,6 +210,35 @@ window.game = {
   stats: () => ({ fps: +fps.toFixed(1), simMs: +simMs.toFixed(2), scale: resolutionScale, tris: Math.round(G.renderer.stats.triangles), instances: G.renderer.stats.instances, sprites: G.fx.count(), sound: SOUND.ctx?.state, sounds: SOUND.played, level: +SOUND.level().toFixed(3) }),
   screen: (x, z) => project(x, 0, z),
   start: startMatch,
+  // time whole frames without waiting on the screen: the biggest battle there is, from `at` seconds in
+  async bench(at = 25, dist = 900, frames = 300) {
+    const map = allMaps().maelstrom;
+    const d = { ...draft('fleet'), map: 'maelstrom', cap: 500, slots: defaultSlots(map, []) };
+    for (const s of d.slots) s.control = 'ai';
+    await startMatch(makeSetup(d));
+    for (let i = 0; i < at / DT; i++) G.sim.step([]);
+    G.paused = true;   // stop the ordinary loop advancing the battle
+    Object.assign(cam, { x: 0, z: 0, dist, wantDist: dist });
+    // the same picture size every time, whatever the window
+    view.w = 1920; view.h = 1080;
+    G.renderer.resize(view.w, view.h);
+    const total = [], scene = [], sim = [];
+    let clock = performance.now() / 1000;
+    for (let i = 0; i < frames; i++) {
+      const t0 = performance.now();
+      if (i % 4 === 0) { stepSim([]); sim.push(performance.now() - t0); }
+      clock += 1 / 120;
+      updateCamera(1 / 120, clock);
+      const t1 = performance.now();
+      const counts = buildScene((i % 4) / 4, 1 / 120, clock);
+      scene.push(performance.now() - t1);
+      G.renderer.draw(counts);
+      await G.renderer.device.queue.onSubmittedWorkDone();
+      total.push(performance.now() - t0);
+    }
+    const of = (v) => { const s = [...v].sort((a, b) => a - b); return { mean: +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2), p95: +s[Math.floor(s.length * 0.95)].toFixed(2) }; };
+    return { units: G.sim.ships.length, frame: of(total), scene: of(scene), simStep: of(sim), tris: Math.round(G.renderer.stats.triangles), sprites: G.fx.count(), width: view.w, height: view.h };
+  },
   setup(mode, changes) {
     const d = { ...draft(mode), ...changes };
     d.slots = defaultSlots(allMaps()[d.map], d.slots);

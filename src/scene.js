@@ -97,9 +97,9 @@ function makeScenery() {
     const big = r() < 0.05;
     rocks.push({
       mesh: ['rockA', 'rockB', 'rockC'][i % 3],
-      x: cx + (r() - 0.5) * 180, y: -90 - r() * 170, z: cz + (r() - 0.5) * 180,
-      size: big ? 7 + r() * 8 : 0.7 + r() * r() * 4.5, a: r() * 6, b: r() * 6, spin: (r() - 0.5) * 0.1,
-      tone: [0.05 + r() * 0.03, 0.044 + r() * 0.018, 0.04 + r() * 0.018], glow: r() < 0.1 ? 1.5 : 0,
+      x: cx + (r() - 0.5) * 180, y: -115 - r() * 175, z: cz + (r() - 0.5) * 180,
+      size: big ? 5 + r() * 5 : 0.6 + r() * r() * 3.6, a: r() * 6, b: r() * 6, spin: (r() - 0.5) * 0.1,
+      tone: [0.032 + r() * 0.018, 0.03 + r() * 0.012, 0.029 + r() * 0.012], glow: r() < 0.1 ? 1.5 : 0,
     });
   }
   fieldRocks = [];
@@ -129,7 +129,7 @@ function drawScenery(time) {
     if (depth < 1) return;
     const px = (size * pxPerUnit) / depth, reach = size + ((px + 40) * depth) / pxPerUnit;
     if (Math.abs(dx * r[0] + dz * r[2]) > depth * halfW + reach || Math.abs(dx * u[0] + dy * u[1] + dz * u[2]) > depth * halfH + reach) return;
-    writeInstance(meshes.get(px > 22 ? o.mesh : farName(o.mesh)), o.x, o.y, o.z, o.a + time * o.spin, 0, o.b + time * o.spin * 0.6, size, o.tone, 0.3, ORE, o.glow ?? 2);
+    writeInstance(meshes.get(px > 30 ? o.mesh : farName(o.mesh)), o.x, o.y, o.z, o.a + time * o.spin, 0, o.b + time * o.spin * 0.6, size, o.tone, 0.3, ORE, o.glow ?? 2);
   };
   for (const r of rocks) put(r, r.size);
   for (const r of fieldRocks) put(r, r.size * (0.3 + 0.7 * (r.node.amount / r.node.max)));
@@ -261,10 +261,23 @@ function buildScene(alpha, dt, time) {
           const len = size * (def.fighter ? 19 : 10) * thrust * (0.92 + 0.08 * Math.sin(time * 53 + s.id)) * k;
           if (detailed) fx.glow(ax, ay, az, size * 2.6 * k, look.engine, 0.6 + thrust * 0.8);
           fx.line(ax, ay, az, ax - c * len, ay, az - sn * len, size * k, look.engine, 1.6, 0.3 + 0.6 * thrust);
+          // a white-hot core down the middle of the plume
+          if (detailed && !busy && thrust > 0.2) fx.line(ax, ay, az, ax - c * len * 0.36, ay, az - sn * len * 0.36, size * k * 0.45, [0.85, 0.92, 1.0], 2.2, 0.75 * thrust);
         }
       } else {
         // too small to read: a single light in the player's colour
         fx.glow(x - c * def.radius, y, z - sn * def.radius, Math.max(def.radius * 0.9, depth * 0.0028), look.engine, 1.3);
+      }
+      // warning strobes at the wingtips and masthead of the larger ships
+      if (detailed && !def.fighter && !s.cloak && px > 16 && mesh?.tips) {
+        const beat = (time * 0.62 + s.id * 0.37) % 1;
+        if (beat < 0.05 || (beat > 0.11 && beat < 0.16)) {
+          const cr = Math.cos(roll), sr = Math.sin(roll), size = def.radius * 0.06 + 0.35;
+          for (const [tx, ty, tz] of mesh.tips) {
+            const side = tz * cr - ty * sr, up = ty * cr + tz * sr;
+            fx.glow(x + c * tx - sn * side, y + up, z + sn * tx + c * side, size, [1.0, 0.93, 0.85], 2.6);
+          }
+        }
       }
       // burning hulls vent fire
       if (health < 0.45 && px > 8 && Math.random() < dt * (def.fighter ? 5 : 14) * Q.particles) {

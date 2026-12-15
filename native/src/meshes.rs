@@ -333,6 +333,11 @@ impl Builder {
                 "spike" => self.spike(point(&op[1]), point(&op[2]), a(3), a(4)),
                 "greeble" => self.greeble(a(1), a(2), a(3), a(4), a(5), a(6), a(7) as usize, a(8)),
                 "antenna" => self.antenna(a(1), a(2), a(3), a(4)),
+                "fine" => {
+                    if self.detail {
+                        self.replay(op[1].as_array().map_or(&[], |v| v.as_slice()));
+                    }
+                }
                 other => debug_assert!(false, "unknown model instruction {other}"),
             }
         }

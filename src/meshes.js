@@ -142,6 +142,8 @@ function builder(detail = true, tiny = 0) {
       solid(x, y + h / 2, z, w, h, d, r() < 0.6 ? 3 : r() < 0.85 ? 0 : 1);
     }
   };
+  // detail for close views only, so big battles seen from afar cost no more
+  const fine = (draw) => { if (detail) draw(); };
   const antenna = (x, y, z, h) => { if (detail) { solid(x, y + h / 2, z, 0.08, h, 0.08, 3); solid(x, y + h, z, 0.2, 0.12, 0.2, 4); } };
   // faceted armour: sections [x, halfWidth, top, bottom, y], tail to nose, with a sharp side edge
   const armor = (sections, mat, opt = {}) => {
@@ -219,7 +221,7 @@ function builder(detail = true, tiny = 0) {
       e[0] *= sx; e[1] = e[1] * sy + dy; e[2] *= sz; e[3] *= Math.min(sy, sz);
     }
   };
-  return { detail, out, engines, tri, quad, loft, plate, wings, box, lathe, torus, nozzle, turret, spike, greeble, antenna, armor, blade, blades, fin, gun, stretched, done: () => new Float32Array(out) };
+  return { detail, out, engines, tri, quad, loft, plate, wings, box, lathe, torus, nozzle, turret, spike, greeble, antenna, fine, armor, blade, blades, fin, gun, stretched, done: () => new Float32Array(out) };
 }
 
 // shapes shared by several hulls
@@ -283,6 +285,21 @@ const ribs = (m, x0, x1, y, z, h, w, n) => {
   for (let i = 0; i < n; i++) m.box(x0 + ((x1 - x0) * (i + 0.5)) / n, y + h * 0.2, z, ((x1 - x0) / n) * 0.45, h, w, i % 4 === 3 ? 4 : 0);
 };
 
+// a collar of armour round an engine mouth
+const collar = (m, x, y, z, r, mat = 3) => m.torus(x, y, z, r * 1.12, r * 0.13, mat, 16, 'x');
+// overlapping back plates, shrinking towards the tail end of the row
+const scales = (m, x0, x1, y, w, h, n, mat = 0) => {
+  const step = (x1 - x0) / n;
+  for (let i = 0; i < n; i++) {
+    const x = x0 + i * step, k = 0.7 + (0.3 * i) / n;
+    m.armor([[x, w * k, h * k, 0.02], [x + step * 0.9, w * k * 0.55, h * k * 0.45, 0.02]], i % 3 === 2 ? 3 : mat, { cy: y });
+  }
+};
+// a glowing egg sac
+const sac = (m, x, y, z, r) => m.lathe([[r * 0.2, y - r], [r, y - r * 0.2], [r * 0.7, y + r * 0.6], [r * 0.1, y + r]], 4, { x, z, n: 6 });
+// radiator vanes: thin dark slats along x
+const vents = (m, x0, x1, y, z, w, n) => { for (let i = 0; i < n; i++) m.box(x0 + ((x1 - x0) * (i + 0.5)) / n, y, z, ((x1 - x0) / n) * 0.5, w * 0.12, w, 3); };
+
 const MODELS = {
   // ------------------------------------------------ Lumen Concord: raptors. Chisel prows, blade wings, cold slits
   sparrow(m) {
@@ -299,6 +316,13 @@ const MODELS = {
       m.nozzle(-1.95, 0, z * 0.34, 0.25, 0.75);
     }
     slit(m, 1.55, 0.18, 0, 0.7, 0.05);
+    m.fine(() => {
+      for (const z of [1, -1]) {
+        vents(m, -1.35, -0.55, 0.43, z * 0.3, 0.2, 3);
+        m.box(-1.45, -0.02, z * 1.3, 0.5, 0.09, 0.09, 4);
+        collar(m, -1.95, 0, z * 0.34, 0.25);
+      }
+    });
   },
   halberd(m) {
     m.armor([[-2.6, 0.65, 0.4, 0.3], [-1.1, 0.95, 0.62, 0.4], [0.7, 0.62, 0.46, 0.3], [2.3, 0.34, 0.22, 0.2], [3.5, 0.02, 0.02, 0.02, -0.05]], 0);
@@ -319,6 +343,14 @@ const MODELS = {
     m.box(-0.2, -0.5, 0, 1.3, 0.3, 0.14, 3);
     m.box(1.0, -0.75, 0, 0.14, 0.62, 0.62, 4);
     m.greeble(5, -2.0, -0.3, -0.5, 0.5, 0.5, 10, 0.2);
+    m.fine(() => {
+      for (const z of [1, -1]) {
+        vents(m, -2.1, -0.9, 0.7, z * 0.55, 0.3, 4);
+        ports(m, -2.2, 0.8, 0.02, z * 2.32, 7, 0.09);
+        collar(m, -3.0, 0, z * 1.9, 0.3);
+        m.box(-1.9, 0.05, z * 3.25, 0.7, 0.1, 0.1, 4);
+      }
+    });
   },
   sentinel(m) {
     m.armor([[-4.2, 1.25, 0.7, 0.55], [-2.2, 1.7, 1.05, 0.75], [0.8, 1.25, 0.9, 0.62], [3.0, 0.75, 0.48, 0.4], [5.2, 0.04, 0.04, 0.04, -0.15]], 0);
@@ -339,6 +371,17 @@ const MODELS = {
     m.turret(-1.3, 1.3, -1.1, 0.9);
     m.antenna(-3.0, 0.9, 0, 1.4);
     m.greeble(7, -3.4, 0.2, -0.9, 0.9, 0.95, 18, 0.26);
+    m.fine(() => {
+      for (const z of [1, -1]) {
+        ports(m, -3.2, 1.2, -0.05, z * 3.42, 10, 0.13);
+        ports(m, -2.8, 0.4, 0.36, z * 1.6, 8, 0.1);
+        vents(m, -3.4, -1.6, 0.6, z * 2.75, 0.55, 5);
+        collar(m, -4.55, 0, z * 2.75, 0.45);
+        collar(m, -4.75, 0, z * 0.55, 0.42);
+        m.box(3.4, 0.3, z * 2.75, 1.2, 0.16, 0.3, 3);
+      }
+      scales(m, -3.9, -2.2, 1.05, 0.7, 0.34, 3);
+    });
   },
   resolve(m) {
     // a spear: split prow round a spinal lance
@@ -367,6 +410,20 @@ const MODELS = {
     m.antenna(-6.0, 2.4, 0, 2.2);
     m.greeble(11, -8.6, -5.6, -1.8, 1.8, 1.55, 34, 0.55);
     m.greeble(12, 1.4, 4.6, -0.9, 0.9, 1.2, 14, 0.4);
+    m.fine(() => {
+      for (const z of [1, -1]) {
+        ports(m, -8.0, 2.0, 0.35, z * 3.1, 22, 0.19);
+        ports(m, 4.0, 9.0, -0.2, z * 2.02, 10, 0.15);
+        vents(m, -8.6, -5.0, 1.75, z * 2.3, 1.0, 7);
+        collar(m, -10.8, 0, z * 1.9, 1.15);
+        collar(m, -10.4, -0.1, z * 6.6, 0.55);
+        for (let i = 0; i < 4; i++) m.box(-4.6 - i * 1.1, 0.2 + i * 0.02, z * (5.0 + i * 0.45), 0.55, 0.12, 0.55, 3);
+      }
+      scales(m, -2.6, 3.4, 1.35, 1.0, 0.55, 5);
+      collar(m, -11.2, 0.9, 0, 0.8);
+      ports(m, -5.6, -1.0, 2.5, 1.12, 9, 0.17);
+      ports(m, -5.6, -1.0, 2.5, -1.12, 9, 0.17);
+    });
   },
   dawnbringer(m) {
     m.armor([[-21, 4.6, 2.6, 2.2], [-15, 6.4, 3.6, 3.0], [-6, 4.0, 2.8, 2.2], [4, 4.6, 3.0, 2.4], [12, 2.8, 2.0, 1.6], [18, 1.4, 1.0, 0.8]], 0);
@@ -404,6 +461,23 @@ const MODELS = {
     m.greeble(22, -3, 9, -3, 3, 2.7, 80, 0.8);
     m.greeble(23, -11, 2, 7.2, 9.8, 1.5, 34, 0.7);
     m.greeble(24, -11, 2, -9.8, -7.2, 1.5, 34, 0.7);
+    m.fine(() => {
+      for (const z of [1, -1]) {
+        ports(m, -19, -9, 0.9, z * 5.9, 20, 0.34);
+        ports(m, -10, 8, -0.5, z * 4.5, 30, 0.3);
+        ports(m, -10, 1, 0.9, z * 10.6, 22, 0.26);
+        vents(m, -20, -15, 3.3, z * 2.6, 2.2, 8);
+        vents(m, -12, -7, 1.6, z * 8.6, 2.4, 8);
+        collar(m, -23, 0, z * 3.1, 2.0);
+        collar(m, -15.4, -0.6, z * 8.6, 1.2);
+        for (let i = 0; i < 6; i++) m.box(9 + i * 1.5, 1.35 - i * 0.07, z * 2.9, 0.8, 0.3, 1.2 - i * 0.08, 3);
+        for (let i = 0; i < 5; i++) m.turret(-13 + i * 4.2, 1.55, z * (8.4 - i * 0.5), 0.8, 2);
+      }
+      scales(m, -2, 11, 2.7, 2.0, 1.0, 7);
+      collar(m, -23.4, 2.4, 0, 1.4);
+      ports(m, -13.5, -4.5, 4.9, 2.55, 16, 0.32);
+      ports(m, -13.5, -4.5, 4.9, -2.55, 16, 0.32);
+    });
   },
   warden(m) {
     m.armor([[-8.4, 2.0, 1.2, 1.0], [-4, 3.0, 2.0, 1.4], [3, 2.2, 1.5, 1.1], [8, 1.1, 0.8, 0.6], [12.4, 0.03, 0.03, 0.03, -0.2]], 0);
@@ -431,6 +505,15 @@ const MODELS = {
     m.lathe([[2.4, 1.5], [1.9, 2.8], [0.6, 3.4]], 5, { x: -1, n: 8 });
     m.lathe([[0.3, 3.3], [0.9, 4.4], [0.1, 6.0]], 4, { x: -1, n: 6 });
     m.greeble(31, -6, 4, -1.6, 1.6, 1.5, 30, 0.5);
+    m.fine(() => {
+      for (const z of [1, -1]) {
+        ports(m, -6.5, 3.0, 0.2, z * 2.95, 16, 0.18);
+        vents(m, -7.6, -5.0, 1.5, z * 1.2, 0.8, 5);
+        collar(m, -9.8, 0, z * 1.5, 0.95);
+      }
+      scales(m, 2.0, 7.4, 1.2, 0.8, 0.5, 4);
+      m.torus(-1, 2.3, 0, 2.3, 0.14, 4, 20);
+    });
   },
   // ------------------------------------------------ Hollow Dominion: chitin predators. Mandibles, sickles, spines
   needle(m) {
@@ -445,6 +528,10 @@ const MODELS = {
     }
     m.fin([[0.1, 0.3], [-2.2, 1.4], [-1.3, 0.3]], 0, 0.14, 0);
     m.nozzle(-1.85, 0.05, 0, 0.36, 0.65);
+    m.fine(() => {
+      for (const z of [1, -1]) for (let i = 0; i < 3; i++) barb(m, -0.9 + i * 0.35, 0.45, z * 0.14, -0.45, 0.32, z * 0.14, 0.07);
+      sac(m, -0.7, 0.5, 0, 0.15);
+    });
   },
   maw(m) {
     m.armor([[-2.7, 0.5, 0.45, 0.35], [-1.4, 1.35, 1.0, 0.7], [0.2, 1.15, 0.82, 0.55], [1.3, 0.45, 0.4, 0.3]], 0);
@@ -460,6 +547,10 @@ const MODELS = {
     }
     m.lathe([[0.12, -0.8], [0.62, -0.4], [0.12, 0]], 4, { x: 1.9, n: 6 });
     for (let i = 0; i < 4; i++) m.fin([[-1.9 + i * 0.75, 0.7], [-3.0 + i * 0.75, 2.0 - i * 0.2], [-1.3 + i * 0.75, 0.7]], 0, 0.22, i % 2 ? 1 : 3);
+    m.fine(() => {
+      scales(m, -2.4, 0.1, 0.78, 0.55, 0.32, 4);
+      for (const z of [1, -1]) { sac(m, -1.5, 0.1, z * 1.35, 0.3); slit(m, -0.6, 0.62, z * 0.75, 1.1, 0.08); collar(m, -3.05, 0, z * 0.55, 0.36, 0); }
+    });
   },
   thorn(m) {
     m.armor([[-4.4, 0.85, 0.8, 0.6], [-2.4, 2.1, 1.4, 0.95], [0, 1.2, 1.0, 0.7], [2.0, 1.75, 0.95, 0.7], [5.4, 0.03, 0.03, 0.03, -0.2]], 0);
@@ -480,6 +571,14 @@ const MODELS = {
     m.turret(-1.4, 1.35, -1.2, 0.9, 1);
     m.fin([[-0.6, 1.0], [-4.6, 3.2], [-3.0, 1.0]], 0, 0.28, 1);
     m.greeble(41, -3.4, 1.0, -0.8, 0.8, 0.95, 14, 0.35);
+    m.fine(() => {
+      scales(m, -3.6, 0.6, 1.15, 0.7, 0.45, 5);
+      for (const z of [1, -1]) {
+        sac(m, -2.6, 0.2, z * 2.0, 0.42);
+        for (let i = 0; i < 4; i++) slit(m, -2.6 + i * 0.9, 0.34, z * (2.1 + i * 0.22), 0.55, 0.09);
+        collar(m, -5.1, 0, z * 0.85, 0.6, 0);
+      }
+    });
   },
   ossuary(m) {
     m.armor([[-9.6, 1.8, 1.4, 1.1], [-6, 3.0, 2.1, 1.4], [-2, 1.6, 1.3, 0.95], [1, 2.6, 1.6, 1.15], [5, 1.1, 0.95, 0.75], [8, 0.6, 0.55, 0.45]], 0);
@@ -505,6 +604,14 @@ const MODELS = {
     m.turret(1.4, 1.9, 1.7, 1.1);
     m.turret(-4.4, 2.1, -1.9, 1.1);
     m.greeble(51, -8, -3, -1.4, 1.4, 1.5, 24, 0.55);
+    m.fine(() => {
+      scales(m, -7.6, 5.0, 1.5, 1.2, 0.75, 9);
+      for (const z of [1, -1]) {
+        for (let i = 0; i < 4; i++) sac(m, -7.0 + i * 2.4, 0.5, z * (2.7 - i * 0.2), 0.55);
+        for (let i = 0; i < 8; i++) slit(m, -6.8 + i * 1.25, -0.55, z * (5.6 - Math.abs(i - 4) * 0.3), 0.7, 0.16);
+        collar(m, -10.6, 0, z * 1.5, 1.2, 0);
+      }
+    });
   },
   throne(m) {
     m.armor([[-22.5, 3.4, 3.2, 2.6], [-16, 7.2, 4.8, 3.4], [-8, 4.2, 3.4, 2.6], [0, 6.6, 4.0, 3.0], [8, 3.6, 2.6, 2.0], [14, 2.0, 1.6, 1.2]], 0);
@@ -538,6 +645,16 @@ const MODELS = {
     m.turret(-2.2, 3.8, -3.2, 2.4, 1);
     m.turret(-12.1, 4.6, 4.2, 2.0, 1);
     m.greeble(61, -15, 6, -3, 3, 3.2, 70, 1.1);
+    m.fine(() => {
+      scales(m, -18, 9, 3.3, 2.6, 1.5, 11);
+      for (const z of [1, -1]) {
+        for (let i = 0; i < 6; i++) sac(m, -15 + i * 4.0, 2.4 - i * 0.1, z * (5.2 - i * 0.28), 1.05);
+        for (let i = 0; i < 12; i++) slit(m, -16 + i * 2.4, -1.5, z * (9.6 - Math.abs(i - 5) * 0.42), 1.4, 0.34);
+        for (let i = 0; i < 9; i++) barb(m, 4 + i * 2.2, 0.9, z * (3.3 + i * 0.12), 1.0, 1.5, z * 0.5, 0.28);
+        collar(m, -25, 0, z * 3.4, 2.4, 0);
+        collar(m, -24, -2.2, z * 1.2, 1.3, 0);
+      }
+    });
   },
   cantor(m) {
     m.armor([[-9.2, 1.6, 1.3, 1.0], [-4, 3.3, 2.0, 1.4], [2, 2.1, 1.6, 1.2], [7, 1.1, 0.9, 0.7], [13, 0.03, 0.03, 0.03, -0.3]], 0);
@@ -561,6 +678,13 @@ const MODELS = {
     }
     m.gun(9.6, 1.0, 0, 5.0, 0.26);
     m.greeble(71, -7, 1, -2.2, 2.2, 1.5, 26, 0.55);
+    m.fine(() => {
+      scales(m, -6.5, 6.0, 1.45, 0.9, 0.55, 8);
+      for (const z of [1, -1]) {
+        for (let i = 0; i < 3; i++) sac(m, -5.0 + i * 3.2, 0.3, z * (3.0 - i * 0.45), 0.55);
+        collar(m, -10.4, 0, z * 1.4, 1.1, 0);
+      }
+    });
   },
   // ------------------------------------------------ Rustfang Corsairs: working hulls turned to war.
   // Flat welded decks, open girders, barrel engines, guns on outriggers, and tall blade towers on the big ships.
@@ -807,6 +931,9 @@ const MODELS = {
     m.lathe([[1.6, 1.0], [1.2, 2.2], [0.2, 3.0]], 5, { x: -2, n: 8 });
     m.nozzle(-10.8, 0, 0, 0.9, 1.4);
     m.greeble(141, -7, 5, -1.2, 1.2, 1.1, 34, 0.45);
+    m.fine(() => {
+      m.greeble(981, -3.0, 2.0, -0.9, 0.9, 0.9, 14, 0.34);
+    });
   },
   lancer(m) {
     // one very long gun with a ship built around it
@@ -826,6 +953,9 @@ const MODELS = {
     }
     m.gun(15.6, 0, 0, 4.0, 0.3);
     m.greeble(151, -8, -1, -1.3, 1.3, 1.2, 22, 0.4);
+    m.fine(() => {
+      m.greeble(982, -3.0, 1.0, -0.7, 0.7, 0.8, 10, 0.3);
+    });
   },
   rotwing(m) {
     // a bloated spore carrier on torn wings
@@ -843,6 +973,9 @@ const MODELS = {
     }
     m.gun(3.4, 0.4, 0, 2.4, 0.14);
     m.greeble(161, -2.6, 1.2, -1.2, 1.2, 1.25, 18, 0.35);
+    m.fine(() => {
+      for (const z of [1, -1]) sac(m, -1.6, 0.4, z * 1.1, 0.45);
+    });
   },
   eraser(m) {
     // a black wedge holding a ring emitter between two sickles
@@ -859,6 +992,9 @@ const MODELS = {
     m.torus(2.4, 0, 0, 1.2, 0.2, 3, 24, 'x');
     m.fin([[-1.2, 0.5], [-4.6, 2.2], [-3.0, 0.4]], 0, 0.18, 1);
     m.greeble(171, -2.4, 0, -0.8, 0.8, 0.6, 12, 0.28);
+    m.fine(() => {
+      m.greeble(983, -2.6, 1.0, -0.5, 0.5, 0.7, 10, 0.26);
+    });
   },
   ripper(m) {
     // all ram: saw jaws on girders, bolted to two huge engines

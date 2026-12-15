@@ -35,6 +35,8 @@ function recorder(ops) {
   m.spike = (a, b, r, mat) => op('spike', a, b, r, mat);
   m.greeble = (...a) => op('greeble', ...a);
   m.antenna = (...a) => op('antenna', ...a);
+  // close-up detail is kept apart so the far models can leave it out
+  m.fine = (draw) => { const from = ops.length; draw(); ops.push(['fine', ops.splice(from)]); };
   return m;
 }
 const record = (fn) => { const ops = []; fn(recorder(ops)); return ops; };
@@ -43,7 +45,9 @@ for (const [name, fn] of Object.entries({ ...MODELS, ...KITS })) out.ships[name]
 for (const faction of ['concord', 'dominion', 'corsairs']) {
   for (const [name, fn] of Object.entries(STRUCTURES)) {
     const ops = [];
-    fn(stationKit(recorder(ops), faction), faction);
+    const kit = stationKit(recorder(ops), faction);
+    fn(kit, faction);
+    kit.fine(() => dressStation(kit, name, faction));
     out.structures[`${name}_${faction}`] = { scale: STRUCTURE_SCALE[name] || 1, ops };
   }
 }

@@ -311,7 +311,7 @@ function createSim(data, setup) {
     if (ship.node) ship.node.owner = 0;
     if (!def.structure && !ship.temporary) { pl.units--; pl.lost++; }
     if (ship.queue) for (const q of ship.queue) pl.queued -= q.n;
-    sim.events.push({ t: 'death', x: ship.x, y: ship.y, z: ship.z, radius: def.radius, p: ship.p, cls: def.cls, heading: ship.heading, speed: ship.speed, kind: def.kind });
+    sim.events.push({ t: 'death', x: ship.x, y: ship.y, z: ship.z, radius: def.radius, p: ship.p, cls: def.cls, heading: ship.heading, speed: ship.speed, kind: def.kind, model: def.structure ? `${def.model}_${P[ship.p].faction}` : def.model });
     const value = def.cost ? def.cost.alloy / def.squad : 200;
     if (by >= 0 && P[by].side !== ship.side) {
       const killer = P[by];

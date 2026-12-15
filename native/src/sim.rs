@@ -391,7 +391,7 @@ pub enum Event {
     Beam { x: f64, y: f64, z: f64, w: Rc<Weapon> },
     Hit { layer: Layer, x: f64, y: f64, z: f64, w: Rc<Weapon>, big: bool },
     Splash { x: f64, y: f64, z: f64, w: Rc<Weapon> },
-    Death { x: f64, y: f64, z: f64, radius: f64, p: usize, cls: usize, heading: f64, speed: f64 },
+    Death { x: f64, y: f64, z: f64, radius: f64, p: usize, cls: usize, heading: f64, speed: f64, model: String },
     Captured { x: f64, y: f64, z: f64, p: usize },
     Burst { x: f64, y: f64, z: f64, radius: f64 },
     Placed { x: f64, z: f64, p: usize },
@@ -1093,7 +1093,8 @@ impl Sim {
             self.players[p].lost += 1;
         }
         self.players[p].queued -= queued;
-        self.events.push(Event::Death { x, y, z, radius: def.u.radius, p, cls: def.cls, heading, speed });
+        let model = if def.structure { format!("{}_{}", def.u.model, self.players[p].faction) } else { def.u.model.clone() };
+        self.events.push(Event::Death { x, y, z, radius: def.u.radius, p, cls: def.cls, heading, speed, model });
         let value = def.u.cost.map_or(200.0, |c| c.alloy / def.u.squad);
         if by >= 0 && self.players[by as usize].side != side {
             let kills_source = self.data.factions[&self.players[by as usize].faction].source == "kills";

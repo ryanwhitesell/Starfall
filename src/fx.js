@@ -9,6 +9,9 @@ function createFx(renderer) {
   const maxSprites = Q.sprites, maxParticles = Math.round(9000 * amount), maxDebris = Math.round(500 * amount);
   let nSprites = 0;
   const particles = [], rings = [], debris = [], flashes = [];
+  // ships breaking up: still drawn, tumbling and burning, until they blow apart
+  const hulks = [];
+  const maxHulks = Math.round(70 * amount);
   const fx = { shake: 0, count: () => nSprites, focus: { x: 0, z: 0, r: 500 } };
 
   fx.begin = () => { nSprites = 0; };
@@ -57,6 +60,99 @@ function createFx(renderer) {
     }
     sparks(x, y, z, Math.round(14 + r * 4), [1.0, 0.62, 0.25], 26 + r * 2.5, 0.8, 0.14 + r * 0.012, 4);
     if (r > 1.5) ring(x, y, z, r * 0.8, r * 6.5, 0.45 + r * 0.02, [0.55, 0.65, 1.0], 0.7);
+    // slow embers that hang where something large went up
+    if (r > 3) sparks(x, y, z, Math.round(r * 2), [1.0, 0.45, 0.12], 5 + r * 0.6, 2.4, 0.11 + r * 0.006, 3);
+  }
+
+  function scatter(x, y, z, cls, radius, carry, hull) {
+    const pieces = cls === 0 ? 3 : Math.round(radius * 1.6);
+    for (let i = 0; i < pieces * amount && debris.length < maxDebris; i++) {
+      const a = rand(0, Math.PI * 2), s = rand(3, cls === 0 ? 18 : 14);
+      debris.push({
+        x, y, z, vx: Math.cos(a) * s + carry[0], vy: rand(-6, 6), vz: Math.sin(a) * s + carry[1],
+        size: cls === 0 ? rand(0.15, 0.55) : rand(0.4, 1.7), rx: rand(0, 6), ry: rand(0, 6), sx: rand(-4, 4), sy: rand(-4, 4),
+        life: rand(1.6, cls === 0 ? 3 : 6), age: 0, hull,
+      });
+    }
+  }
+
+  // the last blast, and what is thrown out by it
+  function blowUp(x, y, z, cls, radius, col, carry, hull, aftershocks) {
+    const big = cls >= 2;
+    if (cls === 0) explode(x, y, z, 2.0, col, carry);
+    else {
+      const r = cls === 1 ? 4 : radius * (cls === 3 ? 0.75 : 0.62);
+      explode(x, y + (cls === 3 ? 3 : 0), z, r, col, carry);
+      // secondary detonations along the hull
+      if (big) {
+        for (let i = 0; i < Math.round(radius * aftershocks); i++) {
+          const s = radius * 0.9;
+          flashes.push({ delay: rand(0.1, radius > 16 ? 2.6 : 1.3), boom: [x + rand(-s, s), y + rand(-3, 6), z + rand(-s, s), rand(1.5, radius * 0.28), col] });
+        }
+        ring(x, y, z, radius, radius * 8, 0.9, [1.0, 0.75, 0.45], 0.5);
+        if (radius > 12) fx.shake = Math.max(fx.shake, 1.1);
+      }
+    }
+    scatter(x, y, z, cls, radius, carry, hull);
+  }
+
+  function breakUp(e, col, carry, hull) {
+    const small = e.cls === 0;
+    if (hulks.length >= maxHulks || !renderer.meshes.has(e.model) || (small && Math.random() > 0.45)) return false;
+    const spin = small ? 9 : e.cls === 1 ? 2.2 : e.cls === 2 ? 0.7 : 0.28;
+    // a first hit tears it open
+    explode(e.x, e.y, e.z, small ? 0.9 : Math.min(3, e.radius * 0.22), col, carry);
+    hulks.push({
+      model: e.model, x: e.x, y: e.y, z: e.z, cls: e.cls, radius: e.radius, col, hull,
+      vx: carry[0] * (small ? 2.4 : 0.9) + rand(-2, 2), vy: small ? rand(-7, 3) : rand(-1.2, 0.4), vz: carry[1] * (small ? 2.4 : 0.9) + rand(-2, 2),
+      yaw: e.heading, pitch: 0, roll: 0, wy: rand(-0.4, 0.4) * spin, wp: rand(-0.5, 0.5) * spin, wr: (Math.random() < 0.5 ? -1 : 1) * rand(0.5, 1) * spin,
+      age: 0, life: small ? rand(0.45, 1.0) : e.cls === 1 ? rand(0.8, 1.4) : e.cls === 2 ? rand(1.6, 2.2) : rand(2.8, 3.6), next: 0.15,
+    });
+    return true;
+  }
+
+  function updateHulks(dt) {
+    let n = 0;
+    for (const h of hulks) {
+      h.age += dt;
+      const carry = [h.vx * 0.5, h.vz * 0.5];
+      if (h.age >= h.life) { blowUp(h.x, h.y, h.z, h.cls, h.radius, h.col, carry, h.hull, 0.3); continue; }
+      hulks[n++] = h;
+      const slow = Math.exp(-(h.cls === 0 ? 0.3 : 0.6) * dt);
+      h.vx *= slow; h.vy *= slow; h.vz *= slow;
+      h.x += h.vx * dt; h.y += h.vy * dt; h.z += h.vz * dt;
+      h.yaw += h.wy * dt; h.pitch += h.wp * dt; h.roll += h.wr * dt;
+      // engines out, hull glowing where it is torn
+      const mesh = renderer.meshes.get(fx.focus.r < 520 ? h.model : `${h.model}:far`) || renderer.meshes.get(h.model);
+      writeInstance(mesh, h.x, h.y, h.z, h.yaw, h.pitch, h.roll, 1, h.hull, 0.58, [1.0, 0.4, 0.1], 0);
+      const c = Math.cos(h.yaw), s = Math.sin(h.yaw);
+      const along = () => {
+        const a = rand(-0.9, 0.9) * h.radius, b = rand(-0.35, 0.35) * h.radius;
+        return [h.x + c * a - s * b, h.y + rand(-0.15, 0.3) * h.radius, h.z + s * a + c * b];
+      };
+      if (Math.random() < dt * (h.cls === 0 ? 30 : 14 + h.radius) * amount) {
+        const [x, y, z] = h.cls === 0 ? [h.x, h.y, h.z] : along();
+        const size = Math.max(0.5, h.radius * 0.17);
+        fx.particle({ x, y, z, vy: rand(0, 2), size, grow: size * 1.8, life: rand(0.35, 0.8), color: [1.0, 0.33, 0.05], k: 1.7, kind: 4 });
+      }
+      h.next -= dt;
+      if (h.cls >= 2 && h.next <= 0) {
+        h.next = rand(0.12, 0.34);
+        const [x, y, z] = along();
+        explode(x, y, z, rand(1.2, h.radius * 0.2), h.col, carry);
+      }
+      // power arcing across a dying warship
+      if (h.cls >= 2 && Math.random() < dt * 14) {
+        let from = along();
+        for (let i = 0; i < 4; i++) {
+          const j = h.radius * 0.22;
+          const to = [from[0] + rand(-j, j), from[1] + rand(-j, j) * 0.6, from[2] + rand(-j, j)];
+          fx.line(from[0], from[1], from[2], to[0], to[1], to[2], 0.22, [0.55, 0.75, 1.0], 3, 0.9);
+          from = to;
+        }
+      }
+    }
+    hulks.length = n;
   }
 
   fx.handle = (events, sim, look) => {
@@ -66,6 +162,8 @@ function createFx(renderer) {
         const v = e.weapon.visual, kind = e.weapon.type;
         fx.particle({ x: e.x, y: e.y, z: e.z, size: v.width * (kind === 'bullet' ? 8 : 4.5), life: 0.07, color: kind === 'bullet' ? [1, 0.8, 0.45] : v.color, k: v.glow });
         if (kind === 'missile' || kind === 'bomb') fx.flash(e.x, e.y, e.z, v.light, v.color, 4, 0.25);
+        // a tongue of flame or light out of the muzzle, when close enough to see
+        else if (fx.focus.r < 520) fx.particle({ x: e.x, y: e.y, z: e.z, vx: Math.cos(e.angle) * 80, vz: Math.sin(e.angle) * 80, drag: 14, size: v.width * 1.7, life: 0.07, color: kind === 'bullet' ? [1, 0.7, 0.3] : v.color, k: 3, kind: 1 });
       } else if (e.t === 'beam') {
         if (!seen(e.x, e.z)) continue;
         const v = e.weapon.visual;
@@ -93,29 +191,7 @@ function createFx(renderer) {
         const col = look(e.p).engine;
         if (!seen(e.x, e.z)) continue;
         const carry = [Math.cos(e.heading) * e.speed * 0.5, Math.sin(e.heading) * e.speed * 0.5];
-        const big = e.cls >= 2;
-        if (e.cls === 0) explode(e.x, e.y, e.z, 2.0, col, carry);
-        else {
-          const r = e.cls === 1 ? 4 : e.radius * (e.cls === 3 ? 0.75 : 0.62);
-          explode(e.x, e.y + (e.cls === 3 ? 3 : 0), e.z, r, col, carry);
-          // secondary detonations along the hull
-          if (big) {
-            for (let i = 0; i < Math.round(e.radius * 0.7); i++) {
-              const s = e.radius * 0.9;
-              flashes.push({ delay: rand(0.1, e.radius > 16 ? 2.6 : 1.3), boom: [e.x + rand(-s, s), e.y + rand(-3, 6), e.z + rand(-s, s), rand(1.5, e.radius * 0.28), col] });
-            }
-            if (e.radius > 12) fx.shake = Math.max(fx.shake, 1.1);
-          }
-        }
-        const pieces = e.cls === 0 ? 3 : Math.round(e.radius * 1.6);
-        for (let i = 0; i < pieces * amount && debris.length < maxDebris; i++) {
-          const a = rand(0, Math.PI * 2), s = rand(3, e.cls === 0 ? 18 : 14);
-          debris.push({
-            x: e.x, y: e.y, z: e.z, vx: Math.cos(a) * s + carry[0], vy: rand(-6, 6), vz: Math.sin(a) * s + carry[1],
-            size: e.cls === 0 ? rand(0.15, 0.55) : rand(0.4, 1.7), rx: rand(0, 6), ry: rand(0, 6), sx: rand(-4, 4), sy: rand(-4, 4),
-            life: rand(1.6, e.cls === 0 ? 3 : 6), age: 0, hull: look(e.p).hull,
-          });
-        }
+        if (!breakUp(e, col, carry, look(e.p).hull)) blowUp(e.x, e.y, e.z, e.cls, e.radius, col, carry, look(e.p).hull, 0.7);
       } else if (e.t === 'placed' || e.t === 'ready') {
         ring(e.x, -2, e.z, 2, (e.radius || 8) * 3, 0.7, [0.3, 1.0, 0.6], 0.8);
       } else if (e.t === 'captureSite') {
@@ -161,6 +237,11 @@ function createFx(renderer) {
         for (let i = 0; i < 50 * amount; i++) {
           const d = rand(0, 90), side = rand(-e.radius * 0.5, e.radius * 0.5);
           fx.particle({ x: e.x - bx * d - bz * side, y: rand(-3, 3), z: e.z - bz * d + bx * side, vx: bx * rand(20, 70), vz: bz * rand(20, 70), size: rand(0.5, 1.6), life: rand(0.25, 0.7), color: [0.6, 0.85, 1.0], k: 3 });
+        }
+        // the last of the light-speed streaks, running on past the ship
+        for (let i = 0; i < 9 * amount; i++) {
+          const side = rand(-e.radius, e.radius);
+          fx.particle({ x: e.x - bz * side, y: rand(-4, 5), z: e.z + bx * side, vx: bx * rand(420, 760), vz: bz * rand(420, 760), drag: 7, size: rand(0.3, 0.8), life: rand(0.25, 0.45), color: [0.6, 0.82, 1.0], k: 3.5, kind: 1 });
         }
         ring(e.x, 0, e.z, 2, e.radius * 4, 0.6, [0.55, 0.8, 1.0], 0.8);
         fx.flash(e.x, 6, e.z, e.radius * 9, [0.7, 0.85, 1.0], 12, 0.7);
@@ -211,6 +292,8 @@ function createFx(renderer) {
     }
     rings.length = n;
 
+    updateHulks(dt);
+
     const rock = renderer.meshes.get('debris');
     n = 0;
     for (const d of debris) {
@@ -255,7 +338,7 @@ function createFx(renderer) {
     for (; nl < MAX_LIGHTS; nl++) lights[LIGHT_BASE + nl * 8 + 3] = 0;
   };
 
-  fx.clear = () => { particles.length = rings.length = debris.length = flashes.length = 0; fx.shake = 0; };
+  fx.clear = () => { particles.length = rings.length = debris.length = flashes.length = hulks.length = 0; fx.shake = 0; };
   return fx;
 }
 

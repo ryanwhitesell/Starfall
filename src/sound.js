@@ -5,7 +5,7 @@
 const VOLUME_DEFAULTS = { master: 0.8, effects: 0.8, music: 0.5 };
 const MAX_VOICES = 28;
 // shortest time between two sounds of one kind, in seconds
-const GAPS = { pulse: 0.055, plasma: 0.07, bullet: 0.045, beam: 0.25, missile: 0.14, bomb: 0.14, shield: 0.07, hull: 0.06, boom: 0.07, big: 0.2, alert: 7, intercept: 0.12, click: 0.04 };
+const GAPS = { pulse: 0.055, plasma: 0.07, bullet: 0.045, beam: 0.25, missile: 0.14, bomb: 0.14, shield: 0.07, hull: 0.06, boom: 0.07, big: 0.2, alert: 7, intercept: 0.12, click: 0.04, final: 0.4 };
 // D minor, low and wide: each chord lasts two bars
 const CHORDS = [[50, 57, 62, 65], [46, 53, 58, 62], [53, 57, 60, 65], [48, 55, 60, 64], [50, 57, 62, 69], [43, 55, 58, 62], [46, 53, 58, 65], [45, 57, 61, 64]];
 const BEAT = 0.6;
@@ -172,6 +172,12 @@ function createSound() {
         if (e.t === 'death') sound.heat = Math.min(1, sound.heat + 0.02 + e.cls * 0.02);
         if (g < 0.05 && !(e.t === 'death' && e.cls >= 2)) continue;
         if (ready(size > 8 ? 'big' : 'boom')) explosion(size, Math.max(g, size > 8 ? 0.2 : 0), pan);
+        // large ships take a while to come apart: the last blast is heard when it happens
+        if (e.t === 'death' && e.cls >= 2 && ready('final')) {
+          const delay = e.cls === 3 ? 3.1 : 1.8, loud = Math.max(g, 0.25);
+          voice({ wave: 'sine', from: 78, to: 22, dur: 1.6, gain: 0.34 * loud, delay, pan });
+          voice({ wave: 'noise', dur: 1.9, gain: 0.3 * loud, delay, filter: 'lowpass', cutoff: 1500, cutoffTo: 50, pan });
+        }
       } else if (e.t === 'ram') {
         const { g, pan } = place(e);
         if (g > 0.1 && ready('boom')) { voice({ wave: 'square', from: 220, to: 70, dur: 0.18, gain: 0.12 * g, pan }); voice({ wave: 'noise', dur: 0.2, gain: 0.2 * g, filter: 'bandpass', cutoff: 900, q: 2, pan }); }

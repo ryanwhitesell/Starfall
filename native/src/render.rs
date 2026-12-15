@@ -81,6 +81,8 @@ pub struct GpuMesh {
     /// instances written this frame, INST_FLOATS each
     pub data: Vec<f32>,
     pub engines: Vec<[f32; 4]>,
+    /// both wingtips and the top of the mast, where warning lights sit
+    pub tips: [[f32; 3]; 3],
     offset: usize,
     draw: usize,
 }
@@ -125,7 +127,8 @@ impl Gpu {
         let mut config = surface.get_default_config(&adapter, size.width.max(1), size.height.max(1)).ok_or("the window surface is not supported")?;
         // the shaders apply gamma themselves, so a plain (non-sRGB) format is wanted
         config.format = caps.formats.iter().copied().find(|f| !f.is_srgb()).unwrap_or(config.format);
-        config.present_mode = wgpu::PresentMode::AutoVsync;
+        // measuring speed needs the screen not to hold frames back
+        config.present_mode = if std::env::var_os("STARFALL_BENCH").is_some() { wgpu::PresentMode::AutoNoVsync } else { wgpu::PresentMode::AutoVsync };
         let config = wgpu::SurfaceConfiguration {
             usage: config.usage,
             format: config.format,
@@ -421,7 +424,23 @@ impl Renderer {
 
     pub fn add_mesh(&mut self, name: &str, data: &[f32], engines: Vec<[f32; 4]>) {
         let buffer = self.device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some(name), contents: bytemuck::cast_slice(data), usage: wgpu::BufferUsages::VERTEX });
-        let mesh = GpuMesh { buffer, verts: (data.len() / 7) as u32, data: Vec::new(), engines, offset: 0, draw: 0 };
+        let mut tips = [[0.0f32; 3]; 3];
+        for (i, v) in data.chunks_exact(7).enumerate() {
+            let p = [v[0], v[1], v[2]];
+            if i == 0 {
+                tips = [p; 3];
+            }
+            if p[2] < tips[0][2] {
+                tips[0] = p;
+            }
+            if p[2] > tips[1][2] {
+                tips[1] = p;
+            }
+            if p[1] > tips[2][1] {
+                tips[2] = p;
+            }
+        }
+        let mesh = GpuMesh { buffer, verts: (data.len() / 7) as u32, data: Vec::new(), engines, tips, offset: 0, draw: 0 };
         match self.mesh_ids.get(name) {
             Some(&i) => self.meshes[i] = mesh,
             None => {
