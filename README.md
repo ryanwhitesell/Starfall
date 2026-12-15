@@ -81,6 +81,12 @@ bash scripts/install-server.sh game.example.com
 
 The script builds the program, runs it as a service on `127.0.0.1:7777` and prints the three lines to add to Caddy, which provides HTTPS. Players open the site, choose Online multiplayer, then host a match or join one from the list. There are no accounts or passwords: anyone who can open the site can see and join an open match. The game needs a browser with WebGPU.
 
+## Sharing and updates
+
+`python tools/make_zip.py` builds `releases/Starfall-Reach.zip`, which friends extract and play.
+
+Their copy updates itself from the **Updates** screen. Every push to `main` is built by GitHub Actions (`.github/workflows/build.yml`) and published as the `latest-build` release, so a new commit reaches players a few minutes after it is pushed. The game contacts GitHub only when the player presses Check for updates, and checks each download against the published SHA-256 before replacing anything. Saved creations and settings are not touched. Updating covers Windows; on Linux, pull and run the install script again.
+
 ## Changing the models
 
 Ship and base shapes are written once, in `src/meshes.js` and `src/structures.js`. After changing them, run `python tools/export_models.py` (needs Chrome) so the Windows version picks them up, then rebuild both.

@@ -24,6 +24,7 @@ mod structures;
 mod tech;
 mod tutorial;
 mod udp;
+mod update;
 mod verify;
 
 fn main() {
@@ -33,6 +34,7 @@ fn main() {
         Some("--verify") => return verify::run(args.get(1).expect("--verify cases.json")),
         Some("--meshes") => return verify::meshes(),
         Some("--selftest") => return selftest::run(),
+        Some("--update") => return update::command_line(),
         // a web server for the browser game, for a machine with no screen
         Some("--web") => {
             let options = relay::Options {
@@ -63,6 +65,7 @@ fn main() {
         },
         _ => {}
     }
+    update::clean_up();
     let size = value("--size").and_then(|s| s.split_once('x').map(|(w, h)| (w.parse().unwrap_or(1440.0), h.parse().unwrap_or(900.0)))).unwrap_or((1440.0, 900.0));
     let shot = value("--shot").map(|path| (path, value("--frames").and_then(|f| f.parse().ok()).unwrap_or(90)));
     if let Err(error) = app::run(app::Options { size, demo: value("--demo"), shot }) {

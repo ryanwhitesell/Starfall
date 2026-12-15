@@ -23,6 +23,7 @@ pub enum Screen {
     Ships,
     Maps,
     Galaxy,
+    Update,
 }
 
 /// things only the program as a whole can do, asked for by a screen
@@ -213,6 +214,7 @@ impl Menu {
                         ("Galaxy conquest", "Take the sector system by system", Screen::Conquest),
                         ("Editors", "Ships, weapons, maps and galaxies", Screen::Editors),
                         ("Settings", "Graphics, sound and balance", Screen::Settings),
+                        ("Updates", "Get the newest version", Screen::Update),
                     ] {
                         if entry(ui, name, note) {
                             *screen = to;
@@ -223,7 +225,7 @@ impl Menu {
                         actions.push(AppAction::Exit);
                     }
                     ui.add_space(10.0);
-                    ui.label(RichText::new("Works offline. Only online multiplayer uses a connection.").small().color(Color32::from_rgb(135, 148, 171)));
+                    ui.label(RichText::new("Works offline. Only online multiplayer and updates use a connection.").small().color(Color32::from_rgb(135, 148, 171)));
                 });
             });
         });

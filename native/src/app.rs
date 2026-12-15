@@ -6,6 +6,7 @@ use crate::fx::Fx;
 use crate::game::Match;
 use crate::hud::{self, BUILD_MENU, UNIT_KEYS};
 use crate::menu::{self, AppAction, Menu, Screen};
+use crate::update::Updater;
 use crate::net::{NetEvent, OnlineForm, Session};
 use crate::render::{Gpu, Renderer};
 use crate::scene::{self, Camera, ModelCache, Scenery, Seen, View};
@@ -53,6 +54,7 @@ struct Shell {
     data: Rc<Data>,
     menu: Menu,
     editors: Editors,
+    updater: Updater,
     sound: Sound,
     fx: Fx,
     cam: Camera,
@@ -133,6 +135,7 @@ impl Shell {
         let mut shell = Shell {
             menu: Menu { data: data.clone(), store: store.clone(), drafts: [None, None], warning: String::new() },
             editors: Editors::new(data.clone(), store),
+            updater: Updater::new(),
             window,
             gpu,
             renderer,
@@ -404,6 +407,7 @@ impl Shell {
                 self.net = Session::host(&self.data, &self.menu, "Host", crate::net::PORT).ok();
             }
             "online" => self.screen = Screen::Online,
+            "update" => self.screen = Screen::Update,
             _ => {}
         }
     }
@@ -1021,6 +1025,7 @@ impl Shell {
                 Screen::Ships => self.editors.ships(&ctx, &mut screen),
                 Screen::Maps => self.editors.maps(&ctx, &mut screen, &mut actions),
                 Screen::Galaxy => self.editors.galaxy(&ctx, &mut screen),
+                Screen::Update => self.updater.screen(&ctx, &mut screen, &mut actions),
             }
             self.screen = screen;
         });

@@ -1,0 +1,55 @@
+# Builds every push to main and publishes it as the "latest-build" release,
+# which the game's Updates screen reads (native/src/update.rs).
+name: Publish latest build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: latest-build
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        env:
+          STARFALL_COMMIT: ${{ github.sha }}
+          # no extra runtime to install on players' computers
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: |
+          rustup update stable
+          cargo build --release --locked --manifest-path native/Cargo.toml
+
+      - name: Self-test
+        run: ./native/target/release/starfall.exe --selftest
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out
+          cp native/target/release/starfall.exe out/starfall-windows.exe
+          cp starfall.html starfall-designer.html out/
+          python - <<'EOF'
+          import hashlib, json, pathlib, subprocess
+          out = pathlib.Path('out')
+          git = lambda f: subprocess.check_output(['git', 'log', '-1', f'--format={f}'], encoding='utf8').strip()
+          files = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in out.iterdir()}
+          (out / 'version.json').write_text(json.dumps({'commit': git('%H'), 'date': git('%cs'), 'subject': git('%s'), 'files': files}), encoding='utf8')
+          EOF
+          gh release view latest-build >/dev/null 2>&1 || gh release create latest-build --target "$GITHUB_SHA" --title "Latest build" --notes "Built automatically from main. The game's Updates screen downloads these files."
+          gh release upload latest-build out/starfall-windows.exe out/starfall.html out/starfall-designer.html --clobber
+          # last, so it never describes files that are not there yet
+          gh release upload latest-build out/version.json --clobber
