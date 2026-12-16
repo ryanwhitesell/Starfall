@@ -920,7 +920,10 @@ impl Shell {
             return;
         }
         self.gpu.resize(size.width, size.height);
-        let scale = self.window.scale_factor();
+        // menus grow and shrink with the window; everything on screen is measured in the same units
+        let system = self.window.scale_factor();
+        self.egui.set_zoom_factor(ui_zoom(size.width as f64 / system, size.height as f64 / system));
+        let scale = system * f64::from(self.egui.zoom_factor());
         let window = (size.width as f64 / scale, size.height as f64 / scale);
 
         // weak devices trade resolution for frame rate
@@ -1209,10 +1212,18 @@ fn style(ctx: &egui::Context) {
     visuals.selection.stroke = Stroke::new(1.0, Color32::from_rgb(255, 227, 176));
     visuals.override_text_color = Some(Color32::from_rgb(230, 237, 247));
     ctx.set_visuals(visuals);
+    // the window sets the size, so Ctrl +/- must not fight it
+    ctx.options_mut(|o| o.zoom_with_keyboard = false);
     ctx.all_styles_mut(|s| {
         s.spacing.button_padding = egui::vec2(10.0, 4.0);
         s.interaction.selectable_labels = false;
     });
+}
+
+/// how large the interface is drawn for a window of this many logical pixels: 1.0 at 1280x800,
+/// smaller windows shrink it (but not past readable) so that nothing is cut off
+fn ui_zoom(width: f64, height: f64) -> f32 {
+    (width / 1280.0).min(height / 800.0).clamp(0.7, 1.8) as f32
 }
 
 pub struct Options {
@@ -1246,7 +1257,7 @@ impl ApplicationHandler for App {
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         let Some(s) = &mut self.shell else { return };
         let response = s.egui_input.on_window_event(&s.window, &event);
-        let scale = s.window.scale_factor();
+        let scale = s.window.scale_factor() * f64::from(s.egui.zoom_factor());
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::RedrawRequested => {

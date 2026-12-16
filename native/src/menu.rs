@@ -185,24 +185,28 @@ impl Menu {
     pub fn main(&mut self, ctx: &egui::Context, screen: &mut Screen, actions: &mut Vec<AppAction>) {
         let done: bool = self.store.get_or("tutorial-done", false);
         let height = ctx.content_rect().height();
-        let frame = egui::Frame::new().fill(Color32::from_rgba_premultiplied(9, 12, 19, 242)).stroke(egui::Stroke::new(1.0, Color32::from_rgb(39, 50, 71))).inner_margin(egui::Margin::symmetric(30, 24));
+        // a short window gets a tighter column, so every entry stays on screen
+        let tight = height < 800.0;
+        let frame = egui::Frame::new().fill(Color32::from_rgba_premultiplied(9, 12, 19, 242)).stroke(egui::Stroke::new(1.0, Color32::from_rgb(39, 50, 71))).inner_margin(egui::Margin::symmetric(30, if tight { 10 } else { 24 }));
         egui::Area::new(egui::Id::new("main-menu")).fixed_pos(egui::pos2(0.0, 0.0)).show(ctx, |ui| {
             frame.show(ui, |ui| {
                 ui.set_width(300.0);
-                ui.set_height(height - 48.0);
+                ui.set_height(height - if tight { 20.0 } else { 48.0 });
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                    ui.add_space(height * 0.03);
-                    ui.label(RichText::new("STARFALL").size(44.0).strong().color(Color32::from_rgb(230, 237, 247)));
-                    ui.label(RichText::new("REACH").size(44.0).strong().color(Color32::from_rgb(240, 168, 58)));
+                    let big = if tight { 30.0 } else { 44.0 };
+                    ui.add_space(if tight { 0.0 } else { height * 0.03 });
+                    ui.label(RichText::new("STARFALL").size(big).strong().color(Color32::from_rgb(230, 237, 247)));
+                    ui.label(RichText::new("REACH").size(big).strong().color(Color32::from_rgb(240, 168, 58)));
                     ui.add_space(6.0);
                     ui.label(RichText::new("Command a fleet, build a base and hold the objectives your faction needs.").color(Color32::from_rgb(135, 148, 171)));
-                    ui.add_space(height * 0.03);
+                    ui.add_space(if tight { 4.0 } else { height * 0.03 });
                     let entry = |ui: &mut egui::Ui, name: &str, note: &str| {
+                        let tall = if tight { 38.0 } else { 44.0 };
                         let mut job = egui::text::LayoutJob::default();
                         job.append(&name.to_uppercase(), 0.0, egui::TextFormat { font_id: egui::FontId::proportional(16.0), color: Color32::from_rgb(230, 237, 247), ..Default::default() });
                         job.append(&format!("\n{note}"), 0.0, egui::TextFormat { font_id: egui::FontId::proportional(11.5), color: Color32::from_rgb(135, 148, 171), ..Default::default() });
                         // text on the left, the space after it only pads the button out
-                        ui.allocate_ui_with_layout(egui::vec2(300.0, 44.0), egui::Layout::top_down_justified(egui::Align::Min), |ui| ui.add(egui::Button::new(job).min_size(egui::vec2(300.0, 44.0))).clicked()).inner
+                        ui.allocate_ui_with_layout(egui::vec2(300.0, tall), egui::Layout::top_down_justified(egui::Align::Min), |ui| ui.add(egui::Button::new(job).min_size(egui::vec2(300.0, tall))).clicked()).inner
                     };
                     if entry(ui, "Tutorial", if done { "Play it again" } else { "Start here" }) {
                         actions.push(AppAction::Start { setup: Box::new(crate::tutorial::setup(&self.data)), after: Screen::Main });
