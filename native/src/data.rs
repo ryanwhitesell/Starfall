@@ -199,10 +199,50 @@ pub struct Design {
     pub spikes: u32,
     pub plates: u32,
     pub trim: u32,
+    pub wings2: String,
+    pub tower: String,
+    #[serde(rename = "engineLayout")]
+    pub engine_layout: String,
+    pub pods: u32,
+    pub size: f64,
+    pub nose: f64,
+    pub tail: f64,
+    #[serde(rename = "wingSpan")]
+    pub wing_span: f64,
+    #[serde(rename = "wingChord")]
+    pub wing_chord: f64,
+    #[serde(rename = "wingPos")]
+    pub wing_pos: f64,
+    #[serde(rename = "wingLift")]
+    pub wing_lift: f64,
+    pub sweep: f64,
+    pub dihedral: f64,
+    #[serde(rename = "wing2Size")]
+    pub wing2_size: f64,
+    #[serde(rename = "wing2Pos")]
+    pub wing2_pos: f64,
+    #[serde(rename = "wing2Lift")]
+    pub wing2_lift: f64,
+    #[serde(rename = "prowSize")]
+    pub prow_size: f64,
+    #[serde(rename = "finSize")]
+    pub fin_size: f64,
+    #[serde(rename = "towerSize")]
+    pub tower_size: f64,
+    #[serde(rename = "towerPos")]
+    pub tower_pos: f64,
+    #[serde(rename = "podSize")]
+    pub pod_size: f64,
+    #[serde(rename = "podSpread")]
+    pub pod_spread: f64,
+    #[serde(rename = "engineSpread")]
+    pub engine_spread: f64,
 }
 impl Default for Design {
     fn default() -> Design {
-        Design { hull: "needle".into(), wings: "swept".into(), engines: 2, length: 1.0, width: 1.0, turrets: 0, detail: 1, prow: "none".into(), fins: "none".into(), paint: "faction".into(), height: 1.0, engine_size: 1.0, spikes: 0, plates: 0, trim: 1 }
+        Design { hull: "needle".into(), wings: "swept".into(), engines: 2, length: 1.0, width: 1.0, turrets: 0, detail: 1, prow: "none".into(), fins: "none".into(), paint: "faction".into(), height: 1.0, engine_size: 1.0, spikes: 0, plates: 0, trim: 1,
+            wings2: "none".into(), tower: "none".into(), engine_layout: "row".into(), pods: 0, size: 1.0, nose: 1.0, tail: 1.0, wing_span: 1.0, wing_chord: 1.0, wing_pos: 0.0, wing_lift: 0.0, sweep: 0.0, dihedral: 0.0,
+            wing2_size: 0.6, wing2_pos: 1.2, wing2_lift: 0.0, prow_size: 1.0, fin_size: 1.0, tower_size: 1.0, tower_pos: 0.0, pod_size: 1.0, pod_spread: 1.0, engine_spread: 1.0 }
     }
 }
 

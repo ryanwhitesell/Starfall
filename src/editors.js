@@ -71,8 +71,26 @@ const PRESETS = {
 };
 
 // ---------------------------------------------------------------- ships
-const HULLS = ['needle', 'blade', 'slab', 'hexframe', 'saucer', 'dagger', 'hammerhead', 'manta', 'catamaran', 'reaper'];
-const WINGS = ['swept', 'forward', 'delta', 'ring', 'spikes', 'sails', 'talons', 'scythe', 'bat', 'none'];
+const HULLS = ['needle', 'blade', 'slab', 'hexframe', 'saucer', 'dagger', 'hammerhead', 'manta', 'catamaran', 'reaper', 'spindle', 'wedge', 'orb', 'twinboom', 'barge'];
+const WINGS = ['swept', 'forward', 'delta', 'ring', 'spikes', 'sails', 'talons', 'scythe', 'bat', 'none', 'stub', 'xwing', 'canard', 'fans', 'booms'];
+const WINGS2 = ['none', ...WINGS.filter((w) => w !== 'none')];
+const TOWERS = ['none', 'bridge', 'spire', 'dome', 'array'];
+const LAYOUTS = ['row', 'stack', 'ring', 'banks'];
+// every size and position setting: [key, label, least, most, standard, group]
+const SHAPE = [
+  ['size', 'Overall size', 0.6, 1.6, 1, 'Dimensions'], ['length', 'Length', 0.5, 2.2, 1, 'Dimensions'], ['width', 'Width', 0.4, 2.2, 1, 'Dimensions'], ['height', 'Height', 0.4, 2.2, 1, 'Dimensions'],
+  ['nose', 'Nose thickness', 0.3, 2.2, 1, 'Dimensions'], ['tail', 'Tail thickness', 0.3, 2.2, 1, 'Dimensions'],
+  ['wingSpan', 'Wing span', 0.4, 2, 1, 'Wings'], ['wingChord', 'Wing length', 0.4, 2, 1, 'Wings'], ['wingPos', 'Wings forward', -1.5, 1.5, 0, 'Wings'], ['wingLift', 'Wings up', -0.8, 0.8, 0, 'Wings'],
+  ['sweep', 'Sweep back', -0.8, 1.2, 0, 'Wings'], ['dihedral', 'Tip angle', -0.6, 0.8, 0, 'Wings'],
+  ['wing2Size', 'Second wing size', 0.3, 1.4, 0.6, 'Second wings'], ['wing2Pos', 'Second wings forward', -1.8, 2, 1.2, 'Second wings'], ['wing2Lift', 'Second wings up', -1, 1, 0, 'Second wings'],
+  ['prowSize', 'Prow size', 0.5, 1.8, 1, 'Fittings'], ['finSize', 'Fin size', 0.4, 2, 1, 'Fittings'], ['towerSize', 'Superstructure size', 0.5, 1.8, 1, 'Fittings'], ['towerPos', 'Superstructure forward', -1.2, 1.8, 0, 'Fittings'],
+  ['podSize', 'Pod size', 0.5, 1.8, 1, 'Side pods'], ['podSpread', 'Pod distance', 0.7, 1.6, 1, 'Side pods'],
+  ['engineSize', 'Engine size', 0.5, 1.8, 1, 'Engines'], ['engineSpread', 'Engine spacing', 0.4, 1.8, 1, 'Engines'],
+];
+// the choices and counts that belong in each group, shown above its sliders
+const PICKS = { Wings: [['wings', 'Wings', WINGS]], 'Second wings': [['wings2', 'Second wings', WINGS2]], Fittings: [['prow', 'Prow', null], ['fins', 'Fins', null], ['tower', 'Superstructure', TOWERS]], Engines: [['engineLayout', 'Engine layout', LAYOUTS]] };
+const COUNTS = { 'Side pods': [['pods', 'Pod pairs', 0, 2]], Engines: [['engines', 'Engines', 1, 8]] };
+const GROUPS = ['Dimensions', 'Wings', 'Second wings', 'Fittings', 'Side pods', 'Engines'];
 const PROWS = ['none', 'ram', 'mandibles', 'lance', 'trident', 'cannons'];
 const FINS = ['none', 'dorsal', 'twin', 'crown', 'keel'];
 const PAINTS = { faction: ['Faction colours'], obsidian: ['Obsidian', [0.022, 0.022, 0.03]], blood: ['Blood red', [0.13, 0.012, 0.016]], bone: ['Bone', [0.34, 0.29, 0.2]], steel: ['Bare steel', [0.2, 0.23, 0.27]], venom: ['Venom green', [0.03, 0.1, 0.035]], cobalt: ['Cobalt', [0.022, 0.05, 0.17]] };
@@ -85,11 +103,25 @@ const ROLE_NAMES = { interceptor: 'Fighter', bomber: 'Bomber', gunship: 'Corvett
 function cleanDesign(d) {
   return {
     hull: oneOf(d?.hull, HULLS), wings: oneOf(d?.wings, WINGS), prow: oneOf(d?.prow, PROWS), fins: oneOf(d?.fins, FINS), paint: oneOf(d?.paint, Object.keys(PAINTS)),
-    engines: Math.round(num(d?.engines, 1, 6, 2)), engineSize: num(d?.engineSize, 0.7, 1.4, 1),
-    length: num(d?.length, 0.7, 1.4, 1), width: num(d?.width, 0.6, 1.6, 1), height: num(d?.height, 0.7, 1.6, 1),
+    wings2: oneOf(d?.wings2, WINGS2), tower: oneOf(d?.tower, TOWERS), engineLayout: oneOf(d?.engineLayout, LAYOUTS),
+    engines: Math.round(num(d?.engines, 1, 8, 2)), pods: Math.round(num(d?.pods, 0, 2, 0)),
+    ...Object.fromEntries(SHAPE.map(([k, , lo, hi, def]) => [k, num(d?.[k], lo, hi, def)])),
     turrets: Math.round(num(d?.turrets, 0, 3, 0)), detail: Math.round(num(d?.detail, 0, 3, 1)),
     spikes: Math.round(num(d?.spikes, 0, 3, 0)), plates: Math.round(num(d?.plates, 0, 3, 0)), trim: Math.round(num(d?.trim, 0, 1, 1)),
   };
+}
+
+// where the engines sit: [across, up] in hull units
+function engineSpots(layout, n) {
+  const row = [[0], [0.42, -0.42], [0, 0.65, -0.65], [0.35, -0.35, 1, -1], [0, 0.45, -0.45, 1, -1], [0.28, -0.28, 0.74, -0.74, 1.2, -1.2],
+    [0, 0.42, -0.42, 0.84, -0.84, 1.26, -1.26], [0.2, -0.2, 0.6, -0.6, 1.0, -1.0, 1.4, -1.4]][n - 1];
+  if (layout === 'stack') return row.map((v) => [0, v * 0.8]);
+  if (layout === 'ring' && n > 1) return row.map((_, i) => { const a = (i / n) * Math.PI * 2 + Math.PI / 2; return [Math.cos(a) * 0.62, Math.sin(a) * 0.62]; });
+  if (layout === 'banks' && n > 1) {
+    const top = Math.ceil(n / 2);
+    return row.map((_, i) => { const up = i < top, k = up ? i : i - top, count = up ? top : n - top; return [(k - (count - 1) / 2) * 0.6, up ? 0.3 : -0.3]; });
+  }
+  return row.map((v) => [v, 0]);
 }
 
 // geometry is drawn about 2 units in radius and scaled to the ship class
@@ -97,18 +129,51 @@ function customModel(design, radius = 2) {
   const d = cleanDesign(design);
   return (m) => {
     const L = d.length, W = d.width, H = d.height;
-    const part = (name) => m.stretched(L, H, W, 0, () => PARTS[name](m));
+    // the whole ship: a thicker or thinner nose and tail, then stretched to its dimensions
+    const whole = ([x, y, z]) => {
+      const t = Math.max(-1, Math.min(1, x / 3)), k = t > 0 ? 1 + (d.nose - 1) * t : 1 - (d.tail - 1) * t;
+      return [x * L, y * k * H, z * k * W];
+    };
+    // one part: sized about its own anchor point, then moved
+    const part = (name, size = [1, 1, 1], anchor = [0, 0, 0], move = [0, 0, 0], bend = null) => {
+      if (!PARTS[name]) return;
+      m.shaped((p) => {
+        const q = [0, 1, 2].map((i) => (p[i] - anchor[i]) * size[i] + anchor[i] + move[i]);
+        if (bend) bend(q);
+        return whole(q);
+      }, Math.min(size[1] * H, size[2] * W), () => PARTS[name](m));
+    };
+    // wings sweep and tilt further the further out they reach
+    const bend = (q) => {
+      const out = Math.max(0, Math.abs(q[2]) - 0.4);
+      q[0] -= d.sweep * out;
+      q[1] += d.dihedral * out;
+    };
     part(`hull_${d.hull}`);
     part('cockpit');
-    if (d.wings !== 'none') part(`wings_${d.wings}`);
-    if (d.prow !== 'none') part(`prow_${d.prow}`);
-    if (d.fins !== 'none') part(`fins_${d.fins}`);
+    part(`wings_${d.wings}`, [d.wingChord, 1, d.wingSpan], [-0.6, 0, 0], [d.wingPos, d.wingLift, 0], bend);
+    part(`wings_${d.wings2}`, [d.wing2Size, d.wing2Size, d.wing2Size], [-0.6, 0, 0], [d.wing2Pos, d.wing2Lift, 0], bend);
+    part(`prow_${d.prow}`, [d.prowSize, d.prowSize, d.prowSize], [1.6, 0, 0]);
+    part(`fins_${d.fins}`, [d.finSize, d.finSize, d.finSize], [-1.5, 0.3, 0]);
+    part(`tower_${d.tower}`, [d.towerSize, d.towerSize, d.towerSize], [-0.6, 0.35, 0], [d.towerPos, 0, 0]);
     if (d.spikes) part(`spikes${d.spikes}`);
     if (d.plates) part(`plates${d.plates}`);
     if (d.trim) part('trim');
-    const spots = [[0], [0.42, -0.42], [0, 0.65, -0.65], [0.35, -0.35, 1, -1], [0, 0.45, -0.45, 1, -1], [0.28, -0.28, 0.74, -0.74, 1.2, -1.2]][d.engines - 1];
-    const size = [0.42, 0.3, 0.27, 0.23, 0.2, 0.18][d.engines - 1] * d.engineSize;
-    for (const z of spots) m.nozzle(-2.15 * L, 0, z * W, size, 0.7);
+    // small copies of the hull carried out to the sides
+    for (let i = 0; i < d.pods; i++) {
+      const k = 0.36 * d.podSize, x = -0.4 - 0.5 * i, at = (1.7 + 1.2 * i) * d.podSpread;
+      for (const side of [1, -1]) {
+        part(`hull_${d.hull}`, [k * 1.25, k, k], [0, 0, 0], [x, 0, at * side]);
+        m.shaped(whole, 1, () => m.box(x, 0, (at * side) / 2, 0.3, 0.12, at, 3));
+        const p = whole([x - 2.2 * k * 1.25, 0, at * side]);
+        m.nozzle(p[0], p[1], p[2], 0.24 * d.podSize, 0.45);
+      }
+    }
+    const n = d.engines, size = [0.42, 0.3, 0.27, 0.23, 0.2, 0.18, 0.17, 0.16][n - 1] * d.engineSize;
+    for (const [z, y] of engineSpots(d.engineLayout, n)) {
+      const p = whole([-2.15, y * d.engineSpread, z * d.engineSpread]);
+      m.nozzle(p[0], p[1], p[2], size, 0.7);
+    }
     for (let i = 0; i < d.turrets; i++) m.turret(0.9 - i * 0.9, 0.55 * H, (i % 2 ? -0.35 : 0.35) * (i > 0), 0.55, 1);
     for (let i = 0; i < d.detail; i++) m.greeble(300 + i, -1.5 * L, 0.6 * L, -0.5 * W, 0.5 * W, 0.36 * H + i * 0.03, 10, 0.2);
     if (d.detail > 1) m.antenna(-1.2, 0.45 * H, -0.25, 0.9);
@@ -117,6 +182,14 @@ function customModel(design, radius = 2) {
     for (let i = 0; i < m.out.length; i += 7) { m.out[i] *= k; m.out[i + 1] *= k; m.out[i + 2] *= k; }
     for (const e of m.engines) for (let i = 0; i < 4; i++) e[i] *= k;
   };
+}
+
+// how long, wide and tall a design comes out
+function dimensions(design, radius) {
+  const { data } = buildModel(customModel(design, radius), true, radius);
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < data.length; i += 7) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], data[i + k]); hi[k] = Math.max(hi[k], data[i + k]); }
+  return { length: hi[0] - lo[0], width: hi[2] - lo[2], height: hi[1] - lo[1] };
 }
 
 // turn a design into the stats the simulation uses; better stats and guns cost more
@@ -132,18 +205,22 @@ function makeShip(spec, weapons) {
   // extra hardpoints sit out on the wings
   const mounts = [...base.weapons];
   for (let i = 0; i < hardpoints; i++) mounts.push({ weapon: base.weapons[0].weapon, at: [0.25 * base.radius, 0.1, (i ? -0.5 : 0.5) * base.radius] });
-  const guns = mounts.map((m, i) => ({ weapon: Object.hasOwn(known, spec.guns?.[i]) ? spec.guns[i] : m.weapon, at: m.at }));
+  const size = cleanDesign(spec.design).size;
+  const rounded = (v) => Math.round(v * 1000) / 1000;
+  const tough = rounded(size ** 1.2), quick = rounded(size ** -0.25), dear = rounded(size ** 1.1);
+  const guns = mounts.map((m, i) => ({ weapon: Object.hasOwn(known, spec.guns?.[i]) ? spec.guns[i] : m.weapon, at: m.at.map((v) => v * size) }));
   // faction guns are stored without their faction suffix
   const points = guns.reduce((a, g) => a + weaponPoints(known[g.weapon] || DATA.weapons[`${g.weapon}_${faction}`]), 0);
   const standard = base.weapons.reduce((a, g) => a + weaponPoints(DATA.weapons[g.weapon] || DATA.weapons[`${g.weapon}_${faction}`]), 0);
   const equipment = systems.reduce((a, s) => a + SYSTEMS[s][1], 0);
   const power = (0.4 + 0.6 * (points / standard)) * tune.armor ** 0.55 * tune.shield ** 0.45 * tune.speed ** 0.35 * tune.agility ** 0.15 * tune.sensors ** 0.1 * (1 + equipment);
-  const k = Math.max(0.5, power);
+  const k = Math.max(0.5, power * dear);
   const cost = { alloy: Math.round((base.cost.alloy * k * 1.05) / 10) * 10, flux: Math.round((base.cost.flux * k) / 10) * 10 };
   return {
     ...base, name: word(spec.name, 'New ship'), faction, role, custom: true,
-    hull: Math.round(base.hull * tune.armor), armor: Math.round(base.armor * tune.armor), shield: Math.round(base.shield * tune.shield),
-    speed: Math.round(base.speed * tune.speed * 10) / 10, turn: base.turn * tune.speed * tune.agility, accel: base.accel * tune.speed * tune.agility,
+    radius: Math.round(base.radius * size * 100) / 100,
+    hull: Math.round(base.hull * tune.armor * tough), armor: Math.round(base.armor * tune.armor), shield: Math.round(base.shield * tune.shield * tough),
+    speed: Math.round(base.speed * tune.speed * quick * 10) / 10, turn: base.turn * tune.speed * tune.agility * quick, accel: base.accel * tune.speed * tune.agility * quick,
     sight: Math.round(base.sight * tune.sensors), systems, hardpoints,
     cost, buildTime: Math.round(base.buildTime * k), weapons: guns, design: cleanDesign(spec.design), tune, power: k,
   };
@@ -368,8 +445,12 @@ const freshShip = () => ({ name: 'New ship', faction: 'concord', role: 'intercep
 function randomDesign() {
   const any = (list) => list[(Math.random() * list.length) | 0];
   const between = (lo, hi) => Math.round((lo + Math.random() * (hi - lo)) * 20) / 20;
-  return cleanDesign({ hull: any(HULLS), wings: any(WINGS), prow: any(PROWS), fins: any(FINS), paint: any(Object.keys(PAINTS)), engines: 1 + ((Math.random() * 4) | 0), engineSize: between(0.8, 1.25),
-    length: between(0.85, 1.25), width: between(0.8, 1.3), height: between(0.85, 1.25), turrets: (Math.random() * 3) | 0, detail: 1 + ((Math.random() * 2) | 0), spikes: (Math.random() * 4) | 0, plates: (Math.random() * 4) | 0, trim: 1 });
+  const chance = (p) => Math.random() < p;
+  const some = (keys) => Object.fromEntries(SHAPE.filter(([k]) => keys.includes(k)).map(([k, , lo, hi, def]) => [k, between(def + (lo - def) * 0.5, def + (hi - def) * 0.5)]));
+  return cleanDesign({ hull: any(HULLS), wings: any(WINGS), prow: any(PROWS), fins: any(FINS), paint: any(Object.keys(PAINTS)), engines: 1 + ((Math.random() * 4) | 0),
+    wings2: chance(0.3) ? any(WINGS2) : 'none', tower: chance(0.5) ? any(TOWERS) : 'none', engineLayout: any(LAYOUTS), pods: chance(0.25) ? 1 : 0,
+    ...some(['length', 'width', 'height', 'nose', 'tail', 'wingSpan', 'wingChord', 'wingPos', 'sweep', 'dihedral', 'wing2Size', 'wing2Pos', 'prowSize', 'finSize', 'engineSize']),
+    turrets: (Math.random() * 3) | 0, detail: 1 + ((Math.random() * 2) | 0), spikes: (Math.random() * 4) | 0, plates: (Math.random() * 4) | 0, trim: 1 });
 }
 
 function showShip() {
@@ -380,7 +461,8 @@ function showShip() {
     addShipMesh('s_view', customModel(ship.design, ship.radius), ship.radius);
     G.sim.spawn(0, 's_view', 0, 0, 0);
     view.shift = -0.42;
-    frameCamera('ships', ship.radius * 6 + 4, { x: 0, z: 0, yaw: -2.3, pitch: 0.55, dist: ship.radius * 6 + 4, wantDist: ship.radius * 6 + 4 });
+    const reach = ship.radius * 6 * Math.max(1, ship.design.length * 0.8, ship.design.width * 0.8) + 4;
+    frameCamera('ships', reach, { x: 0, z: 0, yaw: -2.3, pitch: 0.55, dist: reach, wantDist: reach });
   });
 }
 
@@ -400,12 +482,13 @@ screens.ships = {
       <h3>Shape</h3>
       <div class="row"><button id="random">Random shape</button></div>
       ${pick('d.hull', 'Hull', d.hull, HULLS.map((h) => [h, h]))}
-      ${pick('d.wings', 'Wings', d.wings, WINGS.map((h) => [h, h]))}
-      ${pick('d.prow', 'Prow', d.prow, PROWS.map((h) => [h, h]))}
-      ${pick('d.fins', 'Fins', d.fins, FINS.map((h) => [h, h]))}
       ${pick('d.paint', 'Hull paint', d.paint, Object.entries(PAINTS).map(([k, [label]]) => [k, label]))}
-      ${slider('d.length', 'Length', d.length, 0.7, 1.4, 0.05)}${slider('d.width', 'Width', d.width, 0.6, 1.6, 0.05)}${slider('d.height', 'Height', d.height, 0.7, 1.6, 0.05)}
-      ${slider('d.engines', 'Engines', d.engines, 1, 6, 1)}${slider('d.engineSize', 'Engine size', d.engineSize, 0.7, 1.4, 0.05)}
+      ${GROUPS.map((group) => `<h3>${group}</h3>`
+        + (PICKS[group] || []).map(([k, label, list]) => pick(`d.${k}`, label, d[k], (list || (k === 'prow' ? PROWS : FINS)).map((h) => [h, h]))).join('')
+        + (COUNTS[group] || []).map(([k, label, lo, hi]) => slider(`d.${k}`, label, d[k], lo, hi, 1)).join('')
+        + SHAPE.filter((r) => r[5] === group).map(([k, label, lo, hi]) => slider(`d.${k}`, label, d[k], lo, hi, 0.05)).join('')
+        + (group === 'Dimensions' ? (({ length, width, height }) => `<p class="dim">Measures ${length.toFixed(1)} long, ${width.toFixed(1)} wide, ${height.toFixed(1)} tall. Overall size also changes toughness, speed and price; the rest is looks only.</p>`)(dimensions(d, ship.radius)) : '')).join('')}
+      <h3>Details</h3>
       ${slider('d.spikes', 'Spines', d.spikes, 0, 3, 1)}${slider('d.plates', 'Armour plating', d.plates, 0, 3, 1)}${slider('d.trim', 'Running lights', d.trim, 0, 1, 1)}
       ${slider('d.turrets', 'Turret fittings', d.turrets, 0, 3, 1)}${slider('d.detail', 'Surface detail', d.detail, 0, 3, 1)}
       <h3>Performance</h3>
@@ -429,7 +512,7 @@ screens.ships = {
     wireFields(root, (key, value, type) => {
       const s = shipSpec;
       const [group, field] = key.includes('.') ? key.split('.') : ['', key];
-      if (group === 'd') s.design[field] = ['hull', 'wings', 'prow', 'fins', 'paint'].includes(field) ? value : +value;
+      if (group === 'd') s.design[field] = ['hull', 'wings', 'wings2', 'prow', 'fins', 'paint', 'tower', 'engineLayout'].includes(field) ? value : +value;
       else if (group === 's') s.systems = cleanSystems(value ? [...(s.systems || []), field] : (s.systems || []).filter((k) => k !== field));
       else if (field === 'hardpoints') s.hardpoints = +value;
       else if (group === 't') s.tune[field] = +value;

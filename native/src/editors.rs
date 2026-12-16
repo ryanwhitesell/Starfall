@@ -123,8 +123,40 @@ pub fn weapon_points(w: &Weapon) -> f64 {
 }
 
 // ---------------------------------------------------------------- ships
-const HULLS: [&str; 10] = ["needle", "blade", "slab", "hexframe", "saucer", "dagger", "hammerhead", "manta", "catamaran", "reaper"];
-const WINGS: [&str; 10] = ["swept", "forward", "delta", "ring", "spikes", "sails", "talons", "scythe", "bat", "none"];
+const HULLS: [&str; 15] = ["needle", "blade", "slab", "hexframe", "saucer", "dagger", "hammerhead", "manta", "catamaran", "reaper", "spindle", "wedge", "orb", "twinboom", "barge"];
+const WINGS: [&str; 15] = ["swept", "forward", "delta", "ring", "spikes", "sails", "talons", "scythe", "bat", "none", "stub", "xwing", "canard", "fans", "booms"];
+const WINGS2: [&str; 15] = ["none", "swept", "forward", "delta", "ring", "spikes", "sails", "talons", "scythe", "bat", "stub", "xwing", "canard", "fans", "booms"];
+const TOWERS: [&str; 5] = ["none", "bridge", "spire", "dome", "array"];
+const LAYOUTS: [&str; 4] = ["row", "stack", "ring", "banks"];
+
+type Field = fn(&mut Design) -> &mut f64;
+/// every size and position setting: group, label, least, most, standard, the value
+const SHAPE: [(&str, &str, f64, f64, f64, Field); 23] = [
+    ("Dimensions", "Overall size", 0.6, 1.6, 1.0, |d| &mut d.size),
+    ("Dimensions", "Length", 0.5, 2.2, 1.0, |d| &mut d.length),
+    ("Dimensions", "Width", 0.4, 2.2, 1.0, |d| &mut d.width),
+    ("Dimensions", "Height", 0.4, 2.2, 1.0, |d| &mut d.height),
+    ("Dimensions", "Nose thickness", 0.3, 2.2, 1.0, |d| &mut d.nose),
+    ("Dimensions", "Tail thickness", 0.3, 2.2, 1.0, |d| &mut d.tail),
+    ("Wings", "Wing span", 0.4, 2.0, 1.0, |d| &mut d.wing_span),
+    ("Wings", "Wing length", 0.4, 2.0, 1.0, |d| &mut d.wing_chord),
+    ("Wings", "Wings forward", -1.5, 1.5, 0.0, |d| &mut d.wing_pos),
+    ("Wings", "Wings up", -0.8, 0.8, 0.0, |d| &mut d.wing_lift),
+    ("Wings", "Sweep back", -0.8, 1.2, 0.0, |d| &mut d.sweep),
+    ("Wings", "Tip angle", -0.6, 0.8, 0.0, |d| &mut d.dihedral),
+    ("Second wings", "Second wing size", 0.3, 1.4, 0.6, |d| &mut d.wing2_size),
+    ("Second wings", "Second wings forward", -1.8, 2.0, 1.2, |d| &mut d.wing2_pos),
+    ("Second wings", "Second wings up", -1.0, 1.0, 0.0, |d| &mut d.wing2_lift),
+    ("Fittings", "Prow size", 0.5, 1.8, 1.0, |d| &mut d.prow_size),
+    ("Fittings", "Fin size", 0.4, 2.0, 1.0, |d| &mut d.fin_size),
+    ("Fittings", "Superstructure size", 0.5, 1.8, 1.0, |d| &mut d.tower_size),
+    ("Fittings", "Superstructure forward", -1.2, 1.8, 0.0, |d| &mut d.tower_pos),
+    ("Side pods", "Pod size", 0.5, 1.8, 1.0, |d| &mut d.pod_size),
+    ("Side pods", "Pod distance", 0.7, 1.6, 1.0, |d| &mut d.pod_spread),
+    ("Engines", "Engine size", 0.5, 1.8, 1.0, |d| &mut d.engine_size),
+    ("Engines", "Engine spacing", 0.4, 1.8, 1.0, |d| &mut d.engine_spread),
+];
+const GROUPS: [&str; 6] = ["Dimensions", "Wings", "Second wings", "Fittings", "Side pods", "Engines"];
 const PROWS: [&str; 6] = ["none", "ram", "mandibles", "lance", "trident", "cannons"];
 const FINS: [&str; 5] = ["none", "dorsal", "twin", "crown", "keel"];
 pub const PAINTS: [(&str, &str, Option<[f32; 3]>); 7] = [("faction", "Faction colours", None), ("obsidian", "Obsidian", Some([0.022, 0.022, 0.03])), ("blood", "Blood red", Some([0.13, 0.012, 0.016])), ("bone", "Bone", Some([0.34, 0.29, 0.2])), ("steel", "Bare steel", Some([0.2, 0.23, 0.27])), ("venom", "Venom green", Some([0.03, 0.1, 0.035])), ("cobalt", "Cobalt", Some([0.022, 0.05, 0.17]))];
@@ -137,22 +169,51 @@ fn clean_systems(list: &[String]) -> Vec<String> {
 const ROLES: [(&str, &str); 5] = [("interceptor", "Fighter"), ("bomber", "Bomber"), ("gunship", "Corvette"), ("frigate", "Frigate"), ("capital", "Capital ship")];
 
 fn clean_design(d: &Design) -> Design {
-    Design {
+    let mut out = Design {
         hull: one_of(&d.hull, &HULLS),
         wings: one_of(&d.wings, &WINGS),
         prow: one_of(&d.prow, &PROWS),
         fins: one_of(&d.fins, &FINS),
         paint: one_of(&d.paint, &PAINTS.map(|p| p.0)),
-        engines: d.engines.clamp(1, 6),
-        engine_size: num(d.engine_size, 0.7, 1.4),
-        length: num(d.length, 0.7, 1.4),
-        width: num(d.width, 0.6, 1.6),
-        height: num(d.height, 0.7, 1.6),
+        wings2: one_of(&d.wings2, &WINGS2),
+        tower: one_of(&d.tower, &TOWERS),
+        engine_layout: one_of(&d.engine_layout, &LAYOUTS),
+        engines: d.engines.clamp(1, 8),
+        pods: d.pods.min(2),
         turrets: d.turrets.min(3),
         detail: d.detail.min(3),
         spikes: d.spikes.min(3),
         plates: d.plates.min(3),
         trim: d.trim.min(1),
+        ..Design::default()
+    };
+    let mut from = d.clone();
+    for (_, _, lo, hi, _, field) in SHAPE {
+        *field(&mut out) = num(*field(&mut from), lo, hi);
+    }
+    out
+}
+
+/// where the engines sit: (across, up) in hull units
+fn engine_spots(layout: &str, n: usize) -> Vec<(f64, f64)> {
+    let rows: [&[f64]; 8] = [&[0.0], &[0.42, -0.42], &[0.0, 0.65, -0.65], &[0.35, -0.35, 1.0, -1.0], &[0.0, 0.45, -0.45, 1.0, -1.0], &[0.28, -0.28, 0.74, -0.74, 1.2, -1.2],
+        &[0.0, 0.42, -0.42, 0.84, -0.84, 1.26, -1.26], &[0.2, -0.2, 0.6, -0.6, 1.0, -1.0, 1.4, -1.4]];
+    let row = rows[n - 1];
+    match layout {
+        "stack" => row.iter().map(|&v| (0.0, v * 0.8)).collect(),
+        "ring" if n > 1 => (0..n).map(|i| {
+            let a = i as f64 / n as f64 * std::f64::consts::TAU + std::f64::consts::FRAC_PI_2;
+            (a.cos() * 0.62, a.sin() * 0.62)
+        }).collect(),
+        "banks" if n > 1 => {
+            let top = n.div_ceil(2);
+            (0..n).map(|i| {
+                let up = i < top;
+                let (k, count) = if up { (i, top) } else { (i - top, n - top) };
+                ((k as f64 - (count as f64 - 1.0) / 2.0) * 0.6, if up { 0.3 } else { -0.3 })
+            }).collect()
+        }
+        _ => row.iter().map(|&v| (v, 0.0)).collect(),
     }
 }
 
@@ -161,27 +222,56 @@ pub fn custom_model(design: &Design, radius: f64, detail: bool) -> Mesh {
     let d = clean_design(design);
     let mut m = Builder::new(detail, radius * 0.16);
     let (l, w, h) = (d.length, d.width, d.height);
-    let part = |m: &mut Builder, name: String| {
-        if let Some(ops) = meshes::models().parts.get(&name) {
-            m.stretched(l, h, w, 0.0, |m| m.replay(ops));
-        }
+    // the whole ship: a thicker or thinner nose and tail, then stretched to its dimensions
+    let whole = |p: [f64; 3]| {
+        let t = (p[0] / 3.0).clamp(-1.0, 1.0);
+        let k = if t > 0.0 { 1.0 + (d.nose - 1.0) * t } else { 1.0 - (d.tail - 1.0) * t };
+        [p[0] * l, p[1] * k * h, p[2] * k * w]
     };
-    part(&mut m, format!("hull_{}", d.hull));
-    part(&mut m, "cockpit".into());
-    // "none" has no part of that name, so it draws nothing
-    part(&mut m, format!("wings_{}", d.wings));
-    part(&mut m, format!("prow_{}", d.prow));
-    part(&mut m, format!("fins_{}", d.fins));
-    part(&mut m, format!("spikes{}", d.spikes));
-    part(&mut m, format!("plates{}", d.plates));
+    // one part: sized about its own anchor point, then moved; wings also sweep and tilt towards their tips
+    let part = |m: &mut Builder, name: String, size: [f64; 3], anchor: [f64; 3], shift: [f64; 3], wing: bool| {
+        // "none" has no part of that name, so it draws nothing
+        let Some(ops) = meshes::models().parts.get(&name) else { return };
+        let map = |p: [f64; 3]| {
+            let mut q = [0, 1, 2].map(|i| (p[i] - anchor[i]) * size[i] + anchor[i] + shift[i]);
+            if wing {
+                let out = (q[2].abs() - 0.4).max(0.0);
+                q[0] -= d.sweep * out;
+                q[1] += d.dihedral * out;
+            }
+            whole(q)
+        };
+        m.shaped(&map, (size[1] * h).min(size[2] * w), |m| m.replay(ops));
+    };
+    let plain = |m: &mut Builder, name: String| part(m, name, [1.0; 3], [0.0; 3], [0.0; 3], false);
+    plain(&mut m, format!("hull_{}", d.hull));
+    plain(&mut m, "cockpit".into());
+    part(&mut m, format!("wings_{}", d.wings), [d.wing_chord, 1.0, d.wing_span], [-0.6, 0.0, 0.0], [d.wing_pos, d.wing_lift, 0.0], true);
+    part(&mut m, format!("wings_{}", d.wings2), [d.wing2_size; 3], [-0.6, 0.0, 0.0], [d.wing2_pos, d.wing2_lift, 0.0], true);
+    part(&mut m, format!("prow_{}", d.prow), [d.prow_size; 3], [1.6, 0.0, 0.0], [0.0; 3], false);
+    part(&mut m, format!("fins_{}", d.fins), [d.fin_size; 3], [-1.5, 0.3, 0.0], [0.0; 3], false);
+    part(&mut m, format!("tower_{}", d.tower), [d.tower_size; 3], [-0.6, 0.35, 0.0], [d.tower_pos, 0.0, 0.0], false);
+    plain(&mut m, format!("spikes{}", d.spikes));
+    plain(&mut m, format!("plates{}", d.plates));
     if d.trim > 0 {
-        part(&mut m, "trim".into());
+        plain(&mut m, "trim".into());
     }
-    let n = (d.engines - 1) as usize;
-    let spots: [&[f64]; 6] = [&[0.0], &[0.42, -0.42], &[0.0, 0.65, -0.65], &[0.35, -0.35, 1.0, -1.0], &[0.0, 0.45, -0.45, 1.0, -1.0], &[0.28, -0.28, 0.74, -0.74, 1.2, -1.2]];
-    let size = [0.42, 0.3, 0.27, 0.23, 0.2, 0.18][n] * d.engine_size;
-    for &z in spots[n] {
-        m.nozzle(-2.15 * l, 0.0, z * w, size, 0.7);
+    // small copies of the hull carried out to the sides
+    for i in 0..d.pods {
+        let i = i as f64;
+        let (k, x, at) = (0.36 * d.pod_size, -0.4 - 0.5 * i, (1.7 + 1.2 * i) * d.pod_spread);
+        for side in [1.0, -1.0] {
+            part(&mut m, format!("hull_{}", d.hull), [k * 1.25, k, k], [0.0; 3], [x, 0.0, at * side], false);
+            m.shaped(&whole, 1.0, |m| m.bx(x, 0.0, at * side / 2.0, 0.3, 0.12, at, 3.0));
+            let p = whole([x - 2.2 * k * 1.25, 0.0, at * side]);
+            m.nozzle(p[0], p[1], p[2], 0.24 * d.pod_size, 0.45);
+        }
+    }
+    let n = d.engines as usize;
+    let size = [0.42, 0.3, 0.27, 0.23, 0.2, 0.18, 0.17, 0.16][n - 1] * d.engine_size;
+    for (z, y) in engine_spots(&d.engine_layout, n) {
+        let p = whole([-2.15, y * d.engine_spread, z * d.engine_spread]);
+        m.nozzle(p[0], p[1], p[2], size, 0.7);
     }
     for i in 0..d.turrets {
         let k = i as f64;
@@ -207,6 +297,19 @@ pub fn custom_model(design: &Design, radius: f64, detail: bool) -> Mesh {
     mesh
 }
 
+/// how long, wide and tall a design comes out
+fn dimensions(design: &Design, radius: f64) -> [f32; 3] {
+    let mesh = custom_model(design, radius, true);
+    let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
+    for v in mesh.data.chunks(7) {
+        for k in 0..3 {
+            lo[k] = lo[k].min(v[k]);
+            hi[k] = hi[k].max(v[k]);
+        }
+    }
+    [hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1]]
+}
+
 #[derive(Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct ShipSpec {
@@ -229,10 +332,25 @@ fn random_design() -> Design {
     };
     let mut any = |list: &[&str]| list[((next() * list.len() as f64) as usize).min(list.len() - 1)].to_string();
     let (hull, wings, prow, fins, paint) = (any(&HULLS), any(&WINGS), any(&PROWS), any(&FINS), any(&PAINTS.map(|p| p.0)));
-    let mut between = |lo: f64, hi: f64| ((lo + next() * (hi - lo)) * 20.0).round() / 20.0;
-    let (engine_size, length, width, height) = (between(0.8, 1.25), between(0.85, 1.25), between(0.8, 1.3), between(0.85, 1.25));
+    let (second, tower, engine_layout) = (any(&WINGS2), any(&TOWERS), any(&LAYOUTS));
     let mut whole = |n: u32| ((next() * n as f64) as u32).min(n - 1);
-    clean_design(&Design { hull, wings, prow, fins, paint, engine_size, length, width, height, engines: 1 + whole(4), turrets: whole(3), detail: 1 + whole(2), spikes: whole(4), plates: whole(4), trim: 1 })
+    let mut d = Design { hull, wings, prow, fins, paint, engine_layout, engines: 1 + whole(4), turrets: whole(3), detail: 1 + whole(2), spikes: whole(4), plates: whole(4), trim: 1, ..Design::default() };
+    if whole(10) < 3 {
+        d.wings2 = second;
+    }
+    if whole(2) == 0 {
+        d.tower = tower;
+    }
+    d.pods = u32::from(whole(4) == 0);
+    // the shape settings stray up to half way to their limits
+    const VARIED: [&str; 15] = ["Length", "Width", "Height", "Nose thickness", "Tail thickness", "Wing span", "Wing length", "Wings forward", "Sweep back", "Tip angle", "Second wing size", "Second wings forward", "Prow size", "Fin size", "Engine size"];
+    for (_, label, lo, hi, def, field) in SHAPE {
+        if VARIED.contains(&label) {
+            let (a, b) = (def + (lo - def) * 0.5, def + (hi - def) * 0.5);
+            *field(&mut d) = ((a + next() * (b - a)) * 20.0).round() / 20.0;
+        }
+    }
+    clean_design(&d)
 }
 
 /// turn a design into the stats the simulation uses; better stats and guns cost more
@@ -251,25 +369,30 @@ pub fn make_ship(data: &Data, spec: &ShipSpec, weapons: &IndexMap<String, Weapon
     for i in 0..hardpoints {
         mounts.push(Mount { weapon: base.weapons[0].weapon.clone(), at: [0.25 * base.radius, 0.1, if i > 0 { -0.5 } else { 0.5 } * base.radius] });
     }
-    let guns: Vec<Mount> = mounts.iter().enumerate().map(|(i, m)| Mount { weapon: spec.guns.get(i).filter(|g| known(g).is_some()).cloned().unwrap_or_else(|| m.weapon.clone()), at: m.at }).collect();
+    // overall size changes toughness, speed and price
+    let size = clean_design(&spec.design).size;
+    let rounded = |v: f64| (v * 1000.0).round() / 1000.0;
+    let (tough, quick, dear) = (rounded(size.powf(1.2)), rounded(size.powf(-0.25)), rounded(size.powf(1.1)));
+    let guns: Vec<Mount> = mounts.iter().enumerate().map(|(i, m)| Mount { weapon: spec.guns.get(i).filter(|g| known(g).is_some()).cloned().unwrap_or_else(|| m.weapon.clone()), at: m.at.map(|v| v * size) }).collect();
     // faction guns are stored without their faction suffix
     let points = |w: &str| known(w).or_else(|| data.weapons.get(&format!("{w}_{faction}"))).map_or(1.0, weapon_points);
     let total: f64 = guns.iter().map(|g| points(&g.weapon)).sum();
     let standard: f64 = base.weapons.iter().map(|g| points(&g.weapon)).sum();
     let equipment: f64 = SYSTEMS.iter().filter(|s| systems.iter().any(|x| x == s.0)).map(|s| s.2).sum();
     let power = (0.4 + 0.6 * (total / standard.max(0.001))) * tune.armor.powf(0.55) * tune.shield.powf(0.45) * tune.speed.powf(0.35) * tune.agility.powf(0.15) * tune.sensors.powf(0.1) * (1.0 + equipment);
-    let k = power.max(0.5);
+    let k = (power * dear).max(0.5);
     let c = base.cost.unwrap_or_default();
     let mut u = base.clone();
     u.name = word(&spec.name, "New ship");
     u.faction = faction;
     u.role = role;
-    u.hull = (base.hull * tune.armor).round();
+    u.radius = (base.radius * size * 100.0).round() / 100.0;
+    u.hull = (base.hull * tune.armor * tough).round();
     u.armor = (base.armor * tune.armor).round();
-    u.shield = (base.shield * tune.shield).round();
-    u.speed = (base.speed * tune.speed * 10.0).round() / 10.0;
-    u.turn = base.turn * tune.speed * tune.agility;
-    u.accel = base.accel * tune.speed * tune.agility;
+    u.shield = (base.shield * tune.shield * tough).round();
+    u.speed = (base.speed * tune.speed * quick * 10.0).round() / 10.0;
+    u.turn = base.turn * tune.speed * tune.agility * quick;
+    u.accel = base.accel * tune.speed * tune.agility * quick;
     u.sight = (base.sight * tune.sensors).round();
     u.systems = systems;
     u.hardpoints = hardpoints;
@@ -653,7 +776,9 @@ impl Editors {
                 m.sim.spawn(0, ty, 0.0, 0.0, 0.0);
                 let radius = m.sim.base[ty].unit.radius;
                 cam.shift = -0.42;
-                let size = radius * 6.0 + 4.0;
+                // long or wide designs need the camera further back
+                let stretch = self.ship.as_ref().map_or(1.0, |s| (s.design.length * 0.8).max(s.design.width * 0.8).max(1.0));
+                let size = radius * 6.0 * stretch + 4.0;
                 match self.framed {
                     // a much bigger or smaller class of ship: same angle, pulled back or moved in to match
                     Some((Preview::Ships, before)) => {
@@ -961,23 +1086,50 @@ impl Editors {
             if ui.button("Random shape").clicked() {
                 *d = random_design();
             }
-            for (label, value, list) in [("Hull", &mut d.hull, &HULLS[..]), ("Wings", &mut d.wings, &WINGS[..]), ("Prow", &mut d.prow, &PROWS[..]), ("Fins", &mut d.fins, &FINS[..])] {
+            let choose = |ui: &mut egui::Ui, label: &str, value: &mut String, list: &[&str]| {
                 egui::ComboBox::from_label(label).selected_text(value.clone()).show_ui(ui, |ui| {
                     for v in list {
                         ui.selectable_value(value, v.to_string(), *v);
                     }
                 });
-            }
+            };
+            choose(ui, "Hull", &mut d.hull, &HULLS);
             egui::ComboBox::from_label("Hull paint").selected_text(PAINTS.iter().find(|p| p.0 == d.paint).map_or("Faction colours", |p| p.1)).show_ui(ui, |ui| {
                 for (id, label, _) in PAINTS {
                     ui.selectable_value(&mut d.paint, id.to_string(), label);
                 }
             });
-            ui.add(egui::Slider::new(&mut d.length, 0.7..=1.4).step_by(0.05).text("Length"));
-            ui.add(egui::Slider::new(&mut d.width, 0.6..=1.6).step_by(0.05).text("Width"));
-            ui.add(egui::Slider::new(&mut d.height, 0.7..=1.6).step_by(0.05).text("Height"));
-            ui.add(egui::Slider::new(&mut d.engines, 1..=6).text("Engines"));
-            ui.add(egui::Slider::new(&mut d.engine_size, 0.7..=1.4).step_by(0.05).text("Engine size"));
+            for group in GROUPS {
+                ui.strong(group);
+                match group {
+                    "Wings" => choose(ui, "Wings", &mut d.wings, &WINGS),
+                    "Second wings" => choose(ui, "Second wings", &mut d.wings2, &WINGS2),
+                    "Fittings" => {
+                        choose(ui, "Prow", &mut d.prow, &PROWS);
+                        choose(ui, "Fins", &mut d.fins, &FINS);
+                        choose(ui, "Superstructure", &mut d.tower, &TOWERS);
+                    }
+                    "Side pods" => {
+                        ui.add(egui::Slider::new(&mut d.pods, 0..=2).text("Pod pairs"));
+                    }
+                    "Engines" => {
+                        choose(ui, "Engine layout", &mut d.engine_layout, &LAYOUTS);
+                        ui.add(egui::Slider::new(&mut d.engines, 1..=8).text("Engines"));
+                    }
+                    _ => {}
+                }
+                for (of, label, lo, hi, _, field) in SHAPE {
+                    if of == group {
+                        ui.add(egui::Slider::new(field(d), lo..=hi).step_by(0.05).text(label));
+                    }
+                }
+                if group == "Dimensions" {
+                    let radius = data.factions.get(&spec.faction).and_then(|f| ROLES.iter().position(|r| r.0 == spec.role).map(|i| data.ships[&f.units[i]].radius)).unwrap_or(2.0);
+                    let [length, width, height] = dimensions(d, radius * d.size);
+                    ui.label(RichText::new(format!("Measures {length:.1} long, {width:.1} wide, {height:.1} tall. Overall size also changes toughness, speed and price; the rest is looks only.")).small().weak());
+                }
+            }
+            ui.strong("Details");
             ui.add(egui::Slider::new(&mut d.spikes, 0..=3).text("Spines"));
             ui.add(egui::Slider::new(&mut d.plates, 0..=3).text("Armour plating"));
             ui.add(egui::Slider::new(&mut d.trim, 0..=1).text("Running lights"));

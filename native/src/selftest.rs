@@ -155,6 +155,12 @@ fn custom(data: &Rc<Data>, store: &Store, failures: &mut Vec<String>) {
         sim.step(&[]);
     }
     check(sim.ships.iter().all(|s| s.x.is_finite() && s.hull.is_finite()), "a custom ship fights without breaking the simulation", failures);
+    let mut huge = ShipSpec { name: "Huge".into(), faction: "dominion".into(), role: "capital".into(), ..ShipSpec::default() };
+    huge.design = crate::data::Design { size: 99.0, length: 99.0, width: 99.0, sweep: 99.0, engines: 99, pods: 99, wings2: "xwing".into(), tower: "spire".into(), engine_layout: "ring".into(), ..Default::default() };
+    let big = make_ship(data, &huge, &Default::default());
+    let usual = make_ship(data, &ShipSpec { faction: "dominion".into(), role: "capital".into(), ..ShipSpec::default() }, &Default::default());
+    let mesh = crate::editors::custom_model(big.design.as_ref().unwrap(), big.radius, true);
+    check(big.radius <= usual.radius * 1.61 && big.hull > usual.hull && mesh.data.iter().all(|v| v.is_finite()), "the largest possible design stays within limits", failures);
     let map = clean_map(&data.maps["maelstrom"]);
     check(map.starts.len() == 8 && map.nodes.len() == data.maps["maelstrom"].nodes.len(), "a built-in map survives cleaning", failures);
     let _ = Editors::new(data.clone(), store.clone());

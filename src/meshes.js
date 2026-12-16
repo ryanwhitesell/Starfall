@@ -221,7 +221,27 @@ function builder(detail = true, tiny = 0) {
       e[0] *= sx; e[1] = e[1] * sy + dy; e[2] *= sz; e[3] *= Math.min(sy, sz);
     }
   };
-  return { detail, out, engines, tri, quad, loft, plate, wings, box, lathe, torus, nozzle, turret, spike, greeble, antenna, fine, armor, blade, blades, fin, gun, stretched, done: () => new Float32Array(out) };
+  // draw something, then move every point of it through `map` (normals are worked out again)
+  const shaped = (map, grow, draw) => {
+    const from = out.length, first = engines.length;
+    draw();
+    for (let i = from; i < out.length; i += 21) {
+      const p = [0, 7, 14].map((o) => map([out[i + o], out[i + o + 1], out[i + o + 2]]));
+      const [a, b, c] = p;
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      for (let k = 0; k < 3; k++) {
+        const o = i + k * 7;
+        out[o] = p[k][0]; out[o + 1] = p[k][1]; out[o + 2] = p[k][2];
+        out[o + 3] = nx / l; out[o + 4] = ny / l; out[o + 5] = nz / l;
+      }
+    }
+    for (let i = first; i < engines.length; i++) {
+      const e = engines[i], p = map([e[0], e[1], e[2]]);
+      e[0] = p[0]; e[1] = p[1]; e[2] = p[2]; e[3] *= grow;
+    }
+  };
+  return { detail, out, engines, shaped, tri, quad, loft, plate, wings, box, lathe, torus, nozzle, turret, spike, greeble, antenna, fine, armor, blade, blades, fin, gun, stretched, done: () => new Float32Array(out) };
 }
 
 // shapes shared by several hulls
@@ -1197,6 +1217,82 @@ const PARTS = {
     }
   },
 };
+
+// more shapes for the ship builder
+Object.assign(PARTS, {
+  hull_spindle(m) {
+    m.loft([[-2.4, 0.12, 0.12], [-1.4, 0.55, 0.55], [0.2, 0.3, 0.3], [1.6, 0.42, 0.42], [3.4, 0.02, 0.02]], 8, 0);
+    m.torus(0.4, 0, 0, 0.6, 0.08, 3, 16, 'x');
+  },
+  hull_wedge(m) {
+    m.armor([[-2.0, 1.4, 0.42, 0.3], [-0.6, 0.95, 0.36, 0.26], [1.2, 0.5, 0.26, 0.2], [3.0, 0.03, 0.04, 0.03]], 0);
+    m.armor([[-1.6, 0.5, 0.5, 0.02, 0.2], [0.2, 0.3, 0.4, 0.02, 0.2], [1.2, 0.03, 0.03, 0.01, 0.12]], 3);
+  },
+  hull_orb(m) {
+    m.lathe([[0.2, -0.95], [0.75, -0.7], [1.05, -0.2], [1.05, 0.2], [0.75, 0.7], [0.2, 0.95]], 0, { n: 12 });
+    m.torus(0, 0, 0, 1.2, 0.1, 3, 24);
+    m.armor([[0.7, 0.35, 0.25, 0.25], [2.4, 0.03, 0.03, 0.03]], 0);
+    m.armor([[-2.0, 0.45, 0.35, 0.3], [-0.7, 0.45, 0.35, 0.3]], 3);
+  },
+  hull_twinboom(m) {
+    m.armor([[-1.0, 0.5, 0.4, 0.3], [0.6, 0.55, 0.45, 0.3], [2.4, 0.03, 0.03, 0.02]], 0);
+    for (const z of [1.05, -1.05]) {
+      m.armor([[-2.6, 0.2, 0.24, 0.2], [-0.4, 0.3, 0.3, 0.24], [1.0, 0.03, 0.03, 0.02]], 0, { cz: z });
+      m.box(-0.5, 0, z / 2, 0.5, 0.16, 1.0, 3);
+    }
+  },
+  hull_barge(m) {
+    m.armor([[-2.2, 0.7, 0.3, 0.55], [2.0, 0.7, 0.3, 0.55], [2.7, 0.45, 0.2, 0.3]], 0);
+    for (let i = 0; i < 4; i++) m.box(-1.6 + i * 1.0, 0.4, 0, 0.72, 0.34, 1.05, i % 2 ? 1 : 3);
+  },
+  wings_stub(m) {
+    m.blades([[0.5, 0.4], [0.1, 1.4], [-1.1, 1.4], [-1.5, 0.4]], 0, 0.3, 0);
+    m.blades([[0.1, 1.15], [0.0, 1.4], [-1.1, 1.4], [-1.05, 1.15]], 0.04, 0.16, 1);
+  },
+  wings_xwing(m) {
+    for (const up of [1, -1]) for (const side of [1, -1]) {
+      m.spike([-1.0, 0.1 * up, 0.4 * side], [-1.2, 1.5 * up, 1.9 * side], 0.24, 0);
+      m.spike([-0.4, 0.8 * up, 1.1 * side], [-1.9, 1.5 * up, 1.9 * side], 0.14, 0);
+      m.gun(0.2, 1.5 * up, 1.9 * side, 1.5, 0.08);
+    }
+  },
+  wings_canard(m) {
+    m.blades([[1.9, 0.3], [1.1, 1.3], [0.7, 1.3], [0.9, 0.3]], 0.05, 0.14, 0);
+    m.blades([[-0.7, 0.4], [-1.6, 2.2], [-2.2, 2.2], [-1.9, 0.4]], 0, 0.22, 0);
+    m.blades([[-1.55, 1.9], [-1.65, 2.2], [-2.2, 2.2], [-2.1, 1.9]], 0.04, 0.14, 1);
+  },
+  wings_fans(m) {
+    for (let i = 0; i < 3; i++) m.blades([[0.3 - i * 0.6, 0.4], [-0.2 - i * 0.8, 2.6 - i * 0.45], [-0.6 - i * 0.8, 2.5 - i * 0.45], [-0.2 - i * 0.6, 0.4]], 0.1 - i * 0.12, 0.14, i === 1 ? 1 : 0);
+  },
+  wings_booms(m) {
+    for (const z of [1, -1]) {
+      m.box(-0.5, 0, z * 1.1, 0.4, 0.14, 1.6, 3);
+      m.armor([[-1.8, 0.2, 0.2, 0.2], [0.4, 0.26, 0.26, 0.24], [1.6, 0.03, 0.03, 0.02]], 0, { cz: z * 2.0 });
+      m.box(-0.4, 0.27, z * 2.0, 1.1, 0.04, 0.1, 1);
+      m.gun(2.4, -0.1, z * 2.0, 1.4, 0.08);
+    }
+  },
+  tower_bridge(m) {
+    m.armor([[-1.3, 0.35, 0.4, 0.02], [-0.5, 0.3, 0.45, 0.02], [0.1, 0.12, 0.15, 0.02]], 0, { cy: 0.4 });
+    m.box(-0.35, 0.78, 0, 0.3, 0.1, 0.5, 5);
+  },
+  tower_spire(m) {
+    m.spike([-0.6, 0.3, 0], [-1.1, 2.0, 0], 0.3, 0);
+    m.spike([-0.2, 0.3, 0], [-0.4, 1.2, 0], 0.18, 3);
+    m.box(-1.1, 2.0, 0, 0.12, 0.12, 0.12, 4);
+  },
+  tower_dome(m) {
+    m.lathe([[0.62, 0.35], [0.58, 0.55], [0.4, 0.82], [0.1, 0.95]], 5, { x: -0.5, n: 12 });
+    m.torus(-0.5, 0.5, 0, 0.66, 0.07, 3, 20);
+  },
+  tower_array(m) {
+    for (const z of [-0.45, 0, 0.45]) {
+      m.box(-0.8, 0.75, z, 0.08, 0.8, 0.08, 3);
+      m.box(-0.8, 1.15, z, 0.3, 0.08, 0.2, 4);
+    }
+    m.box(-0.8, 0.95, 0, 0.1, 0.06, 1.0, 3);
+  },
+});
 
 // add-on parts that show a ship's upgrade tier; sized for a radius of 2
 const KITS = {

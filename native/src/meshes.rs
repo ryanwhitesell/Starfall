@@ -430,6 +430,30 @@ impl Builder {
         self.bx(x, y, z, len * 0.04, r * 0.8, r * 0.8, 4.0);
     }
 
+    /// draw something, then move every point of it through `map` (normals are worked out again)
+    pub fn shaped(&mut self, map: &dyn Fn(V) -> V, grow: f64, draw: impl FnOnce(&mut Builder)) {
+        let (from, engines) = (self.out.len(), self.engines.len());
+        draw(self);
+        for tri in self.out[from..].chunks_mut(21) {
+            let p = [0, 7, 14].map(|o| map([tri[o] as f64, tri[o + 1] as f64, tri[o + 2] as f64]));
+            let [a, b, c] = p;
+            let (ux, uy, uz) = (b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+            let (vx, vy, vz) = (c[0] - a[0], c[1] - a[1], c[2] - a[2]);
+            let (nx, ny, nz) = (uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+            let l = (nx * nx + ny * ny + nz * nz).sqrt();
+            let l = if l == 0.0 { 1.0 } else { l };
+            for k in 0..3 {
+                let v = &mut tri[k * 7..k * 7 + 6];
+                v.copy_from_slice(&[p[k][0] as f32, p[k][1] as f32, p[k][2] as f32, (nx / l) as f32, (ny / l) as f32, (nz / l) as f32]);
+            }
+        }
+        for e in &mut self.engines[engines..] {
+            let p = map([e[0], e[1], e[2]]);
+            (e[0], e[1], e[2]) = (p[0], p[1], p[2]);
+            e[3] *= grow;
+        }
+    }
+
     /// draw something, then stretch what was drawn
     pub fn stretched(&mut self, sx: f64, sy: f64, sz: f64, dy: f64, draw: impl FnOnce(&mut Builder)) {
         let (from, engines) = (self.out.len(), self.engines.len());
