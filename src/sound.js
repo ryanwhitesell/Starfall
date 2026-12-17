@@ -290,15 +290,15 @@ function createSound() {
     for (const [k, amp, life] of parts) {
       const fk = f * k * (1 + 0.0004 * k * k);
       if (fk > 7500) break;
-      M({ wave: 'sine', from: fk, dur: Math.max(0.5, ring * life), gain: 0.085 * vel * amp, delay, attack: 0.004, pan, wet: 0.35 });
+      M({ wave: 'sine', from: fk, dur: Math.max(0.5, ring * life), gain: 0.105 * vel * amp, delay, attack: 0.004, pan, wet: 0.35 });
     }
     // a second string, a hair out of tune, gives the note its shimmer
-    M({ wave: 'sine', from: f * 1.0009, dur: ring * 0.9, gain: 0.04 * vel, delay, attack: 0.004, pan, wet: 0.35 });
+    M({ wave: 'sine', from: f * 1.0009, dur: ring * 0.9, gain: 0.05 * vel, delay, attack: 0.004, pan, wet: 0.35 });
     M({ wave: 'noise', dur: 0.03, gain: 0.03 * vel, delay, filter: 'lowpass', cutoff: 2600, pan });
   }
   // a bowed string: two slightly detuned saws through a filter, a slow swell and vibrato
   function violin(n, dur, delay, gain = 0.03, { vibrato = true, attack = 0.2, pan = 0.15 } = {}) {
-    const f = hz(n), cut = Math.min(7000, f * 3.4);
+    const f = hz(n), cut = Math.min(8000, f * 4.6);
     for (const cents of [-5, 5]) M({ wave: 'sawtooth', from: f * 2 ** (cents / 1200), dur, gain, delay, attack, rel: Math.min(0.5, dur * 0.4), filter: 'lowpass', cutoff: cut * 0.8, cutoffTo: cut, q: 0.8, vib: vibrato ? [5.4, 20, 0.35] : null, pan, wet: 0.5 });
     M({ wave: 'noise', dur: Math.min(0.12, dur), gain: gain * 0.5, delay, attack: 0.03, filter: 'bandpass', cutoff: Math.min(5000, f * 5), q: 1.5, pan, wet: 0.2 });
   }
@@ -314,9 +314,11 @@ function createSound() {
     const hot = G.started && sound.heat > 0.25, fierce = G.started && sound.heat > 0.6;
     // the first time round is quiet; the second, or a battle, brings in the whole band
     const full = loop >= 1 || hot;
+    // the piano's lowest note: an octave down where that is still a note, not just a rumble
+    const low = chord[0] >= 46 ? chord[0] - 12 : chord[0];
     if (step === 0) {
       for (const n of chord) for (const detune of [-0.07, 0.07]) M({ wave: 'sawtooth', from: hz(n + detune), dur: beat * 9, gain: 0.014, delay, attack: 1.8, rel: 3, filter: 'lowpass', cutoff: 420, cutoffTo: hot ? 1100 : 700, wet: 0.3 });
-      M({ wave: 'sine', from: hz(chord[0] - 12), dur: beat * 8, gain: 0.13, delay, attack: 0.4 });
+      M({ wave: 'sine', from: hz(chord[0] - 12), dur: beat * 8, gain: 0.09, delay, attack: 0.4 });
       if (full) cello(chord[0], beat * 8, delay);
     }
     // piano
@@ -328,19 +330,19 @@ function createSound() {
         const k = order[(b * 2 + half) % 8], n = chord[k] + (k > 1 ? 12 : 0);
         piano(n, (half === 0 && step % 4 === 0 ? 0.8 : 0.5) * (full ? 1 : 0.75), 1.4, delay + beat * 0.5 * half, pan(n));
       }
-      if (step === 0) piano(chord[0] - 12, 0.8, 3, delay, -0.3);
+      if (step === 0) piano(low, 0.8, 3, delay, -0.3);
     }
     if (p === 3 && (step === 0 || step === 4)) {
-      [chord[0] - 12, chord[1], chord[2], chord[3]].forEach((n, i) => piano(n, 0.7 - i * 0.05, 4.5, delay + i * 0.045, pan(n)));
+      [low, chord[1], chord[2], chord[3]].forEach((n, i) => piano(n, 0.7 - i * 0.05, 4.5, delay + i * 0.045, pan(n)));
       if (step === 4 && R() < 0.7) { const n = chord[3] + 12; piano(n, 0.5, 3, delay + beat * 1.5, pan(n)); }
     }
     if (p === 3 && (step === 2 || step === 6) && R() < (full ? 0.6 : 0.35)) { const n = chord[1 + ((R() * 3) | 0)] + 12; piano(n, 0.45, 2.5, delay, pan(n)); }
-    if (p === 4 && (full || hot)) { for (const n of [chord[0] - 12, chord[0]]) piano(n, step === 0 ? 0.85 : 0.5, 0.9, delay, -0.2); }
+    if (p === 4 && (full || hot)) { for (const n of [low, low + 12]) piano(n, step === 0 ? 0.85 : 0.5, 0.9, delay, -0.2); }
     // violin
     const v = T.violin;
     if (v === 1 && (step === 0 || step === 4) && R() < (full ? 0.8 : 0.4)) {
       comp.long = inRange(chord[pick([1, 2, 3])] + 24, 67, 86);
-      violin(comp.long, beat * (step === 0 ? 7.5 : 3.7), delay, 0.028);
+      violin(comp.long, beat * (step === 0 ? 7.5 : 3.7), delay, 0.038);
     }
     if (v === 2 && (full || R() < 0.4) && step === 0) {
       // a phrase for this chord: land on a chord tone, then move by step through the key
@@ -358,22 +360,22 @@ function createSound() {
           if (n < 66) n += 12; else if (n > 86) n -= 12;
         }
         comp.pitch = n;
-        violin(n, len * beat * 0.96, delay + at * beat, 0.03 + (full ? 0.004 : 0));
+        violin(n, len * beat * 0.96, delay + at * beat, 0.04 + (full ? 0.005 : 0));
       });
     }
     if (v === 3 && full) {
       const seq = [0, 2, 1, 2];
-      for (const half of [0, 1]) violin(chord[seq[(b * 2 + half) % 4]] + 12 + (fierce && half ? 12 : 0), beat * 0.4, delay + beat * 0.5 * half, 0.02, { vibrato: false, attack: 0.02, pan: -0.15 });
+      for (const half of [0, 1]) violin(chord[seq[(b * 2 + half) % 4]] + 12 + (fierce && half ? 12 : 0), beat * 0.4, delay + beat * 0.5 * half, 0.03, { vibrato: false, attack: 0.02, pan: -0.15 });
     }
     // the glassy bell line of the first piece
     if (T.bells && step % 2 === 1 && R() < (hot ? 0.75 : 0.35)) M({ wave: 'triangle', from: hz(chord[1 + ((R() * 3) | 0)] + 12), dur: 1.1, gain: 0.035, delay, send: true, wet: 0.3 });
     // percussion: a heartbeat in battle, and deep drums when it gets fierce
     if (hot || T.drums) {
       const level = hot ? 1 : 0.5;
-      if (step % 2 === 0) M({ wave: 'sine', from: 120, to: 40, dur: 0.22, gain: 0.2 * level, delay });
+      if (step % 2 === 0) M({ wave: 'sine', from: 120, to: 40, dur: 0.22, gain: 0.12 * level, delay });
       for (const half of [0, 0.5]) M({ wave: 'noise', dur: 0.04, gain: (half ? 0.02 : 0.035) * level, delay: delay + beat * half, filter: 'highpass', cutoff: 6000 });
       if (fierce) {
-        if (step === 0 || step === 3 || step === 6) M({ wave: 'sine', from: 95, to: 42, dur: 0.6, gain: 0.26, delay, wet: 0.4 });
+        if (step === 0 || step === 3 || step === 6) M({ wave: 'sine', from: 95, to: 42, dur: 0.6, gain: 0.17, delay, wet: 0.4 });
         if (step === 2 || step === 6) M({ wave: 'noise', dur: 0.18, gain: 0.05, delay, filter: 'bandpass', cutoff: 1700, q: 0.9, wet: 0.35 });
         M({ wave: 'square', from: hz(chord[0]), dur: beat * 0.4, gain: 0.025, delay: delay + beat * 0.5, filter: 'lowpass', cutoff: 700 });
       }

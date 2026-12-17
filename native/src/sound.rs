@@ -671,18 +671,18 @@ fn piano(out: &mut Vec<Voice>, n: i32, vel: f32, len: f32, delay: f32, pan: f32)
         if fk > 7500.0 {
             break;
         }
-        out.push(music_voice(Voice { from: fk, to: fk, dur: (ring * life).max(0.5), gain: 0.085 * vel * amp, delay, attack: 0.004, pan, wet: 0.35, ..VOICE }));
+        out.push(music_voice(Voice { from: fk, to: fk, dur: (ring * life).max(0.5), gain: 0.105 * vel * amp, delay, attack: 0.004, pan, wet: 0.35, ..VOICE }));
     }
     // a second string, a hair out of tune, gives the note its shimmer
     let f2 = f * 1.0009;
-    out.push(music_voice(Voice { from: f2, to: f2, dur: ring * 0.9, gain: 0.04 * vel, delay, attack: 0.004, pan, wet: 0.35, ..VOICE }));
+    out.push(music_voice(Voice { from: f2, to: f2, dur: ring * 0.9, gain: 0.05 * vel, delay, attack: 0.004, pan, wet: 0.35, ..VOICE }));
     out.push(music_voice(Voice { wave: Wave::Noise, dur: 0.03, gain: 0.03 * vel, delay, filter: Filter::Low, cutoff: 2600.0, cutoff_to: 2600.0, pan, ..VOICE }));
 }
 
 /// a bowed string: two slightly detuned saws through a filter, a slow swell and vibrato
 fn violin(out: &mut Vec<Voice>, n: i32, dur: f32, delay: f32, gain: f32, vibrato: bool, attack: f32, pan: f32) {
     let f = hz(n as f64);
-    let cut = (f * 3.4).min(7000.0);
+    let cut = (f * 4.6).min(8000.0);
     for cents in [-5.0f32, 5.0] {
         let fc = f * (cents / 1200.0).exp2();
         out.push(music_voice(Voice { wave: Wave::Saw, from: fc, to: fc, dur, gain, delay, attack, rel: (dur * 0.4).min(0.5), filter: Filter::Low, cutoff: cut * 0.8, cutoff_to: cut, q: 0.8, vib_rate: 5.4, vib_cents: if vibrato { 20.0 } else { 0.0 }, vib_delay: 0.35, pan, wet: 0.5, ..VOICE }));
@@ -772,6 +772,8 @@ impl Composer {
         let fierce = started && heat > 0.6;
         // the first time round is quiet; the second, or a battle, brings in the whole band
         let full = lap >= 1 || hot;
+        // the piano's lowest note: an octave down where that is still a note, not just a rumble
+        let low = if chord[0] >= 46 { chord[0] - 12 } else { chord[0] };
         let mut dice = Dice(rand);
         let pan = |n: i32| ((n - 60) as f32 / 40.0).clamp(-0.5, 0.5);
         let plain = VOICE;
@@ -783,7 +785,7 @@ impl Composer {
                 }
             }
             let f = hz(chord[0] as f64 - 12.0);
-            out.push(music_voice(Voice { from: f, to: f, dur: beat * 8.0, gain: 0.13, delay, attack: 0.4, ..plain }));
+            out.push(music_voice(Voice { from: f, to: f, dur: beat * 8.0, gain: 0.09, delay, attack: 0.4, ..plain }));
             if full {
                 cello(out, chord[0], beat * 8.0, delay);
             }
@@ -805,12 +807,12 @@ impl Composer {
                     piano(out, n, vel, 1.4, delay + beat * 0.5 * half as f32, pan(n));
                 }
                 if step == 0 {
-                    piano(out, chord[0] - 12, 0.8, 3.0, delay, -0.3);
+                    piano(out, low, 0.8, 3.0, delay, -0.3);
                 }
             }
             3 => {
                 if step == 0 || step == 4 {
-                    for (i, n) in [chord[0] - 12, chord[1], chord[2], chord[3]].into_iter().enumerate() {
+                    for (i, n) in [low, chord[1], chord[2], chord[3]].into_iter().enumerate() {
                         piano(out, n, 0.7 - i as f32 * 0.05, 4.5, delay + i as f32 * 0.045, pan(n));
                     }
                     if step == 4 && dice.chance(0.7) {
@@ -825,7 +827,7 @@ impl Composer {
             }
             4 => {
                 if full || hot {
-                    for n in [chord[0] - 12, chord[0]] {
+                    for n in [low, low + 12] {
                         piano(out, n, if step == 0 { 0.85 } else { 0.5 }, 0.9, delay, -0.2);
                     }
                 }
@@ -837,7 +839,7 @@ impl Composer {
             1 => {
                 if (step == 0 || step == 4) && dice.chance(if full { 0.8 } else { 0.4 }) {
                     let n = in_range(chord[1 + dice.pick(3)] + 24, 67, 86);
-                    violin(out, n, beat * if step == 0 { 7.5 } else { 3.7 }, delay, 0.028, true, 0.2, 0.15);
+                    violin(out, n, beat * if step == 0 { 7.5 } else { 3.7 }, delay, 0.038, true, 0.2, 0.15);
                 }
             }
             2 => {
@@ -863,7 +865,7 @@ impl Composer {
                             n
                         };
                         self.pitch = n;
-                        violin(out, n, len as f32 * beat * 0.96, delay + at as f32 * beat, 0.03 + if full { 0.004 } else { 0.0 }, true, 0.2, 0.15);
+                        violin(out, n, len as f32 * beat * 0.96, delay + at as f32 * beat, 0.04 + if full { 0.005 } else { 0.0 }, true, 0.2, 0.15);
                     }
                 }
             }
@@ -872,7 +874,7 @@ impl Composer {
                     let seq = [0usize, 2, 1, 2];
                     for half in 0..2 {
                         let n = chord[seq[(b * 2 + half) % 4]] + 12 + if fierce && half == 1 { 12 } else { 0 };
-                        violin(out, n, beat * 0.4, delay + beat * 0.5 * half as f32, 0.02, false, 0.02, -0.15);
+                        violin(out, n, beat * 0.4, delay + beat * 0.5 * half as f32, 0.03, false, 0.02, -0.15);
                     }
                 }
             }
@@ -887,14 +889,14 @@ impl Composer {
         if hot || tr.drums {
             let level = if hot { 1.0 } else { 0.5 };
             if step % 2 == 0 {
-                out.push(music_voice(Voice { from: 120.0, to: 40.0, dur: 0.22, gain: 0.2 * level, delay, ..plain }));
+                out.push(music_voice(Voice { from: 120.0, to: 40.0, dur: 0.22, gain: 0.12 * level, delay, ..plain }));
             }
             for half in [0.0f32, 0.5] {
                 out.push(music_voice(Voice { wave: Wave::Noise, dur: 0.04, gain: if half > 0.0 { 0.02 } else { 0.035 } * level, delay: delay + beat * half, filter: Filter::High, cutoff: 6000.0, cutoff_to: 6000.0, ..plain }));
             }
             if fierce {
                 if step == 0 || step == 3 || step == 6 {
-                    out.push(music_voice(Voice { from: 95.0, to: 42.0, dur: 0.6, gain: 0.26, delay, wet: 0.4, ..plain }));
+                    out.push(music_voice(Voice { from: 95.0, to: 42.0, dur: 0.6, gain: 0.17, delay, wet: 0.4, ..plain }));
                 }
                 if step == 2 || step == 6 {
                     out.push(music_voice(Voice { wave: Wave::Noise, dur: 0.18, gain: 0.05, delay, filter: Filter::Band, cutoff: 1700.0, cutoff_to: 1700.0, q: 0.9, wet: 0.35, ..plain }));
