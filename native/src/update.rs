@@ -14,7 +14,7 @@ const RELEASE: &str = "https://github.com/ryanwhitesell/Starfall/releases/downlo
 /// the commit this copy was built from; unset in ordinary developer builds
 const COMMIT: Option<&str> = option_env!("STARFALL_COMMIT");
 /// the program in the release, and the pages that sit beside it
-const PROGRAM: &str = "starfall-windows.exe";
+const PROGRAM: &str = if cfg!(windows) { "starfall-windows.exe" } else { "starfall-linux" };
 const PAGES: [&str; 2] = ["starfall.html", "starfall-designer.html"];
 
 #[derive(Deserialize, Clone)]
@@ -94,6 +94,12 @@ pub fn install(manifest: &Manifest, exe: &Path) -> Result<(), String> {
         let got: String = Sha256::digest(&bytes).iter().map(|b| format!("{b:02x}")).collect();
         if !got.eq_ignore_ascii_case(wanted) {
             return Err("a download did not match; a new version may be publishing, so try again in a few minutes".into());
+        }
+        // a program has to be allowed to run
+        #[cfg(unix)]
+        if *name == PROGRAM {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&new, std::fs::Permissions::from_mode(0o755)).map_err(|e| format!("cannot make the new program runnable: {e}"))?;
         }
         Ok(())
     });
@@ -184,9 +190,7 @@ impl Updater {
             let version = COMMIT.map_or("a developer build", |c| c.get(..7).unwrap_or(c));
             ui.label(RichText::new(format!("This copy: {version}")).color(dim));
             ui.add_space(8.0);
-            if !cfg!(windows) {
-                ui.label("On Linux, run git pull and then scripts/install-linux.sh again.");
-            } else {
+            {
                 match &self.state {
                     State::Idle => {
                         ui.label("Looks on GitHub for a newer version. Your saved ships, weapons, maps and settings are kept.");
