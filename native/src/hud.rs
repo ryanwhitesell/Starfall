@@ -283,6 +283,9 @@ fn command_bar(ctx: &egui::Context, m: &mut Match, cam: &mut Camera, input: &Hud
     let inner = BAR - 18.0;
     let card = if !m.sim.war || !m.sim.players[m.me].alive { 0.0 } else { CARD.min(width - inner - 40.0).max(300.0) };
     egui::Area::new(egui::Id::new("bar")).fixed_pos(pos2(0.0, corner.y - BAR)).constrain(false).show(ctx, |ui| {
+        // the bar is drawn in its own units, so below 100% it is wider than the screen is in those units:
+        // the usual clip to the screen would cut off its right end
+        ui.set_clip_rect(egui::Rect::from_min_max(pos2(-8.0, corner.y - BAR - 8.0), pos2(width + 8.0, corner.y + BAR)));
         frame().show(ui, |ui| {
             ui.set_width(width - 14.0);
             ui.set_height(BAR - 14.0);
