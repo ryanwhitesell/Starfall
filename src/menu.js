@@ -63,10 +63,19 @@ const customContent = () => store.get('custom', { ships: {}, weapons: {} });
 function defaultSlots(map, old) {
   return map.starts.map((_, i) => old?.[i] || { control: i === 0 ? 'human' : 'ai', level: 'normal', faction: FACTION_IDS()[i % 3], team: i, color: i });
 }
+// the match rules offered on the setup screen: [setting, label, choices, what follows the number]
+const RULE_ROWS = [
+  ['alloy', 'Starting Alloy', [0, 300, 600, 1000, 2000, 5000, 10000], ''], ['flux', 'Starting Flux', [0, 150, 500, 1000, 2500, 5000], ''], ['data', 'Starting Data', [0, 100, 500, 1000, 2500], ''],
+  ['income', 'Income', [50, 75, 100, 150, 200, 300, 400], '%'], ['richness', 'Resource fields hold', [50, 100, 150, 200, 300, 400], '%'],
+  ['build', 'Build speed', [50, 100, 150, 200, 300, 400], '%'], ['research', 'Research speed', [50, 100, 150, 200, 300, 400], '%'],
+  ['squads', 'Starting squads', [1, 2, 3, 4, 5, 6], ''], ['tier', 'Starting upgrades', [0, 1, 2, 3], 'tier'],
+];
+const STANDARD_RULES = { alloy: 600, flux: 150, data: 0, income: 100, richness: 100, build: 100, research: 100, squads: 1, tier: 0 };
+const BONUSES = [50, 75, 100, 125, 150, 200];
 const draft = (mode) => {
   const saved = store.get(`setup.${mode}`, null);
   const map = saved && allMaps()[saved.map] ? saved.map : 'duel';
-  return { mode, map, cap: saved?.cap || 100, slots: defaultSlots(allMaps()[map], saved?.slots) };
+  return { mode, map, cap: saved?.cap || 100, slots: defaultSlots(allMaps()[map], saved?.slots), rules: { ...STANDARD_RULES, ...saved?.rules }, rulesOpen: true };
 };
 
 function factionCard(id) {
@@ -88,7 +97,8 @@ function slotRows(d, online) {
     return `<tr><td style="color:${PLAYER_COLORS[s.color].css}">■ ${PLAYER_COLORS[s.color].name}</td><td>${who}</td>
       <td><select data-slot="${i}" data-field="faction">${FACTION_IDS().map((f) => option(f, DATA.factions[f].name, s.faction)).join('')}</select></td>
       <td><select data-slot="${i}" data-field="sub">${subOptions(s.faction, s.sub)}</select></td>
-      <td><select data-slot="${i}" data-field="team">${d.slots.map((_, t) => option(t, `Team ${t + 1}`, s.team)).join('')}</select></td></tr>`;
+      <td><select data-slot="${i}" data-field="team">${d.slots.map((_, t) => option(t, `Team ${t + 1}`, s.team)).join('')}</select></td>
+      ${d.mode === 'fleet' ? '' : `<td><select data-slot="${i}" data-field="bonus" title="Handicap: scales this player's starting resources and income">${BONUSES.map((v) => option(v, `${v}% resources`, s.bonus || 100)).join('')}</select></td>`}</tr>`;
   }).join('');
 }
 
@@ -99,18 +109,35 @@ function setupForm(d, online) {
       <label>Map <select data-field="map">${Object.entries(maps).map(([id, m]) => option(id, `${esc(m.name)}`, d.map)).join('')}</select></label>
       <label>Unit cap per player <select data-field="cap">${CAPS.map(([v, l]) => option(v, l, d.cap)).join('')}</select></label>
     </div>
-    <table class="slots">${slotRows(d, online)}</table>`;
+    <table class="slots">${slotRows(d, online)}</table>${d.mode === 'fleet' ? '' : rulesForm(d)}`;
+}
+
+// starting resources, speeds and so on; the details tag keeps its place while the screen redraws
+function rulesForm(d) {
+  const label = (v, unit) => (unit === 'tier' ? TIER_NAMES[v] : `${v}${unit}`);
+  return `<details class="fleet" id="rules" ${d.rulesOpen ? 'open' : ''}><summary><b>Match rules</b> <span class="dim">${JSON.stringify(d.rules) === JSON.stringify(STANDARD_RULES) ? 'standard' : 'changed'}</span></summary>
+    <div class="checks">${RULE_ROWS.map(([key, name, choices, unit]) => {
+      const list = choices.includes(d.rules[key]) ? choices : [...choices, d.rules[key]].sort((a, b) => a - b);
+      return `<label>${name} <select data-rule="${key}">${list.map((v) => option(v, label(v, unit), d.rules[key])).join('')}</select></label>`;
+    }).join('')}</div>
+    <div class="row"><button id="rulesReset" ${JSON.stringify(d.rules) === JSON.stringify(STANDARD_RULES) ? 'disabled' : ''}>Standard rules</button></div></details>`;
 }
 
 function wireSetup(root, d, redraw, online) {
+  const rules = root.querySelector('#rules');
+  if (rules) {
+    rules.addEventListener('toggle', () => { d.rulesOpen = rules.open; });
+    root.querySelector('#rulesReset').onclick = () => { d.rules = { ...STANDARD_RULES }; redraw(); };
+  }
   root.addEventListener('change', (e) => {
     const el = e.target, field = el.dataset.field;
+    if (el.dataset.rule) { d.rules[el.dataset.rule] = +el.value; redraw(); return; }
     if (!field) return;
     if (el.dataset.slot !== undefined) {
       const slot = d.slots[+el.dataset.slot];
       if (field === 'control') {
         if (el.value.startsWith('ai-')) { slot.control = 'ai'; slot.level = el.value.slice(3); } else slot.control = el.value;
-      } else slot[field] = field === 'team' ? +el.value : el.value;
+      } else slot[field] = field === 'team' || field === 'bonus' ? +el.value : el.value;
     } else if (field === 'map') {
       const map = allMaps()[el.value], guests = online ? d.slots.map((s, i) => ({ ...s, at: i })).filter((s) => s.control === 'net') : [];
       if (guests.length + 1 > map.starts.length) { lobby.status = `That map has too few places for the ${guests.length + 1} players here.`; redraw(); return; }
@@ -206,6 +233,7 @@ function makeSetup(d) {
   return {
     mode: d.mode === 'fleet' ? 'fleet' : 'war', map, cap: d.cap, fleetSize: d.cap,
     seed: (Math.random() * 1e9) | 0, custom, balance: cleanBalance(store.get('balance', null)), tier: d.mode === 'fleet' ? d.tier || 0 : 0,
+    ...(d.mode === 'fleet' ? {} : { rules: { ...STANDARD_RULES, ...d.rules, bonus: map.starts.map((_, i) => d.slots[i].bonus || 100) } }),
     players: map.starts.map((_, i) => {
       const s = d.slots[i];
       const closed = s.control === 'closed' || s.control === 'open';
@@ -239,7 +267,7 @@ function setupScreen(mode, title, blurb) {
       root.querySelector('#go').onclick = () => {
         const setup = makeSetup(d);
         if (soloSide(setup)) { root.querySelector('#warn').textContent = 'At least two different teams need to take part.'; return; }
-        store.set(`setup.${mode}`, { map: d.map, cap: d.cap, slots: d.slots, tier: d.tier });
+        store.set(`setup.${mode}`, { map: d.map, cap: d.cap, slots: d.slots, tier: d.tier, rules: d.rules });
         startMatch(setup);
       };
     },

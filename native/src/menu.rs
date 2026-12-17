@@ -1,7 +1,7 @@
 //! Menus: main, match setup, settings, pause and the end of a match (port of menu.js).
 use crate::data::{Data, Map};
 use crate::scene::PLAYER_COLORS;
-use crate::sim::{Custom, Mode, PlayerSetup, Setup};
+use crate::sim::{Custom, Mode, PlayerSetup, Rules, Setup};
 use crate::store::Store;
 use egui::{Align2, Color32, RichText};
 use indexmap::IndexMap;
@@ -52,6 +52,8 @@ pub struct Slot {
     pub team: i32,
     pub color: usize,
     pub name: String,
+    /// percent of the standard starting resources and income; 0 means standard
+    pub bonus: f64,
     /// fleet battles: squads of each ship type; empty for the standard mix
     pub fleet: IndexMap<String, u32>,
 }
@@ -64,7 +66,24 @@ pub struct Draft {
     pub slots: Vec<Slot>,
     /// fleet battles: the upgrade level every ship starts with
     pub tier: u32,
+    /// skirmish: starting resources, speeds and so on
+    pub rules: Rules,
 }
+
+/// the match rules offered on the setup screen: label, the setting, choices, what follows the number
+type RuleField = fn(&mut Rules) -> &mut f64;
+const RULE_ROWS: [(&str, RuleField, &[f64], &str); 9] = [
+    ("Starting Alloy", |r| &mut r.alloy, &[0.0, 300.0, 600.0, 1000.0, 2000.0, 5000.0, 10000.0], ""),
+    ("Starting Flux", |r| &mut r.flux, &[0.0, 150.0, 500.0, 1000.0, 2500.0, 5000.0], ""),
+    ("Starting Data", |r| &mut r.data, &[0.0, 100.0, 500.0, 1000.0, 2500.0], ""),
+    ("Income", |r| &mut r.income, &[50.0, 75.0, 100.0, 150.0, 200.0, 300.0, 400.0], "%"),
+    ("Resource fields hold", |r| &mut r.richness, &[50.0, 100.0, 150.0, 200.0, 300.0, 400.0], "%"),
+    ("Build speed", |r| &mut r.build, &[50.0, 100.0, 150.0, 200.0, 300.0, 400.0], "%"),
+    ("Research speed", |r| &mut r.research, &[50.0, 100.0, 150.0, 200.0, 300.0, 400.0], "%"),
+    ("Starting squads", |r| &mut r.squads, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], ""),
+    ("Starting upgrades", |r| &mut r.tier, &[0.0, 1.0, 2.0, 3.0], "tier"),
+];
+pub const BONUSES: [f64; 6] = [50.0, 75.0, 100.0, 125.0, 150.0, 200.0];
 
 pub const CAPS: [(u32, &str); 4] = [(100, "100 (standard)"), (200, "200"), (300, "300"), (500, "500 (maximum)")];
 
@@ -86,6 +105,7 @@ pub fn default_slots(data: &Data, map: &Map, old: &[Slot]) -> Vec<Slot> {
                 team: i as i32,
                 color: i,
                 name: String::new(),
+                bonus: 100.0,
                 fleet: IndexMap::new(),
             })
         })
@@ -97,7 +117,7 @@ pub fn draft(data: &Data, store: &Store, key: &str) -> Draft {
     let maps = all_maps(data, store);
     let map = if maps.contains_key(&saved.map) { saved.map.clone() } else { "duel".into() };
     let slots = default_slots(data, &maps[&map], &saved.slots);
-    Draft { map, cap: if saved.cap > 0 { saved.cap } else { 100 }, slots, tier: saved.tier.min(3) }
+    Draft { map, cap: if saved.cap > 0 { saved.cap } else { 100 }, slots, tier: saved.tier.min(3), rules: Rules { bonus: Vec::new(), ..saved.rules.clean() } }
 }
 
 fn seed() -> f64 {
@@ -125,7 +145,8 @@ pub fn make_setup(data: &Data, store: &Store, d: &Draft, mode: Mode) -> Setup {
             PlayerSetup { faction: s.faction.clone(), sub: data.sub_key(&s.faction, &s.sub), team: s.team, color: s.color, level: s.level.clone(), control: if closed { "closed".into() } else { s.control.clone() }, name, fleet: if mode == Mode::Fleet && !closed { s.fleet.iter().map(|(id, &n)| (id.clone(), f64::from(n))).collect() } else { Default::default() } }
         })
         .collect();
-    Setup { mode, map, seed: Some(seed()), cap: d.cap as f64, fleet_size: d.cap as f64, custom, balance: crate::store::balance(), players, tutorial: false, tier: if mode == Mode::Fleet { f64::from(d.tier) } else { 0.0 } }
+    let rules = if mode == Mode::Fleet { Rules::default() } else { Rules { bonus: (0..8).map(|i| d.slots.get(i).map_or(100.0, |s| if s.bonus > 0.0 { s.bonus } else { 100.0 })).collect(), ..d.rules.clean() } };
+    Setup { mode, map, seed: Some(seed()), cap: d.cap as f64, fleet_size: d.cap as f64, custom, rules, balance: crate::store::balance(), players, tutorial: false, tier: if mode == Mode::Fleet { f64::from(d.tier) } else { 0.0 } }
 }
 
 pub fn solo_side(setup: &Setup) -> bool {
@@ -327,11 +348,11 @@ impl Menu {
     }
 
     /// the table of player places; returns true if something changed
-    pub fn slot_table(&self, ui: &mut egui::Ui, d: &mut Draft, online: bool) -> bool {
+    pub fn slot_table(&self, ui: &mut egui::Ui, d: &mut Draft, online: bool, handicap: bool) -> bool {
         let data = self.data.clone();
         let mut changed = false;
         let teams = d.slots.len();
-        egui::Grid::new("slots").num_columns(5).spacing([10.0, 5.0]).show(ui, |ui| {
+        egui::Grid::new("slots").num_columns(if handicap { 6 } else { 5 }).spacing([10.0, 5.0]).show(ui, |ui| {
             for (i, s) in d.slots.iter_mut().enumerate() {
                 let color = &PLAYER_COLORS[s.color.min(7)];
                 ui.colored_label(color32(color.css), color.name);
@@ -379,10 +400,46 @@ impl Menu {
                         changed |= ui.selectable_value(&mut s.team, t, format!("Team {}", t + 1)).changed();
                     }
                 });
+                if handicap {
+                    if s.bonus <= 0.0 {
+                        s.bonus = 100.0;
+                    }
+                    egui::ComboBox::from_id_salt(("bonus", i)).selected_text(format!("{}% resources", s.bonus)).width(110.0).show_ui(ui, |ui| {
+                        for v in BONUSES {
+                            changed |= ui.selectable_value(&mut s.bonus, v, format!("{v}%")).changed();
+                        }
+                    }).response.on_hover_text("Handicap: scales this player's starting resources and income");
+                }
                 ui.end_row();
             }
         });
         changed
+    }
+
+    /// starting resources, speeds and so on
+    pub fn rules_panel(&self, ui: &mut egui::Ui, d: &mut Draft) {
+        let standard = Rules { bonus: Vec::new(), ..Rules::default() };
+        let changed = serde_json::to_string(&d.rules).ok() != serde_json::to_string(&standard).ok();
+        egui::CollapsingHeader::new(RichText::new(format!("Match rules  ·  {}", if changed { "changed" } else { "standard" })).strong()).id_salt("rules").default_open(true).show(ui, |ui| {
+            egui::Grid::new("rules-grid").num_columns(4).spacing([14.0, 5.0]).show(ui, |ui| {
+                for (n, (label, field, choices, unit)) in RULE_ROWS.iter().enumerate() {
+                    let show = |v: f64| if *unit == "tier" { ["None", "Tier I", "Tier II", "Tier III"][(v as usize).min(3)].to_string() } else { format!("{v}{unit}") };
+                    let value = field(&mut d.rules);
+                    ui.label(*label);
+                    egui::ComboBox::from_id_salt(("rule", n)).selected_text(show(*value)).show_ui(ui, |ui| {
+                        for &c in *choices {
+                            ui.selectable_value(value, c, show(c));
+                        }
+                    });
+                    if n % 2 == 1 {
+                        ui.end_row();
+                    }
+                }
+            });
+            if ui.add_enabled(changed, egui::Button::new("Standard rules")).clicked() {
+                d.rules = standard;
+            }
+        });
     }
 
     pub fn map_and_cap(&self, ui: &mut egui::Ui, d: &mut Draft, maps: &IndexMap<String, Map>) -> Option<String> {
@@ -422,8 +479,12 @@ impl Menu {
                 d.map = map;
             }
             ui.add_space(4.0);
-            self.slot_table(ui, &mut d, false);
+            self.slot_table(ui, &mut d, false, !fleet);
             ui.add_space(8.0);
+            if !fleet {
+                self.rules_panel(ui, &mut d);
+                ui.add_space(8.0);
+            }
             if fleet {
                 self.fleet_builder(ui, &mut d);
                 ui.add_space(8.0);

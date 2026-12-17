@@ -65,6 +65,48 @@ fn nullable<'de, D: serde::Deserializer<'de>>(d: D) -> Result<tech::Balance, D::
     Ok(Option::<tech::Balance>::deserialize(d)?.unwrap_or_default())
 }
 
+/// match rules chosen on the setup screen; `bonus` is one percentage per player
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Rules {
+    pub alloy: f64,
+    pub flux: f64,
+    pub data: f64,
+    pub income: f64,
+    pub richness: f64,
+    pub build: f64,
+    pub research: f64,
+    pub squads: f64,
+    pub tier: f64,
+    pub bonus: Vec<f64>,
+}
+impl Default for Rules {
+    fn default() -> Rules {
+        Rules { alloy: 600.0, flux: 150.0, data: 0.0, income: 100.0, richness: 100.0, build: 100.0, research: 100.0, squads: 1.0, tier: 0.0, bonus: vec![100.0; 8] }
+    }
+}
+impl Rules {
+    /// least, most and standard value of each setting, in the order of the fields above
+    pub const LIMITS: [(f64, f64); 9] = [(0.0, 20000.0), (0.0, 10000.0), (0.0, 5000.0), (25.0, 400.0), (25.0, 400.0), (50.0, 400.0), (50.0, 400.0), (1.0, 6.0), (0.0, 3.0)];
+    pub fn clean(&self) -> Rules {
+        let standard = Rules::default();
+        let one = |v: f64, d: f64, (lo, hi): (f64, f64)| (if v.is_finite() { v } else { d }).floor().clamp(lo, hi);
+        let l = Rules::LIMITS;
+        Rules {
+            alloy: one(self.alloy, standard.alloy, l[0]),
+            flux: one(self.flux, standard.flux, l[1]),
+            data: one(self.data, standard.data, l[2]),
+            income: one(self.income, standard.income, l[3]),
+            richness: one(self.richness, standard.richness, l[4]),
+            build: one(self.build, standard.build, l[5]),
+            research: one(self.research, standard.research, l[6]),
+            squads: one(self.squads, standard.squads, l[7]),
+            tier: one(self.tier, standard.tier, l[8]),
+            bonus: (0..8).map(|i| self.bonus.get(i).filter(|v| v.is_finite()).map_or(100.0, |v| v.round().clamp(50.0, 200.0))).collect(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Setup {
@@ -87,6 +129,8 @@ pub struct Setup {
     /// fleet battles: the upgrade level every ship starts with
     #[serde(default)]
     pub tier: f64,
+    #[serde(default)]
+    pub rules: Rules,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -242,6 +286,8 @@ pub struct Player {
     pub boost_ready: f64,
     pub strike_ready: f64,
     pub income: f64,
+    /// income from the match rules and this player's bonus
+    pub econ: f64,
     pub last_alert: f64,
     pub units: f64,
     pub queued: f64,
@@ -485,6 +531,8 @@ pub struct Sim {
     missiles: Vec<usize>,
     fleet_timer: f64,
     scavengers: bool,
+    build_k: f64,
+    research_k: f64,
     commanders: Vec<Commander>,
 }
 
@@ -496,10 +544,11 @@ impl Sim {
         let type_of: HashMap<String, usize> = base.iter().enumerate().map(|(i, b)| (b.id.clone(), i)).collect();
         let war = setup.mode != Mode::Fleet;
         let balance = setup.balance.clean();
-        let tier = if setup.mode == Mode::Fleet && setup.tier.is_finite() { setup.tier.floor().clamp(0.0, 3.0) as usize } else { 0 };
+        let rules = setup.rules.clean();
+        let tier = if setup.mode == Mode::Fleet { if setup.tier.is_finite() { setup.tier.floor().clamp(0.0, 3.0) as usize } else { 0 } } else { rules.tier as usize };
         let map = &setup.map;
         let cap = if setup.cap > 0.0 { setup.cap } else { 100.0 };
-        let nodes = if war { map.nodes.iter().map(|n| MapNode { x: n.x, z: n.z, gas: n.kind == "flux", amount: n.amount, max: n.amount, owner: 0 }).collect() } else { Vec::new() };
+        let nodes = if war { map.nodes.iter().map(|n| { let amount = n.amount * rules.richness / 100.0; MapNode { x: n.x, z: n.z, gas: n.kind == "flux", amount, max: amount, owner: 0 } }).collect() } else { Vec::new() };
         let objectives = if war { map.objectives.iter().map(|o| MapObjective { x: o.x, z: o.z, relay: o.kind == "relay", owner: -1, claim: -1, progress: 0.0 }).collect() } else { Vec::new() };
         let players: Vec<Player> = setup
             .players
@@ -519,9 +568,9 @@ impl Sim {
                     control: p.control.clone(),
                     level: if p.level.is_empty() { "normal".into() } else { p.level.clone() },
                     alive: p.control != "closed",
-                    alloy: if war { 600.0 } else { 0.0 },
-                    flux: if war { 150.0 } else { 0.0 },
-                    data: 0.0,
+                    alloy: if war { (rules.alloy * rules.bonus[i] / 100.0).round() } else { 0.0 },
+                    flux: if war { (rules.flux * rules.bonus[i] / 100.0).round() } else { 0.0 },
+                    data: if war { (rules.data * rules.bonus[i] / 100.0).round() } else { 0.0 },
                     favor: 0.0,
                     alloy_rate: 0.0,
                     flux_rate: 0.0,
@@ -534,6 +583,7 @@ impl Sim {
                     boost_ready: 0.0,
                     strike_ready: 0.0,
                     income: 1.0,
+                    econ: rules.income * rules.bonus[i] / 10000.0,
                     last_alert: -9.0,
                     units: 0.0,
                     queued: 0.0,
@@ -592,6 +642,8 @@ impl Sim {
             missiles: Vec::new(),
             fleet_timer: 3.0,
             scavengers,
+            build_k: rules.build / 100.0,
+            research_k: rules.research / 100.0,
             commanders: Vec::new(),
             setup,
         };
@@ -610,7 +662,12 @@ impl Sim {
             let nexus = sim.type_of["nexus"];
             sim.add_squad(p, nexus, at.x, at.z, heading, 0.0, false);
             let first = sim.type_of[&sim.data.factions[&sim.players[p].faction].units[0]];
-            sim.add_squad(p, first, at.x + dcos(heading) * 55.0, at.z + dsin(heading) * 55.0, heading, 0.0, false);
+            // the first squad stands in front of the base; any more line up beside it
+            for i in 0..rules.squads as usize {
+                let side = if i % 2 != 0 { 1.0 } else { -1.0 };
+                let off = if i > 0 { (i as f64 / 2.0).ceil() * 36.0 * side } else { 0.0 };
+                sim.add_squad(p, first, at.x + dcos(heading) * 55.0 - dsin(heading) * off, at.z + dsin(heading) * 55.0 + dcos(heading) * off, heading, 0.0, false);
+            }
         }
         if war {
             for p in 0..sim.players.len() {
@@ -1558,6 +1615,7 @@ impl Sim {
     }
 
     fn economy(&mut self) {
+        let build_k = self.build_k;
         for t in &mut self.players {
             t.alloy_rate = 0.0;
             t.flux_rate = 0.0;
@@ -1565,20 +1623,20 @@ impl Sim {
             t.favor_rate = 0.0;
         }
         fn alloy(t: &mut Player, rate: f64) {
-            t.alloy += rate * DT * t.income;
-            t.alloy_rate += rate * t.income;
+            t.alloy += rate * DT * t.income * t.econ;
+            t.alloy_rate += rate * t.income * t.econ;
         }
         fn flux(t: &mut Player, rate: f64) {
-            t.flux += rate * DT * t.income;
-            t.flux_rate += rate * t.income;
+            t.flux += rate * DT * t.income * t.econ;
+            t.flux_rate += rate * t.income * t.econ;
         }
         fn data(t: &mut Player, rate: f64) {
-            t.data += rate * DT * t.income;
-            t.data_rate += rate * t.income;
+            t.data += rate * DT * t.income * t.econ;
+            t.data_rate += rate * t.income * t.econ;
         }
         fn favor(t: &mut Player, rate: f64) {
-            t.favor += rate * DT * t.income;
-            t.favor_rate += rate * t.income;
+            t.favor += rate * DT * t.income * t.econ;
+            t.favor_rate += rate * t.income * t.econ;
         }
         for o in &self.objectives {
             if o.owner < 0 || !self.players[o.owner as usize].alive {
@@ -1605,7 +1663,7 @@ impl Sim {
             let def = s.def.clone();
             let p = s.p;
             if s.progress < 1.0 {
-                let step = DT / def.u.build_time;
+                let step = DT * build_k / def.u.build_time;
                 s.progress = (s.progress + step).min(1.0);
                 s.hull = (s.hull + def.u.hull * 0.75 * step).min(def.u.hull);
                 if s.progress >= 1.0 {
@@ -1668,7 +1726,7 @@ impl Sim {
                 for k in (0..slots).rev() {
                     let ty = self.ships[n].queue.as_ref().unwrap()[k].ty;
                     let unit = self.def(p, ty);
-                    let add = DT * def.build_speed * self.players[p].power;
+                    let add = DT * def.build_speed * self.players[p].power * self.build_k;
                     let s = &mut self.ships[n];
                     let work = if k != 0 { &mut s.work2 } else { &mut s.work };
                     *work += add;
@@ -1701,7 +1759,7 @@ impl Sim {
             if self.players[p].projects.is_empty() {
                 continue;
             }
-            let speed = self.labs(p).iter().fold(0.0f64, |v, &i| v.max(self.ships[i].def.research_speed)) * self.players[p].power;
+            let speed = self.labs(p).iter().fold(0.0f64, |v, &i| v.max(self.ships[i].def.research_speed)) * self.players[p].power * self.research_k;
             let slots = self.slots(p);
             let t = &mut self.players[p];
             let count = slots.min(t.projects.len());

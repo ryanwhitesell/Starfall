@@ -722,7 +722,8 @@ pub fn screen(ctx: &egui::Context, session: &mut Option<Session>, form: &mut Onl
                         }
                     }
                 }
-                menu.slot_table(ui, d, true);
+                menu.slot_table(ui, d, true, true);
+                menu.rules_panel(ui, d);
                 share = serde_json::to_string(d).unwrap_or_default() != before;
             }
         } else if let Some(d) = &s.lobby {

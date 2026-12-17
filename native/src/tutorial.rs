@@ -25,7 +25,7 @@ pub fn setup(data: &Data) -> Setup {
         seed: Some(41.0),
         cap: 100.0,
         fleet_size: 100.0,
-        balance: Default::default(), tier: 0.0, custom: Default::default(),
+        rules: Default::default(), balance: Default::default(), tier: 0.0, custom: Default::default(),
         players: vec![player("concord", "aegis", 0, "human", "You"), player("dominion", "blight", 1, "none", "Training target")],
         tutorial: true,
     }

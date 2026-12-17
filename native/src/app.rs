@@ -109,7 +109,7 @@ fn menu_setup(data: &Data, rand: &mut Rng) -> Setup {
             PlayerSetup { faction, sub, team: i as i32, color: i, level: "normal".into(), control: "ai".into(), name: String::new(), fleet: Default::default() }
         })
         .collect();
-    Setup { mode: Mode::Fleet, map, seed: Some((rand.next() * 1e6).floor()), cap: 100.0, fleet_size: 60.0, custom: Default::default(), balance: Default::default(), tier: 0.0, players, tutorial: false }
+    Setup { mode: Mode::Fleet, map, seed: Some((rand.next() * 1e6).floor()), cap: 100.0, fleet_size: 60.0, custom: Default::default(), rules: Default::default(), balance: Default::default(), tier: 0.0, players, tutorial: false }
 }
 
 impl Shell {
@@ -375,7 +375,7 @@ impl Shell {
                     ship.model = id.clone();
                     custom.ships.insert(id, ship);
                 }
-                let setup = Setup { mode: Mode::Range, map, seed: Some(7.0), cap: 500.0, fleet_size: 0.0, custom, balance: Default::default(), tier: 0.0, players, tutorial: false };
+                let setup = Setup { mode: Mode::Range, map, seed: Some(7.0), cap: 500.0, fleet_size: 0.0, custom, rules: Default::default(), balance: Default::default(), tier: 0.0, players, tutorial: false };
                 self.start_match(setup, Screen::Main);
                 self.game.started = false;
                 self.game.paused = true;

@@ -161,6 +161,10 @@ fn custom(data: &Rc<Data>, store: &Store, failures: &mut Vec<String>) {
     let usual = make_ship(data, &ShipSpec { faction: "dominion".into(), role: "capital".into(), ..ShipSpec::default() }, &Default::default());
     let mesh = crate::editors::custom_model(big.design.as_ref().unwrap(), big.radius, true);
     check(big.radius <= usual.radius * 1.61 && big.hull > usual.hull && mesh.data.iter().all(|v| v.is_finite()), "the largest possible design stays within limits", failures);
+    let mut ruled = make_setup(data, store, &d, Mode::War);
+    ruled.rules = crate::sim::Rules { alloy: 3000.0, income: 9999.0, squads: 99.0, bonus: vec![150.0, f64::NAN], ..Default::default() };
+    let start = Sim::new(data.clone(), ruled);
+    check(start.players[0].alloy == 4500.0 && start.players[1].alloy == 3000.0 && start.players[0].econ == 6.0 && start.ships.iter().filter(|s| s.p == 0 && !s.def.structure).count() >= 6, "match rules set the start, with out-of-range values held to the limit", failures);
     let map = clean_map(&data.maps["maelstrom"]);
     check(map.starts.len() == 8 && map.nodes.len() == data.maps["maelstrom"].nodes.len(), "a built-in map survives cleaning", failures);
     let _ = Editors::new(data.clone(), store.clone());

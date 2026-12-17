@@ -33,6 +33,18 @@ const FX_BUDGET = 240;   // most cosmetic events reported per step
 const DETECT = 30;       // how close an enemy must be to see through a cloak
 const RAM = { damageType: 'kinetic' };
 
+// match rules chosen on the setup screen: [least, most, standard]. `bonus` is one percentage per player.
+const RULES = { alloy: [0, 20000, 600], flux: [0, 10000, 150], data: [0, 5000, 0], income: [25, 400, 100], richness: [25, 400, 100], build: [50, 400, 100], research: [50, 400, 100], squads: [1, 6, 1], tier: [0, 3, 0] };
+function cleanRules(raw) {
+  const out = {};
+  for (const [key, [lo, hi, def]] of Object.entries(RULES)) {
+    const v = raw && Number.isFinite(raw[key]) ? raw[key] : def;
+    out[key] = clamp(Math.floor(v), lo, hi);
+  }
+  out.bonus = Array.from({ length: 8 }, (_, i) => (Array.isArray(raw?.bonus) && Number.isFinite(raw.bonus[i]) ? clamp(Math.round(raw.bonus[i]), 50, 200) : 100));
+  return out;
+}
+
 function createSim(data, setup) {
   const custom = setup.custom
     ? { ...data, ships: { ...data.ships, ...setup.custom.ships }, weapons: { ...data.weapons, ...setup.custom.weapons } }
@@ -40,7 +52,8 @@ function createSim(data, setup) {
   // fleet battles are one head-on clash, so sub-factions need their own balance there
   const content = { ...custom, fleet: setup.mode === 'fleet', balance: cleanBalance(setup.balance) };
   // a fleet battle can start with every ship already upgraded
-  const tier = setup.mode === 'fleet' && Number.isFinite(setup.tier) ? Math.max(0, Math.min(3, Math.floor(setup.tier))) : 0;
+  const rules = cleanRules(setup.rules);
+  const tier = setup.mode === 'fleet' ? (Number.isFinite(setup.tier) ? Math.max(0, Math.min(3, Math.floor(setup.tier))) : 0) : rules.tier;
   const BASE = baseDefs(content);
   const war = setup.mode !== 'fleet';
   const map = setup.map;
@@ -48,16 +61,17 @@ function createSim(data, setup) {
   const sim = {
     mode: setup.mode || 'war', setup, data: content, ships: [], shots: [], beams: [], zones: [], wrecks: [], strikes: [], warps: [], walls: [], fields: [], events: [],
     time: 0, tick: 0, size: map.size, squads: new Map(), byId: new Map(), winner: -1, cap,
-    nodes: (war ? map.nodes : []).map((n, i) => ({ ...n, id: i, max: n.amount, owner: 0 })),
+    nodes: (war ? map.nodes : []).map((n, i) => { const amount = (n.amount * rules.richness) / 100; return { ...n, id: i, amount, max: amount, owner: 0 }; }),
     objectives: (war ? map.objectives || [] : []).map((o, i) => ({ ...o, id: i, owner: -1, claim: -1, progress: 0 })),
     players: setup.players.map((p, i) => ({
       id: i, faction: p.faction, sub: subKey(content, p.faction, p.sub), roster: rosterOf(content, p.faction, p.sub), abilityReady: 40, side: p.team, control: p.control, level: p.level || 'normal', alive: p.control !== 'closed',
-      alloy: war ? 600 : 0, flux: war ? 150 : 0, data: 0, favor: 0, alloyRate: 0, fluxRate: 0, dataRate: 0, favorRate: 0,
-      supply: 0, draw: 0, power: 1, boost: 0, boostReady: 0, strikeReady: 0, income: 1, lastAlert: -9,
+      alloy: war ? Math.round((rules.alloy * rules.bonus[i]) / 100) : 0, flux: war ? Math.round((rules.flux * rules.bonus[i]) / 100) : 0, data: war ? Math.round((rules.data * rules.bonus[i]) / 100) : 0, favor: 0, alloyRate: 0, fluxRate: 0, dataRate: 0, favorRate: 0,
+      supply: 0, draw: 0, power: 1, boost: 0, boostReady: 0, strikeReady: 0, income: 1, econ: (rules.income * rules.bonus[i]) / 10000, lastAlert: -9,
       units: 0, queued: 0, kills: 0, lost: 0, levels: tier ? Object.fromEntries(Object.keys(content.ships).map((id) => [id, tier])) : {}, projects: [], has: {}, defs: {}, reserve: [],
     })),
   };
   const P = sim.players;
+  const buildK = rules.build / 100, researchK = rules.research / 100;
   const rnd = makeRng(setup.seed ?? map.seed ?? 1);
   let nextId = 1, nextSquad = 1, fxLeft = FX_BUDGET;
 
@@ -212,7 +226,11 @@ function createSim(data, setup) {
     if (!war) return fleet(p, setup.fleetSize || cap);
     const at = map.starts[p], heading = facing(p);
     addSquad(p, 'nexus', at.x, at.z, heading);
-    addSquad(p, content.factions[pl.faction].units[0], at.x + dcos(heading) * 55, at.z + dsin(heading) * 55, heading);
+    // the first squad stands in front of the base; any more line up beside it
+    for (let i = 0; i < rules.squads; i++) {
+      const side = i % 2 ? 1 : -1, off = i ? Math.ceil(i / 2) * 36 * side : 0;
+      addSquad(p, content.factions[pl.faction].units[0], at.x + dcos(heading) * 55 - dsin(heading) * off, at.z + dsin(heading) * 55 + dcos(heading) * off, heading);
+    }
   });
 
   const get = (id) => { const s = sim.byId.get(id); return s && s.alive ? s : null; };
@@ -559,7 +577,7 @@ function createSim(data, setup) {
 
   function economy() {
     for (const t of P) t.alloyRate = t.fluxRate = t.dataRate = t.favorRate = 0;
-    const gain = (t, kind, rate) => { t[kind] += rate * DT * t.income; t[`${kind}Rate`] += rate * t.income; };
+    const gain = (t, kind, rate) => { t[kind] += rate * DT * t.income * t.econ; t[`${kind}Rate`] += rate * t.income * t.econ; };
     for (const o of sim.objectives) {
       if (o.owner < 0 || !P[o.owner].alive) continue;
       const t = P[o.owner], source = content.factions[t.faction].source;
@@ -571,7 +589,7 @@ function createSim(data, setup) {
       const def = s.def, t = P[s.p];
       if (!def.structure) continue;
       if (s.progress < 1) {
-        const step = DT / def.buildTime;
+        const step = (DT * buildK) / def.buildTime;
         s.progress = Math.min(1, s.progress + step);
         s.hull = Math.min(def.hull, s.hull + def.hull * 0.75 * step);
         if (s.progress >= 1) sim.events.push({ t: 'ready', x: s.x, z: s.z, p: s.p, radius: def.radius });
@@ -607,7 +625,7 @@ function createSim(data, setup) {
         for (let i = slots - 1; i >= 0; i--) {
           const key = i ? 'work2' : 'work';
           const unit = defOf(s.p, s.queue[i].type);
-          s[key] += DT * def.buildSpeed * t.power;
+          s[key] += DT * def.buildSpeed * t.power * buildK;
           if (s[key] < unit.buildTime) continue;
           s[key] = 0;
           if (!i) { s.work = s.work2; s.work2 = 0; }
@@ -629,7 +647,7 @@ function createSim(data, setup) {
     P.forEach((t, p) => {
       if (!t.projects.length) return;
       const list = labs(p);
-      const speed = list.reduce((v, s) => Math.max(v, s.def.researchSpeed), 0) * t.power;
+      const speed = list.reduce((v, s) => Math.max(v, s.def.researchSpeed), 0) * t.power * researchK;
       const slots = sim.slots(p);
       for (let i = 0; i < Math.min(slots, t.projects.length); i++) t.projects[i].work += DT * speed;
       const done = t.projects.filter((q) => q.work >= q.time);

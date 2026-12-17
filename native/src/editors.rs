@@ -705,7 +705,7 @@ impl Editors {
         map.objectives.clear();
         map.starts = vec![Point { x: 0.0, z: 0.0 }, Point { x: 60.0, z: 0.0 }];
         let players = (0..2).map(|i| PlayerSetup { faction: "concord".into(), sub: String::new(), team: i, color: i as usize, level: "normal".into(), control: "none".into(), name: String::new(), fleet: Default::default() }).collect();
-        Setup { mode: Mode::Range, map, seed: Some(7.0), cap: 500.0, fleet_size: 0.0, custom, balance: Default::default(), tier: 0.0, players, tutorial: false }
+        Setup { mode: Mode::Range, map, seed: Some(7.0), cap: 500.0, fleet_size: 0.0, custom, rules: Default::default(), balance: Default::default(), tier: 0.0, players, tutorial: false }
     }
     /// a new preview battle to show, once the sliders have settled
     pub fn take_preview(&mut self) -> Option<Setup> {
@@ -1462,7 +1462,7 @@ impl Editors {
         let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos() % 1_000_000_000).unwrap_or(1) as f64;
         self.invading = Some(index);
         self.bonus = if support > 1 { 250.0 * (support - 1) as f64 } else { 0.0 };
-        actions.push(AppAction::Start { setup: Box::new(Setup { mode: Mode::War, map, seed: Some(seed), cap: 100.0, fleet_size: 100.0, custom, balance: crate::store::balance(), tier: 0.0, players, tutorial: false }), after: Screen::Conquest });
+        actions.push(AppAction::Start { setup: Box::new(Setup { mode: Mode::War, map, seed: Some(seed), cap: 100.0, fleet_size: 100.0, custom, rules: Default::default(), balance: crate::store::balance(), tier: 0.0, players, tutorial: false }), after: Screen::Conquest });
     }
 
     pub fn conquest(&mut self, ctx: &egui::Context, screen: &mut Screen, actions: &mut Vec<AppAction>) {
