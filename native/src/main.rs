@@ -33,6 +33,14 @@ fn main() {
     match args.first().map(String::as_str) {
         Some("--verify") => return verify::run(args.get(1).expect("--verify cases.json")),
         Some("--meshes") => return verify::meshes(),
+        Some("--music") => {
+            let seconds = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(120.0);
+            let heat = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(0.0);
+            if let Err(e) = sound::render_music(args.get(1).expect("--music out.wav [seconds] [heat]"), seconds, heat, heat > 0.0) {
+                eprintln!("{e}");
+            }
+            return;
+        }
         Some("--selftest") => return selftest::run(),
         Some("--update") => return update::command_line(),
         // a web server for the browser game, for a machine with no screen

@@ -6,14 +6,36 @@ const VOLUME_DEFAULTS = { master: 0.8, effects: 0.8, music: 0.5 };
 const MAX_VOICES = 28;
 // shortest time between two sounds of one kind, in seconds
 const GAPS = { pulse: 0.055, plasma: 0.07, bullet: 0.045, beam: 0.25, missile: 0.14, bomb: 0.14, shield: 0.07, hull: 0.06, boom: 0.07, big: 0.2, alert: 7, intercept: 0.12, click: 0.04, final: 0.4 };
-// D minor, low and wide: each chord lasts two bars
-const CHORDS = [[50, 57, 62, 65], [46, 53, 58, 62], [53, 57, 60, 65], [48, 55, 60, 64], [50, 57, 62, 69], [43, 55, 58, 62], [46, 53, 58, 65], [45, 57, 61, 64]];
+// The music: five short pieces, each a loop of eight chords of eight beats, played twice.
+// Chords are four notes, low to high (MIDI). The parts that play are named per piece:
+//   piano  0 none, 1 sparse, 2 arpeggio, 3 chords, 4 low octaves     violin  0 none, 1 long notes, 2 melody, 3 fast ostinato
+//   bells  the old glassy line     drums  0 only in battle, 1 always
+const TRACKS = [
+  { name: 'Drift', beat: 0.6, piano: 1, violin: 1, bells: true, drums: 0,
+    chords: [[50, 57, 62, 65], [46, 53, 58, 62], [53, 57, 60, 65], [48, 55, 60, 64], [50, 57, 62, 69], [43, 55, 58, 62], [46, 53, 58, 65], [45, 57, 61, 64]] },
+  { name: 'Vigil', beat: 0.72, piano: 2, violin: 2, bells: false, drums: 0,
+    chords: [[45, 52, 60, 64], [41, 53, 57, 60], [48, 55, 60, 64], [43, 55, 59, 62], [45, 52, 60, 64], [50, 53, 57, 62], [40, 52, 56, 59], [41, 53, 57, 60]] },
+  { name: 'Remnant', beat: 0.66, piano: 3, violin: 1, bells: false, drums: 0,
+    chords: [[40, 47, 52, 55], [36, 48, 52, 55], [43, 50, 55, 59], [38, 50, 54, 57], [40, 47, 52, 59], [45, 52, 57, 60], [47, 50, 54, 59], [36, 48, 55, 60]] },
+  { name: 'Fracture', beat: 0.5, piano: 4, violin: 3, bells: false, drums: 1,
+    chords: [[36, 48, 51, 55], [44, 48, 51, 56], [39, 51, 55, 58], [34, 46, 53, 58], [36, 48, 51, 55], [41, 48, 53, 56], [43, 50, 55, 59], [44, 48, 51, 56]] },
+  { name: 'Horizon', beat: 0.6, piano: 2, violin: 2, bells: false, drums: 0,
+    chords: [[47, 50, 54, 59], [43, 50, 55, 59], [38, 50, 54, 57], [45, 52, 57, 61], [47, 50, 54, 59], [43, 50, 55, 59], [40, 47, 52, 55], [42, 49, 54, 58]] },
+];
+// which pieces suit the moment: in the menus, a calm match, a battle
+const POOLS = { menu: [0, 2, 1], calm: [1, 4, 0, 2], hot: [3, 4] };
+// the notes a melody may use, as semitones above C (all minor, in each piece's key) and the key of each piece
+const KEYS = [[2, [0, 2, 3, 5, 7, 8, 10]], [9, [0, 2, 3, 5, 7, 8, 10]], [4, [0, 2, 3, 5, 7, 8, 10]], [0, [0, 2, 3, 5, 7, 8, 10]], [11, [0, 2, 3, 5, 7, 8, 10]]];
+// phrases: [first beat, length in beats]
+const PHRASES = [[[0, 3], [3, 1], [4, 2], [6, 2]], [[0, 2], [2, 2], [4, 4]], [[0, 1], [1, 1], [2, 2], [4, 4]], [[0, 4], [4, 2], [6, 2]], [[1, 3], [4, 1.5], [5.5, 0.5], [6, 2]]];
 const BEAT = 0.6;
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
 
 function createSound() {
   const sound = { ctx: null, heat: 0, played: 0 };
-  let meter, master, effects, music, noiseBuffer, echo, voices = 0, nextBeat = 0, beat = 0;
+  let meter, master, effects, music, noiseBuffer, echo, reverb, voices = 0, nextBeat = 0;
+  // what is playing: the piece, how many beats in, rests between pieces, and the violin's last note
+  const comp = { track: null, last: -1, b: 0, gap: 0, pitch: 76, long: 72 };
   const last = {};
   sound.volumes = { ...VOLUME_DEFAULTS, ...store.get('volume', {}) };
 
@@ -40,12 +62,26 @@ function createSound() {
     music = gainNode(0, master);
     // a soft echo gives the music its sense of space
     echo = ctx.createDelay(1);
-    echo.delayTime.value = BEAT * 0.75;
+    echo.delayTime.value = 0.45;
     const feedback = gainNode(0.36, echo), damp = ctx.createBiquadFilter();
     damp.frequency.value = 1800;
     echo.connect(damp);
     damp.connect(feedback);
     damp.connect(music);
+    // a dark hall: noise that fades and loses its highs as it dies away
+    reverb = ctx.createConvolver();
+    const hall = ctx.createBuffer(2, Math.floor(ctx.sampleRate * 3.6), ctx.sampleRate);
+    for (let c = 0; c < 2; c++) {
+      const d = hall.getChannelData(c);
+      let low = 0;
+      for (let i = 0; i < d.length; i++) {
+        const t = i / ctx.sampleRate;
+        low += (Math.random() * 2 - 1 - low) * clamp(0.55 - t * 0.14, 0.07, 0.55);
+        d[i] = t < 0.02 ? 0 : low * Math.exp(-t * 2.1) * Math.min(1, (t - 0.02) * 40);
+      }
+    }
+    reverb.buffer = hall;
+    reverb.connect(gainNode(0.9, music));
     noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const data = noiseBuffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -73,7 +109,7 @@ function createSound() {
 
   // ------------------------------------------------ building blocks
   // one enveloped source: an oscillator, or filtered noise
-  function voice({ wave, from, to = from, dur, gain, delay = 0, attack = 0.004, filter, cutoff, cutoffTo = cutoff, q = 1, pan = 0, out = effects, send = false }) {
+  function voice({ wave, from, to = from, dur, gain, delay = 0, attack = 0.004, filter, cutoff, cutoffTo = cutoff, q = 1, pan = 0, out = effects, send = false, rel = 0, vib = null, wet = 0 }) {
     if (voices >= MAX_VOICES && out === effects) return;
     const ctx = sound.ctx, t = ctx.currentTime + delay;
     let source;
@@ -87,6 +123,18 @@ function createSound() {
       source.frequency.setValueAtTime(from, t);
       source.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + dur);
     }
+    // vibrato: a slow wobble in pitch that fades in after a moment, like a player's hand
+    if (vib && wave !== 'noise') {
+      const lfo = ctx.createOscillator(), depth = ctx.createGain();
+      lfo.frequency.value = vib[0];
+      depth.gain.setValueAtTime(0, t);
+      depth.gain.setValueAtTime(0, t + vib[2]);
+      depth.gain.linearRampToValueAtTime(vib[1], t + vib[2] + 0.5);
+      lfo.connect(depth);
+      depth.connect(source.detune);
+      lfo.start(t);
+      lfo.stop(t + dur + 0.05);
+    }
     let node = source;
     if (filter) {
       const f = ctx.createBiquadFilter();
@@ -99,6 +147,8 @@ function createSound() {
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, t);
     env.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t + attack);
+    // a bowed or held note keeps its level, then lets go; a struck one dies away at once
+    if (rel > 0) env.gain.setValueAtTime(Math.max(0.0002, gain), t + Math.max(attack, dur - rel));
     env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     node.connect(env);
     if (pan && ctx.createStereoPanner) {
@@ -108,6 +158,7 @@ function createSound() {
       p.connect(out);
     } else env.connect(out);
     if (send) env.connect(echo);
+    if (wet && reverb) { const w = ctx.createGain(); w.gain.value = wet; env.connect(w); w.connect(reverb); }
     if (out === effects) { voices++; source.onended = () => voices--; }
     source.start(t, wave === 'noise' ? Math.random() : 0);
     source.stop(t + dur + 0.05);
@@ -227,6 +278,118 @@ function createSound() {
   sound.result = (won) => { if (sound.ctx) chime(won ? [62, 66, 69, 74, 78] : [62, 58, 55, 50], won ? 0.14 : 0.3, 0.14); };
 
   // ------------------------------------------------ music
+  const R = Math.random;
+  const pick = (list) => list[(R() * list.length) | 0];
+  const inRange = (n, lo, hi) => { while (n < lo) n += 12; while (n > hi) n -= 12; return n; };
+  const M = (o) => voice({ out: music, ...o });
+
+  // a piano note: the first few overtones of a struck string, each dying at its own pace, with a soft knock
+  function piano(n, vel, len, delay, pan = 0) {
+    const f = hz(n), ring = clamp(1.1 + (84 - n) * 0.045, 0.9, 4.2) * len;
+    const parts = [[1, 1, 1], [2, 0.5, 0.8], [3, 0.3, 0.6], [4, 0.17, 0.45], [5, 0.1, 0.35], [6, 0.06, 0.25]];
+    for (const [k, amp, life] of parts) {
+      const fk = f * k * (1 + 0.0004 * k * k);
+      if (fk > 7500) break;
+      M({ wave: 'sine', from: fk, dur: Math.max(0.5, ring * life), gain: 0.085 * vel * amp, delay, attack: 0.004, pan, wet: 0.35 });
+    }
+    // a second string, a hair out of tune, gives the note its shimmer
+    M({ wave: 'sine', from: f * 1.0009, dur: ring * 0.9, gain: 0.04 * vel, delay, attack: 0.004, pan, wet: 0.35 });
+    M({ wave: 'noise', dur: 0.03, gain: 0.03 * vel, delay, filter: 'lowpass', cutoff: 2600, pan });
+  }
+  // a bowed string: two slightly detuned saws through a filter, a slow swell and vibrato
+  function violin(n, dur, delay, gain = 0.03, { vibrato = true, attack = 0.2, pan = 0.15 } = {}) {
+    const f = hz(n), cut = Math.min(7000, f * 3.4);
+    for (const cents of [-5, 5]) M({ wave: 'sawtooth', from: f * 2 ** (cents / 1200), dur, gain, delay, attack, rel: Math.min(0.5, dur * 0.4), filter: 'lowpass', cutoff: cut * 0.8, cutoffTo: cut, q: 0.8, vib: vibrato ? [5.4, 20, 0.35] : null, pan, wet: 0.5 });
+    M({ wave: 'noise', dur: Math.min(0.12, dur), gain: gain * 0.5, delay, attack: 0.03, filter: 'bandpass', cutoff: Math.min(5000, f * 5), q: 1.5, pan, wet: 0.2 });
+  }
+  const cello = (n, dur, delay, gain = 0.05) => {
+    const f = hz(n);
+    for (const cents of [-4, 4]) M({ wave: 'sawtooth', from: f * 2 ** (cents / 1200), dur, gain, delay, attack: 0.6, rel: 1.2, filter: 'lowpass', cutoff: 520, cutoffTo: 760, q: 0.7, vib: [4.6, 12, 0.6], pan: -0.2, wet: 0.35 });
+  };
+
+  // one beat of the piece that is playing
+  function playBeat(delay) {
+    const T = comp.track, beat = T.beat, b = comp.b, step = b % 8, loop = b >> 6;
+    const chord = T.chords[(b >> 3) % 8], [root, scale] = KEYS[TRACKS.indexOf(T)];
+    const hot = G.started && sound.heat > 0.25, fierce = G.started && sound.heat > 0.6;
+    // the first time round is quiet; the second, or a battle, brings in the whole band
+    const full = loop >= 1 || hot;
+    if (step === 0) {
+      for (const n of chord) for (const detune of [-0.07, 0.07]) M({ wave: 'sawtooth', from: hz(n + detune), dur: beat * 9, gain: 0.014, delay, attack: 1.8, rel: 3, filter: 'lowpass', cutoff: 420, cutoffTo: hot ? 1100 : 700, wet: 0.3 });
+      M({ wave: 'sine', from: hz(chord[0] - 12), dur: beat * 8, gain: 0.13, delay, attack: 0.4 });
+      if (full) cello(chord[0], beat * 8, delay);
+    }
+    // piano
+    const p = T.piano, pan = (n) => clamp((n - 60) / 40, -0.5, 0.5);
+    if (p === 1 && step % 2 === 1 && R() < (full ? 0.55 : 0.3)) { const n = chord[1 + ((R() * 3) | 0)] + pick([12, 12, 24]); piano(n, 0.5 + R() * 0.3, 2.2, delay, pan(n)); }
+    if (p === 2) {
+      const order = [0, 1, 2, 3, 2, 3, 1, 2];
+      for (const half of [0, 1]) {
+        const k = order[(b * 2 + half) % 8], n = chord[k] + (k > 1 ? 12 : 0);
+        piano(n, (half === 0 && step % 4 === 0 ? 0.8 : 0.5) * (full ? 1 : 0.75), 1.4, delay + beat * 0.5 * half, pan(n));
+      }
+      if (step === 0) piano(chord[0] - 12, 0.8, 3, delay, -0.3);
+    }
+    if (p === 3 && (step === 0 || step === 4)) {
+      [chord[0] - 12, chord[1], chord[2], chord[3]].forEach((n, i) => piano(n, 0.7 - i * 0.05, 4.5, delay + i * 0.045, pan(n)));
+      if (step === 4 && R() < 0.7) { const n = chord[3] + 12; piano(n, 0.5, 3, delay + beat * 1.5, pan(n)); }
+    }
+    if (p === 3 && (step === 2 || step === 6) && R() < (full ? 0.6 : 0.35)) { const n = chord[1 + ((R() * 3) | 0)] + 12; piano(n, 0.45, 2.5, delay, pan(n)); }
+    if (p === 4 && (full || hot)) { for (const n of [chord[0] - 12, chord[0]]) piano(n, step === 0 ? 0.85 : 0.5, 0.9, delay, -0.2); }
+    // violin
+    const v = T.violin;
+    if (v === 1 && (step === 0 || step === 4) && R() < (full ? 0.8 : 0.4)) {
+      comp.long = inRange(chord[pick([1, 2, 3])] + 24, 67, 86);
+      violin(comp.long, beat * (step === 0 ? 7.5 : 3.7), delay, 0.028);
+    }
+    if (v === 2 && (full || R() < 0.4) && step === 0) {
+      // a phrase for this chord: land on a chord tone, then move by step through the key
+      const pcs = scale.map((i) => (root + i) % 12), notes = [];
+      for (let n = 62; n <= 88; n++) if (pcs.includes(n % 12)) notes.push(n);
+      const tones = [];
+      for (let n = 62; n <= 88; n++) if (chord.some((c) => c % 12 === n % 12)) tones.push(n);
+      PHRASES[(R() * PHRASES.length) | 0].forEach(([at, len], i) => {
+        if (i && R() < 0.15) return;
+        let n;
+        if (!i) n = tones.reduce((best, t) => (Math.abs(t - comp.pitch) < Math.abs(best - comp.pitch) ? t : best), tones[0]);
+        else {
+          const at0 = notes.indexOf(comp.pitch), dir = R() < 0.55 ? 1 : -1;
+          n = notes[clamp(at0 + dir * (1 + ((R() * 2) | 0)), 0, notes.length - 1)];
+          if (n < 66) n += 12; else if (n > 86) n -= 12;
+        }
+        comp.pitch = n;
+        violin(n, len * beat * 0.96, delay + at * beat, 0.03 + (full ? 0.004 : 0));
+      });
+    }
+    if (v === 3 && full) {
+      const seq = [0, 2, 1, 2];
+      for (const half of [0, 1]) violin(chord[seq[(b * 2 + half) % 4]] + 12 + (fierce && half ? 12 : 0), beat * 0.4, delay + beat * 0.5 * half, 0.02, { vibrato: false, attack: 0.02, pan: -0.15 });
+    }
+    // the glassy bell line of the first piece
+    if (T.bells && step % 2 === 1 && R() < (hot ? 0.75 : 0.35)) M({ wave: 'triangle', from: hz(chord[1 + ((R() * 3) | 0)] + 12), dur: 1.1, gain: 0.035, delay, send: true, wet: 0.3 });
+    // percussion: a heartbeat in battle, and deep drums when it gets fierce
+    if (hot || T.drums) {
+      const level = hot ? 1 : 0.5;
+      if (step % 2 === 0) M({ wave: 'sine', from: 120, to: 40, dur: 0.22, gain: 0.2 * level, delay });
+      for (const half of [0, 0.5]) M({ wave: 'noise', dur: 0.04, gain: (half ? 0.02 : 0.035) * level, delay: delay + beat * half, filter: 'highpass', cutoff: 6000 });
+      if (fierce) {
+        if (step === 0 || step === 3 || step === 6) M({ wave: 'sine', from: 95, to: 42, dur: 0.6, gain: 0.26, delay, wet: 0.4 });
+        if (step === 2 || step === 6) M({ wave: 'noise', dur: 0.18, gain: 0.05, delay, filter: 'bandpass', cutoff: 1700, q: 0.9, wet: 0.35 });
+        M({ wave: 'square', from: hz(chord[0]), dur: beat * 0.4, gain: 0.025, delay: delay + beat * 0.5, filter: 'lowpass', cutoff: 700 });
+      }
+    }
+  }
+
+  // choose what to play next: calm music in the menus, battle music when the fighting is hot
+  function choose() {
+    const hot = G.started && sound.heat > 0.25;
+    const pool = POOLS[!G.started ? 'menu' : hot ? 'hot' : 'calm'].filter((i) => i !== comp.last);
+    comp.last = pick(pool.length ? pool : POOLS.calm);
+    comp.track = TRACKS[comp.last];
+    comp.b = 0;
+    comp.pitch = 76;
+  }
+
   // schedules a little ahead of the clock; battles bring in percussion
   sound.update = (dt) => {
     sound.heat *= Math.exp(-dt * 0.12);
@@ -234,24 +397,16 @@ function createSound() {
     if (!ctx || ctx.state !== 'running' || !sound.volumes.music || !sound.volumes.master) return;
     if (nextBeat < ctx.currentTime) nextBeat = ctx.currentTime + 0.05;
     while (nextBeat < ctx.currentTime + 0.25) {
-      const delay = nextBeat - ctx.currentTime;
-      const step = beat % 8, chord = CHORDS[Math.floor(beat / 8) % CHORDS.length];
-      const hot = G.started && sound.heat > 0.25;
-      if (step === 0) {
-        for (const n of chord) for (const detune of [-0.07, 0.07]) voice({ wave: 'sawtooth', from: hz(n + detune), dur: BEAT * 9, gain: 0.02, delay, attack: 1.6, filter: 'lowpass', cutoff: 420, cutoffTo: hot ? 1100 : 640, out: music });
-        voice({ wave: 'sine', from: hz(chord[0] - 12), dur: BEAT * 8, gain: 0.14, delay, attack: 0.4, out: music });
-      }
-      // a sparse bell line over the pad
-      if (step % 2 === 1 && Math.random() < (hot ? 0.75 : 0.4)) voice({ wave: 'triangle', from: hz(chord[1 + ((Math.random() * 3) | 0)] + 12), dur: 1.1, gain: 0.04, delay, out: music, send: true });
-      if (hot) {
-        if (step % 2 === 0) voice({ wave: 'sine', from: 120, to: 40, dur: 0.22, gain: 0.22, delay, out: music });
-        for (const half of [0, 0.5]) voice({ wave: 'noise', dur: 0.04, gain: half ? 0.02 : 0.035, delay: delay + BEAT * half, filter: 'highpass', cutoff: 6000, out: music });
-        if (sound.heat > 0.6) voice({ wave: 'square', from: hz(chord[0]), dur: BEAT * 0.4, gain: 0.03, delay: delay + BEAT * 0.5, filter: 'lowpass', cutoff: 700, out: music });
-      }
-      nextBeat += BEAT;
-      beat++;
+      // a pause between pieces lets the last notes ring out
+      if (comp.gap > 0) { comp.gap--; nextBeat += BEAT; continue; }
+      if (!comp.track) choose();
+      playBeat(nextBeat - ctx.currentTime);
+      nextBeat += comp.track.beat;
+      if (++comp.b >= 128) { comp.track = null; comp.gap = 8; }
     }
   };
+  // for testing: which piece is playing
+  sound.playing = () => comp.track?.name || null;
 
   // wake the audio on the first touch, and click for every button
   addEventListener('pointerdown', (e) => { sound.unlock(); if (e.target.closest?.('button')) sound.click(); }, true);

@@ -206,7 +206,7 @@ requestAnimationFrame(frame);
 
 // hook for testing from the browser console
 window.game = {
-  get sim() { return G.sim; }, get lobby() { return lobby; }, G, data: DATA, cam, errors: G.renderer.errors,
+  sound: SOUND, get sim() { return G.sim; }, get lobby() { return lobby; }, G, data: DATA, cam, errors: G.renderer.errors,
   stats: () => ({ fps: +fps.toFixed(1), simMs: +simMs.toFixed(2), scale: resolutionScale, tris: Math.round(G.renderer.stats.triangles), instances: G.renderer.stats.instances, sprites: G.fx.count(), sound: SOUND.ctx?.state, sounds: SOUND.played, level: +SOUND.level().toFixed(3) }),
   screen: (x, z) => project(x, 0, z),
   start: startMatch,
