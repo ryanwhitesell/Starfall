@@ -65,7 +65,7 @@ cd Starfall
 bash scripts/install-linux.sh
 ```
 
-It installs the build tools with `pacman`, builds the game, installs it to `~/.local/opt/starfall` and adds it to the application menu. It needs a graphics driver with Vulkan. To update, run `git pull` and then the script again.
+It installs the build tools with `pacman`, builds the game, installs it to `~/.local/opt/starfall` and adds it to the application menu. It needs a graphics driver with Vulkan. To update, use **Updates** in the main menu (it downloads the prebuilt Linux program from GitHub), or run `git pull` and then the script again.
 
 Linux and Windows players can play each other when both are built from the same version of the project.
 
@@ -83,9 +83,9 @@ The script builds the program, runs it as a service on `127.0.0.1:7777` and prin
 
 ## Sharing and updates
 
-`python tools/make_zip.py` builds `releases/Starfall-Reach.zip`, which friends extract and play.
+`python tools/make_zip.py` builds `releases/Starfall-Reach.zip`, which friends extract and play. Every build on GitHub also attaches `Starfall-Reach-Windows.zip` and `Starfall-Reach-Linux.tar.gz` to the `latest-build` release, ready to share.
 
-Their copy updates itself from the **Updates** screen. Every push to `main` is built by GitHub Actions (`.github/workflows/build.yml`) and published as the `latest-build` release, so a new commit reaches players a few minutes after it is pushed. The game contacts GitHub only when the player presses Check for updates, and checks each download against the published SHA-256 before replacing anything. Saved creations and settings are not touched. Updating covers Windows; on Linux, pull and run the install script again.
+Their copy updates itself from the **Updates** screen. Every push to `main` is built by GitHub Actions (`.github/workflows/build.yml`) and published as the `latest-build` release, so a new commit reaches players a few minutes after it is pushed. The game contacts GitHub only when the player presses Check for updates, and checks each download against the published SHA-256 before replacing anything. Saved creations and settings are not touched. Updating covers Windows and Linux.
 
 ## Changing the models
 
