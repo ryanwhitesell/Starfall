@@ -170,6 +170,10 @@ pub struct Unit {
     pub build_range: Option<f64>,
     pub income: Option<Income>,
     pub data_rate: Option<f64>,
+    /// a steady income, wherever the building stands
+    pub trade: Option<f64>,
+    pub trade_flux: Option<f64>,
+    pub limit: Option<f64>,
     pub extracts: Option<String>,
     pub rate: Option<f64>,
     pub salvage: Option<f64>,

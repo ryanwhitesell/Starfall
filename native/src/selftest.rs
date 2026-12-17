@@ -167,7 +167,81 @@ fn custom(data: &Rc<Data>, store: &Store, failures: &mut Vec<String>) {
     check(start.players[0].alloy == 4500.0 && start.players[1].alloy == 3000.0 && start.players[0].econ == 6.0 && start.ships.iter().filter(|s| s.p == 0 && !s.def.structure).count() >= 6, "match rules set the start, with out-of-range values held to the limit", failures);
     let map = clean_map(&data.maps["maelstrom"]);
     check(map.starts.len() == 8 && map.nodes.len() == data.maps["maelstrom"].nodes.len(), "a built-in map survives cleaning", failures);
+    let whole = data.maps.values().all(|m| {
+        let c = clean_map(m);
+        c.starts.len() == m.starts.len() && c.nodes.len() == m.nodes.len() && c.objectives.len() == m.objectives.len() && c.size == m.size
+    });
+    check(whole && data.maps.len() >= 15, "every built-in map comes through cleaning whole", failures);
     let _ = Editors::new(data.clone(), store.clone());
+}
+
+/// repairs cost alloy, restore armour then hull, wait when poor and stop when done
+fn repairs(data: &Rc<Data>, store: &Store, failures: &mut Vec<String>) {
+    use crate::sim::{Action, Command};
+    let mut d = draft(data, store, "selftest");
+    d.slots[0].control = "human".into();
+    d.slots[1].control = "human".into();
+    let mut sim = Sim::new(data.clone(), make_setup(data, store, &d, Mode::War));
+    let nexus = (0..sim.ships.len()).find(|&i| sim.ships[i].p == 0 && sim.ships[i].def.u.kind == "nexus").unwrap();
+    let ship = (0..sim.ships.len()).find(|&i| sim.ships[i].p == 0 && !sim.ships[i].def.structure).unwrap();
+    let (nid, sid) = (sim.ships[nexus].id, sim.ships[ship].id);
+    for &i in &[nexus, ship] {
+        let s = &mut sim.ships[i];
+        s.hull *= 0.4;
+        s.armor *= 0.3;
+    }
+    // a damaged commander ship is not mended by itself
+    sim.players[0].alloy = 5000.0;
+    for _ in 0..60 {
+        sim.step(&[]);
+    }
+    let (hull_before, spent_from) = (sim.ships[ship].hull, sim.players[0].alloy);
+    check(sim.ships[nexus].hull < sim.ships[nexus].def.u.hull * 0.5, "damage stays until a repair is ordered", failures);
+    sim.step(&[Command { p: 0, action: Action::Repair { ids: vec![nid, sid], on: true } }]);
+    for _ in 0..30 * 60 {
+        sim.step(&[]);
+    }
+    let (n, s) = (&sim.ships[nexus], &sim.ships[ship]);
+    check(n.hull >= n.def.u.hull - 0.01 && n.armor >= n.def.u.armor - 0.01 && s.hull > hull_before && !n.repairing, "a repair order restores armour and hull, then stops", failures);
+    check(sim.players[0].alloy < spent_from, "repairs cost alloy", failures);
+    // with no alloy nothing is mended
+    let s = &mut sim.ships[ship];
+    s.hull *= 0.5;
+    s.armor *= 0.5;
+    sim.players[0].alloy = 0.0;
+    let hurt = sim.ships[ship].hull;
+    sim.step(&[Command { p: 0, action: Action::Repair { ids: vec![sid], on: true } }]);
+    for _ in 0..300 {
+        sim.step(&[]);
+        sim.players[0].alloy = 0.0;
+    }
+    check(sim.ships[ship].hull <= hurt + 0.001, "repairs wait while there is no alloy", failures);
+    // another player's order does nothing
+    let hull = sim.ships[ship].hull;
+    sim.players[0].alloy = 5000.0;
+    sim.step(&[Command { p: 1, action: Action::Repair { ids: vec![sid], on: false } }]);
+    check(sim.ships[ship].repairing && sim.ships[ship].hull >= hull, "only the owner can order repairs", failures);
+}
+
+/// teammates can build off each other's buildings, unless the rule is off
+fn allies(data: &Rc<Data>, store: &Store, failures: &mut Vec<String>) {
+    let mut d = draft(data, store, "selftest");
+    d.slots[0].control = "human".into();
+    d.slots[1].control = "human".into();
+    d.slots[1].team = d.slots[0].team;
+    let mut setup = make_setup(data, store, &d, Mode::War);
+    let mut results = Vec::new();
+    for allies in [1.0, 0.0] {
+        setup.rules.allies = allies;
+        let mut sim = Sim::new(data.clone(), setup.clone());
+        let nexus = (0..sim.ships.len()).find(|&i| sim.ships[i].p == 0 && sim.ships[i].def.u.kind == "nexus").unwrap();
+        let (x, z) = (sim.ships[nexus].x, sim.ships[nexus].z);
+        let ty = sim.type_of["pdturret"];
+        // a spot beside the first player's nexus and far from the second player's own buildings
+        let near_mate = sim.placement(1, ty, x + 60.0, z).ok;
+        results.push(near_mate);
+    }
+    check(results[0] && !results[1], "teammates build off each other's buildings only when the rule is on", failures);
 }
 
 /// run sessions until a condition holds
@@ -266,6 +340,8 @@ pub fn run() {
     let mut failures = Vec::new();
     tutorial(&data, &mut failures);
     custom(&data, &store, &mut failures);
+    repairs(&data, &store, &mut failures);
+    allies(&data, &store, &mut failures);
     online(&data, &store, &mut failures);
     let _: Option<Setup> = None;
     println!("{}", if failures.is_empty() { "all checks passed".to_string() } else { format!("{} failed", failures.len()) });

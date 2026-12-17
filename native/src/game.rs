@@ -22,6 +22,8 @@ pub struct Match {
     pub started: bool,
     pub online: bool,
     pub selected: HashSet<u32>,
+    /// an enemy that was clicked on: its health shows
+    pub inspect: Option<u32>,
     pub groups: [Vec<u32>; 10],
     pub markers: Vec<Markers>,
     pub dodges: HashMap<u32, f64>,
@@ -47,6 +49,8 @@ pub struct Match {
     pub alert_until: f64,
     pub toast: String,
     pub toast_until: f64,
+    /// when the last low-power warning was shown
+    pub low_toast: f64,
     /// seconds of real time since the program started
     pub now: f64,
     pub ended: Option<bool>,
@@ -74,6 +78,7 @@ impl Match {
             paused: false,
             speed: 1.0,
             placing: None,
+            inspect: None,
             aiming: false,
             warping: None,
             casting: false,
@@ -87,6 +92,7 @@ impl Match {
             alert_at: None,
             alert_until: 0.0,
             toast: String::new(),
+            low_toast: -99.0,
             toast_until: 0.0,
             now: 0.0,
             ended: None,
@@ -192,6 +198,7 @@ impl Match {
     }
     /// select ships; fighters are commanded as squadrons
     pub fn select(&mut self, ids: &[u32], add: bool) {
+        self.inspect = None;
         if !add {
             self.selected.clear();
         }
@@ -238,6 +245,17 @@ impl Match {
     }
 
     // ------------------------------------------------------------ orders
+    /// start repairs on everything selected that is hurt, or stop them if they are under way
+    pub fn toggle_repair(&mut self) {
+        if !self.sim.war || self.selected.is_empty() {
+            return;
+        }
+        let mut ids: Vec<u32> = self.selected.iter().copied().collect();
+        ids.sort_unstable();
+        let (_, _, going) = self.sim.repair_quote(&ids, self.me);
+        self.issue(Action::Repair { ids, on: going == 0 });
+    }
+
     pub fn order(&mut self, kind: OrderKind, x: f64, z: f64, target: u32) {
         if self.selected.is_empty() {
             return;

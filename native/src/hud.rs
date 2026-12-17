@@ -8,10 +8,10 @@ use crate::tech::flag;
 use egui::{pos2, vec2, Align2, Color32, FontId, Rect, RichText, Sense, Stroke};
 use winit::keyboard::KeyCode;
 
-pub const BUILD_MENU: [(&str, KeyCode, &str); 14] = [
+pub const BUILD_MENU: [(&str, KeyCode, &str); 15] = [
     ("extractor", KeyCode::KeyX, "X"), ("siphon", KeyCode::KeyV, "V"), ("reactor", KeyCode::KeyK, "K"), ("salvage", KeyCode::KeyJ, "J"),
     ("shipyard", KeyCode::KeyG, "G"), ("drydock", KeyCode::KeyH, "H"), ("lab", KeyCode::KeyL, "L"), ("forge", KeyCode::KeyM, "M"), ("bay", KeyCode::KeyP, "P"),
-    ("pdturret", KeyCode::KeyC, "C"), ("bastion", KeyCode::KeyB, "B"), ("battery", KeyCode::KeyN, "N"), ("pylon", KeyCode::Comma, ","), ("disruptor", KeyCode::Period, "."),
+    ("pdturret", KeyCode::KeyC, "C"), ("bastion", KeyCode::KeyB, "B"), ("battery", KeyCode::KeyN, "N"), ("pylon", KeyCode::Comma, ","), ("disruptor", KeyCode::Period, "."), ("market", KeyCode::Equal, "="),
 ];
 pub const UNIT_KEYS: [(KeyCode, &str); 6] = [(KeyCode::KeyI, "I"), (KeyCode::KeyO, "O"), (KeyCode::KeyP, "P"), (KeyCode::BracketLeft, "["), (KeyCode::BracketRight, "]"), (KeyCode::Semicolon, ";")];
 
@@ -74,12 +74,19 @@ pub struct HudInput<'a> {
 
 pub const MENU_SIZES: [f32; 7] = [0.8, 0.9, 1.0, 1.15, 1.3, 1.45, 1.6];
 
-pub fn draw(ctx: &egui::Context, m: &mut Match, cam: &mut Camera, input: &HudInput, actions: &mut Vec<AppAction>) {
+pub fn draw(ctx: &egui::Context, m: &mut Match, cam: &mut Camera, input: &HudInput, layout: &mut HudLayout, actions: &mut Vec<AppAction>) {
     overlay(ctx, m, input);
     top_bar(ctx, m, actions);
     status(ctx, m, input);
+    if m.sim.war {
+        let me = &m.sim.players[m.me];
+        if me.draw > me.supply && m.sim.time - m.low_toast > 30.0 {
+            m.low_toast = m.sim.time;
+            m.toast("Low power: buildings and research slow down. Build a Reactor.", 4.0);
+        }
+    }
     research(ctx, m, input.menu_size);
-    command_bar(ctx, m, cam, input, actions);
+    command_bar(ctx, m, cam, input, layout, actions);
     alert(ctx, m, cam, input);
     if input.touch {
         action_buttons(ctx, m, cam, input.menu_size);
@@ -108,6 +115,9 @@ fn overlay(ctx: &egui::Context, m: &Match, input: &HudInput) {
         let s = &m.sim.ships[i];
         let def = &s.def;
         let selected = m.selected.contains(&s.id);
+        if m.inspect == Some(s.id) {
+            continue;
+        }
         let max = def.u.hull + def.u.armor;
         let hp = s.hull + s.armor;
         // bars for the selection, and for anything big or hurt enough to matter
@@ -130,6 +140,37 @@ fn overlay(ctx: &egui::Context, m: &Match, input: &HudInput) {
         bar(x, y, w * (hp / max).clamp(0.0, 1.0) as f32, 3.0, color32(m.looks[s.p].css));
         if def.u.shield != 0.0 {
             bar(x, y + 3.0, w * (s.shield / def.u.shield).clamp(0.0, 1.0) as f32, 1.0, Color32::from_rgb(207, 224, 255));
+        }
+    }
+    // whatever was clicked on gets a full readout: shield, armour and hull, with numbers
+    if let Some(i) = m.inspect.and_then(|id| m.sim.index.get(&id).copied()) {
+        let at = input.seen.get(i).copied();
+        let s = &m.sim.ships[i];
+        if let (Some(at), true) = (at, s.alive) {
+            if at.px != HIDDEN {
+                if let Some(p) = input.view.project(at.x, at.y, at.z) {
+                    let def = &s.def;
+                    let w = (def.u.radius * p.scale * 2.0).clamp(90.0, 170.0) as f32;
+                    let x = p.x as f32 - w / 2.0;
+                    let y = (p.y - f64::max(14.0, def.u.radius * p.scale * 0.9) - 34.0) as f32;
+                    let look = color32(m.looks[s.p].css);
+                    painter.rect_filled(Rect::from_min_size(pos2(x - 6.0, y - 22.0), vec2(w + 12.0, 60.0)), 0.0, Color32::from_rgba_unmultiplied(8, 11, 18, 210));
+                    painter.rect_stroke(Rect::from_min_size(pos2(x - 5.5, y - 21.5), vec2(w + 11.0, 59.0)), 0.0, Stroke::new(1.0, look), egui::StrokeKind::Inside);
+                    painter.text(pos2(x, y - 8.0), Align2::LEFT_BOTTOM, &def.u.name, FontId::proportional(11.0), Color32::from_rgb(230, 237, 247));
+                    painter.text(pos2(x + w, y - 8.0), Align2::RIGHT_BOTTOM, format!("{} / {}", (s.hull + s.armor + s.shield).round(), (def.u.hull + def.u.armor + def.u.shield).round()), FontId::proportional(10.0), DIM);
+                    let hull_k = (s.hull / def.u.hull).clamp(0.0, 1.0);
+                    for (row, value, most, color) in [
+                        (0.0f32, s.shield, def.u.shield, Color32::from_rgb(111, 216, 255)),
+                        (1.0, s.armor, def.u.armor, Color32::from_rgb(240, 168, 58)),
+                        (2.0, s.hull, def.u.hull, if hull_k > 0.5 { Color32::from_rgb(88, 240, 160) } else if hull_k > 0.25 { Color32::from_rgb(255, 211, 90) } else { RED }),
+                    ] {
+                        painter.rect_filled(Rect::from_min_size(pos2(x - 1.0, y + row * 7.0 - 1.0), vec2(w + 2.0, 7.0)), 0.0, Color32::from_black_alpha(180));
+                        painter.rect_filled(Rect::from_min_size(pos2(x, y + row * 7.0), vec2(w * (value / most.max(1.0)).clamp(0.0, 1.0) as f32, 5.0)), 0.0, color);
+                    }
+                    let owner = &m.sim.setup.players[s.p];
+                    painter.text(pos2(x, y + 36.0), Align2::LEFT_BOTTOM, format!("{} · {}", m.sim.data.factions[&owner.faction].name, owner.name), FontId::proportional(10.0), DIM);
+                }
+            }
         }
     }
     if let Some((a, b)) = input.drag {
@@ -257,7 +298,10 @@ fn top_bar(ctx: &egui::Context, m: &Match, actions: &mut Vec<AppAction>) {
                     chip(ui, "DATA", format!("{}", me.data.floor()), rate(me.data_rate, 1), Color32::from_rgb(127, 216, 255));
                     chip(ui, &favor.to_uppercase(), format!("{}", me.favor.floor()), rate(me.favor_rate, 1), Color32::from_rgb(255, 224, 122));
                     let low = me.draw > me.supply;
-                    chip(ui, "POWER", format!("{}/{}", me.draw.round(), me.supply.round()), None, if low { RED } else { Color32::from_rgb(141, 255, 184) });
+                    // short of power the chip flashes
+                    let pulse = 0.65 + 0.35 * ((ctx.input(|i| i.time) * 6.0).sin() * 0.5 + 0.5) as f32;
+                    let flashing = Color32::from_rgb((255.0 * pulse) as u8, (93.0 * pulse) as u8, (79.0 * pulse) as u8);
+                    chip(ui, "POWER", format!("{}/{}", me.draw.round(), me.supply.round()), None, if low { flashing } else { Color32::from_rgb(141, 255, 184) });
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(RichText::new(format!("{}:{:02}", (sim.time / 60.0).floor(), (sim.time % 60.0).floor() as u32)).strong().size(15.0));
@@ -271,44 +315,175 @@ fn top_bar(ctx: &egui::Context, m: &Match, actions: &mut Vec<AppAction>) {
     });
 }
 
-/// The command bar: minimap, selection, build card. Its size never depends on what is in it.
-fn command_bar(ctx: &egui::Context, m: &mut Match, cam: &mut Camera, input: &HudInput, actions: &mut Vec<AppAction>) {
+/// where the three command windows are and how they look; kept between games
+#[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct HudLayout {
+    /// how see-through the windows are: 1 is solid
+    pub alpha: f32,
+    /// locked windows can be neither moved nor resized
+    pub locked: bool,
+    /// how large the windows are drawn
+    pub scale: f32,
+    /// top left corner of the minimap, selection and build windows on the screen; none means docked along the bottom
+    pub pos: [Option<[f32; 2]>; 3],
+}
+impl Default for HudLayout {
+    fn default() -> HudLayout {
+        HudLayout { alpha: 0.94, locked: true, scale: 1.0, pos: [None; 3] }
+    }
+}
+impl HudLayout {
+    pub fn docked(&self) -> bool {
+        self.pos.iter().all(Option::is_none)
+    }
+}
+
+/// height of the strip along the top of each window
+pub const HEAD: f32 = 18.0;
+const MAP_W: f32 = BAR - 18.0 + 14.0;
+const SELECT_W: f32 = 320.0;
+
+fn window_frame(alpha: f32) -> egui::Frame {
+    egui::Frame::new().fill(Color32::from_rgba_unmultiplied(9, 12, 19, (255.0 * alpha) as u8)).stroke(Stroke::new(1.0, LINE)).inner_margin(6)
+}
+
+/// The command windows: minimap, selection and build card. Docked they sit along the bottom;
+/// unlocked, each can be dragged anywhere, and the size handle makes all of them larger or smaller.
+fn command_bar(ctx: &egui::Context, m: &mut Match, cam: &mut Camera, input: &HudInput, layout: &mut HudLayout, actions: &mut Vec<AppAction>) {
     let screen = ctx.content_rect();
-    let k = input.menu_size;
-    // drawn in its own units, then scaled about the bottom left corner
-    let corner = screen.left_bottom();
-    let layer = egui::LayerId::new(egui::Order::Middle, egui::Id::new("bar"));
-    ctx.set_transform_layer(layer, egui::emath::TSTransform::new(corner.to_vec2() * (1.0 - k), k));
-    let width = screen.width() / k;
+    let k = layout.scale.clamp(0.6, 1.8);
+    layout.scale = k;
     let inner = BAR - 18.0;
-    let card = if !m.sim.war || !m.sim.players[m.me].alive { 0.0 } else { CARD.min(width - inner - 40.0).max(300.0) };
-    egui::Area::new(egui::Id::new("bar")).fixed_pos(pos2(0.0, corner.y - BAR)).constrain(false).show(ctx, |ui| {
-        // the bar is drawn in its own units, so below 100% it is wider than the screen is in those units:
-        // the usual clip to the screen would cut off its right end
-        ui.set_clip_rect(egui::Rect::from_min_max(pos2(-8.0, corner.y - BAR - 8.0), pos2(width + 8.0, corner.y + BAR)));
-        frame().show(ui, |ui| {
-            ui.set_width(width - 14.0);
-            ui.set_height(BAR - 14.0);
-            ui.spacing_mut().item_spacing = vec2(8.0, 4.0);
-            ui.horizontal_top(|ui| {
-                ui.set_height(inner);
-                minimap(ui, m, cam, inner, input.view);
-                let middle = width - 14.0 - inner - card - 24.0;
-                if middle > 120.0 {
-                    ui.allocate_ui_with_layout(vec2(middle, inner), egui::Layout::top_down(egui::Align::Min), |ui| {
-                        ui.set_min_size(vec2(middle, inner));
-                        egui::ScrollArea::vertical().id_salt("selection").auto_shrink([false, false]).max_height(inner).show(ui, |ui| cards(ui, m));
+    let full_h = BAR + HEAD;
+    let has_card = m.sim.war && m.sim.players[m.me].alive;
+    let card_w = if has_card { CARD.min(screen.width() / k - MAP_W - 160.0).max(300.0) } else { 0.0 };
+    let docked_select_w = (screen.width() / k - MAP_W - card_w).max(0.0);
+    let widths = [MAP_W, if layout.docked() { docked_select_w } else { SELECT_W }, card_w];
+    // where each window would sit docked along the bottom, in screen points
+    let docked_at = [pos2(0.0, screen.bottom() - full_h * k), pos2(MAP_W * k, screen.bottom() - full_h * k), pos2(screen.right() - card_w * k, screen.bottom() - full_h * k)];
+    let mut pos = [docked_at[0], docked_at[1], docked_at[2]];
+    for i in 0..3 {
+        if let Some(p) = layout.pos[i] {
+            pos[i] = pos2(p[0].clamp(-widths[i] * k + 60.0, screen.right() - 60.0), p[1].clamp(TOP, screen.bottom() - HEAD * k));
+        }
+    }
+    // a strip behind docked windows, so the bar reads as one piece
+    if layout.docked() {
+        egui::Area::new(egui::Id::new("bar-strip")).fixed_pos(docked_at[0]).order(egui::Order::Background).interactable(false).show(ctx, |ui| {
+            let (rect, _) = ui.allocate_exact_size(vec2(screen.width(), full_h * k), Sense::hover());
+            ui.painter().rect_filled(rect, 0.0, Color32::from_rgba_unmultiplied(9, 12, 19, (255.0 * layout.alpha) as u8));
+            ui.painter().line_segment([rect.left_top(), rect.right_top()], Stroke::new(1.0, LINE));
+        });
+    }
+    let mut moved: [Option<egui::Vec2>; 3] = [None; 3];
+    let mut rescale = 0.0f32;
+    let mut dock_all = false;
+    for i in 0..3 {
+        let w = widths[i];
+        if w < 120.0 && !(i == 0) {
+            continue;
+        }
+        if i == 2 && !has_card {
+            continue;
+        }
+        let id = egui::Id::new(("hud-window", i));
+        let layer = egui::LayerId::new(egui::Order::Middle, id);
+        // drawn in its own units, then scaled about its top left corner
+        ctx.set_transform_layer(layer, egui::emath::TSTransform::new(pos[i].to_vec2(), k));
+        let floating = !layout.docked();
+        egui::Area::new(id).fixed_pos(pos2(0.0, 0.0)).constrain(false).order(egui::Order::Middle).show(ctx, |ui| {
+            ui.set_clip_rect(Rect::from_min_size(pos2(-8.0, -8.0), vec2(w + 16.0, full_h + 16.0)));
+            let frame = if floating { window_frame(layout.alpha) } else { egui::Frame::new().inner_margin(6) };
+            frame.show(ui, |ui| {
+                ui.set_width(w - 12.0);
+                ui.set_height(full_h - 12.0);
+                ui.spacing_mut().item_spacing = vec2(8.0, 4.0);
+                // the strip along the top: a grip to move by, what the window is, and its controls
+                ui.horizontal(|ui| {
+                    ui.set_height(HEAD - 4.0);
+                    let (grip, response) = ui.allocate_exact_size(vec2(22.0, HEAD - 4.0), Sense::click_and_drag());
+                    let lit = !layout.locked && (response.hovered() || response.dragged());
+                    let color = if layout.locked { LINE } else if lit { Color32::from_rgb(240, 168, 58) } else { DIM };
+                    for row in 0..3 {
+                        let y = grip.top() + 3.0 + row as f32 * 3.5;
+                        ui.painter().line_segment([pos2(grip.left() + 2.0, y), pos2(grip.right() - 2.0, y)], Stroke::new(1.5, color));
+                    }
+                    if !layout.locked {
+                        let response = response.on_hover_cursor(egui::CursorIcon::Grab).on_hover_text("Drag to move this window");
+                        if response.dragged() {
+                            moved[i] = Some(ctx.input(|inp| inp.pointer.delta()));
+                        }
+                    }
+                    ui.label(RichText::new(["MAP", "SELECTION", "BUILD"][i]).size(10.0).strong().color(DIM));
+                    if i == 1 {
+                        ui.add_space(8.0);
+                        ui.label(RichText::new("Opacity").size(10.0).color(DIM));
+                        ui.add_sized([70.0, 12.0], egui::Slider::new(&mut layout.alpha, 0.15..=1.0).show_value(false));
+                        let label = if layout.locked { "Unlock" } else { "Lock" };
+                        if ui.add(egui::Button::new(RichText::new(label).size(10.0)).small()).on_hover_text("Locked windows stay where they are and keep their size").clicked() {
+                            layout.locked = !layout.locked;
+                        }
+                        if !layout.docked() && ui.add(egui::Button::new(RichText::new("Dock").size(10.0)).small()).on_hover_text("Put the windows back along the bottom").clicked() {
+                            dock_all = true;
+                        }
+                    }
+                    // the size handle: drag up for larger, down for smaller
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let (handle, response) = ui.allocate_exact_size(vec2(18.0, HEAD - 4.0), Sense::click_and_drag());
+                        let color = if layout.locked { LINE } else if response.hovered() || response.dragged() { Color32::from_rgb(240, 168, 58) } else { DIM };
+                        ui.painter().add(egui::Shape::convex_polygon(vec![handle.right_bottom(), pos2(handle.right() - 11.0, handle.bottom()), pos2(handle.right(), handle.bottom() - 11.0)], color, Stroke::NONE));
+                        if !layout.locked {
+                            let response = response.on_hover_cursor(egui::CursorIcon::ResizeVertical).on_hover_text("Drag up or down to make the windows larger or smaller");
+                            if response.dragged() {
+                                rescale = -ctx.input(|inp| inp.pointer.delta().y) / 220.0;
+                            }
+                        }
                     });
-                }
-                if card > 0.0 {
-                    ui.allocate_ui_with_layout(vec2(card, inner), egui::Layout::top_down(egui::Align::Min), |ui| {
-                        ui.set_min_size(vec2(card, inner));
-                        build_card(ui, m, card, inner, actions);
-                    });
+                });
+                ui.add_space(2.0);
+                match i {
+                    0 => {
+                        ui.horizontal_top(|ui| {
+                            ui.set_height(inner);
+                            minimap(ui, m, cam, inner, input.view);
+                        });
+                    }
+                    1 => {
+                        ui.allocate_ui_with_layout(vec2(w - 12.0, inner), egui::Layout::top_down(egui::Align::Min), |ui| {
+                            ui.set_min_size(vec2(w - 12.0, inner));
+                            egui::ScrollArea::vertical().id_salt("selection").auto_shrink([false, false]).max_height(inner).show(ui, |ui| cards(ui, m));
+                        });
+                    }
+                    _ => {
+                        ui.allocate_ui_with_layout(vec2(card_w - 12.0, inner), egui::Layout::top_down(egui::Align::Min), |ui| {
+                            ui.set_min_size(vec2(card_w - 12.0, inner));
+                            build_card(ui, m, card_w - 12.0, inner, actions);
+                        });
+                    }
                 }
             });
         });
-    });
+    }
+    // a window that was dragged becomes a floating one, from where it stood
+    for i in 0..3 {
+        if let Some(d) = moved[i] {
+            let from = layout.pos[i].map_or(docked_at[i], |p| pos2(p[0], p[1]));
+            // docking is all or nothing for the strip, so the others stay put where they were
+            if layout.docked() {
+                for j in 0..3 {
+                    layout.pos[j] = Some([docked_at[j].x, docked_at[j].y]);
+                }
+            }
+            layout.pos[i] = Some([from.x + d.x, from.y + d.y]);
+        }
+    }
+    if rescale != 0.0 {
+        layout.scale = (layout.scale + rescale).clamp(0.6, 1.8);
+    }
+    if dock_all {
+        layout.pos = [None; 3];
+    }
 }
 
 /// ships, buildings, defenses and powers
@@ -353,7 +528,7 @@ fn build_card(ui: &mut egui::Ui, m: &mut Match, width: f32, height: f32, actions
             m.casting = false;
             m.warping = None;
         }
-        for (text, step) in [("−", -1), ("+", 1)] {
+        for (text, step) in [("-", -1), ("+", 1)] {
             if ui.add_sized([27.0, 24.0], egui::Button::new(text)).clicked() {
                 actions.push(AppAction::MenuSize(step));
             }
@@ -512,7 +687,13 @@ fn yard_panel(ui: &mut egui::Ui, m: &mut Match, yard: usize, cell: f32, full: f3
 /// what is selected, in the middle of the command bar
 fn cards(ui: &mut egui::Ui, m: &mut Match) {
     m.selected.retain(|id| m.sim.index.contains_key(id));
-    if m.selected.is_empty() {
+    // what was clicked on may have died or slipped out of sight
+    if let Some(id) = m.inspect {
+        if m.sim.index.get(&id).map_or(true, |&i| !m.sim.ships[i].alive || unseen(&m.sim, true, m.me, i)) {
+            m.inspect = None;
+        }
+    }
+    if m.selected.is_empty() && m.inspect.is_none() {
         ui.add_space(70.0);
         ui.vertical_centered(|ui| ui.label(RichText::new("Nothing selected. Click a unit or drag a box.").small().color(DIM)));
         return;
@@ -534,7 +715,29 @@ fn cards(ui: &mut egui::Ui, m: &mut Match) {
             None => types.push((s.ty, 1, hp, max)),
         }
     }
+    let mut repair = None;
     ui.horizontal_wrapped(|ui| {
+        // an enemy that was clicked on: what it is and how hurt
+        if let Some(i) = m.inspect.and_then(|id| m.sim.index.get(&id).copied()) {
+            let s = &m.sim.ships[i];
+            let d = &s.def.u;
+            egui::Frame::new().fill(RAISE).stroke(Stroke::new(1.0, RED)).inner_margin(6).show(ui, |ui| {
+                ui.vertical(|ui| {
+                    ui.set_width(176.0);
+                    let owner = &m.sim.setup.players[s.p];
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(&d.name).strong());
+                        ui.label(RichText::new(&owner.name).small().color(color32(m.looks[s.p].css)));
+                    });
+                    for (label, value, most, color) in [("Shield", s.shield, d.shield, Color32::from_rgb(111, 216, 255)), ("Armour", s.armor, d.armor, Color32::from_rgb(240, 168, 58)), ("Hull", s.hull, d.hull, if s.hull / d.hull > 0.5 { Color32::from_rgb(88, 240, 160) } else if s.hull / d.hull > 0.25 { Color32::from_rgb(255, 211, 90) } else { RED })] {
+                        if most > 0.0 {
+                            ui.label(RichText::new(format!("{label} {} / {}", value.round(), most.round())).small().color(DIM));
+                            ui.add(egui::ProgressBar::new((value / most).clamp(0.0, 1.0) as f32).desired_width(176.0).desired_height(4.0).fill(color));
+                        }
+                    }
+                });
+            });
+        }
         for &(ty, n, hp, max) in types.iter().take(12) {
             let def = m.sim.def(m.me, ty);
             let mut guns: Vec<&str> = def.guns.iter().map(|g| g.w.name.as_str()).collect();
@@ -551,7 +754,21 @@ fn cards(ui: &mut egui::Ui, m: &mut Match) {
                 });
             });
         }
+        // repairs: one button for whatever is selected
+        let mut ids: Vec<u32> = m.selected.iter().copied().collect();
+        ids.sort_unstable();
+        let (alloy, hurt, going) = m.sim.repair_quote(&ids, m.me);
+        if m.sim.war && (hurt > 0 || going > 0) {
+            let label = format!("{}  [']\n{hurt} damaged · {alloy} Alloy", if going > 0 { "Stop repairs" } else { "Repair" });
+            let button = egui::Button::new(RichText::new(label).small()).min_size(vec2(138.0, 44.0)).stroke(Stroke::new(1.0, Color32::from_rgb(240, 168, 58)));
+            if ui.add(button).on_hover_text("Repair what is selected (')").clicked() {
+                repair = Some(());
+            }
+        }
     });
+    if repair.is_some() {
+        m.toggle_repair();
+    }
 }
 
 fn minimap(ui: &mut egui::Ui, m: &mut Match, cam: &mut Camera, side: f32, view: &View) {
@@ -668,7 +885,7 @@ fn help(ctx: &egui::Context, war: bool) {
     egui::Area::new(egui::Id::new("help")).anchor(Align2::RIGHT_TOP, [-8.0, TOP + 22.0]).interactable(false).show(ctx, |ui| {
         frame().show(ui, |ui| {
             egui::Grid::new("keys").num_columns(2).spacing([10.0, 2.0]).show(ui, |ui| {
-                let mut rows = vec![("Left click / drag", "Select (Shift adds, double click: all of a type)"), ("Right click", "Move, attack, or set a rally point"), ("F, `", "Attack-move, stop"), ("Z, Home, Esc", "Select army, centre on it, deselect / menu"), ("Shift+1-9, 1-9", "Save and recall a group (twice: go there)"), ("WASD, wheel, Q/E", "Pan, zoom, rotate (middle drag too)"), ("0", "Warp in a large ship (Shift for more, minimap works)"), ("Space, T", "Pause, change speed"), ("F11", "Full screen"), ("/", "Hide this help")];
+                let mut rows = vec![("Left click / drag", "Select (Shift adds, double click: all of a type)"), ("Right click", "Move, attack, or set a rally point"), ("F, `", "Attack-move, stop"), ("Z, Home, Esc", "Select army, centre on it, deselect / menu"), ("Shift+1-9, 1-9", "Save and recall a group (twice: go there)"), ("WASD, wheel, Q/E", "Pan, zoom, rotate (middle drag too)"), ("0", "Warp in a large ship (Shift for more, minimap works)"), ("Space, T", "Pause, change speed"), ("'", "Repair what is selected"), ("F11", "Full screen"), ("/", "Hide this help")];
                 if war {
                     rows.insert(5, ("R, U, Y, Tab", "Ability, research, Orbital Lance, go to an attack"));
                 }

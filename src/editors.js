@@ -260,9 +260,9 @@ const pick = (key, label, value, choices) => `<label class="slider"><span>${labe
 const text = (key, label, value) => `<label class="slider"><span>${label}</span><input type="text" maxlength="24" data-key="${key}" value="${esc(value)}"></label>`;
 
 // saved items of one kind, with load and delete buttons
-function library(entries, current) {
+function library(entries, current, kind) {
   if (!entries.length) return '<p class="dim">Nothing saved yet.</p>';
-  return `<div class="library">${entries.map(([id, item]) => `<span class="${id === current ? 'active' : ''}"><button data-load="${id}">${esc(item.name)}</button><button data-remove="${id}" title="Delete">×</button></span>`).join('')}</div>`;
+  return `${entries.length > 1 ? sortSelect(kind) : ''}<div class="library">${sortEntries(kind, entries).map(([id, item]) => `<span class="${id === current ? 'active' : ''}"><button data-load="${id}">${esc(item.name)}</button><button data-remove="${id}" title="Delete">×</button></span>`).join('')}</div>`;
 }
 const shareBox = '<details><summary>Export / import as text</summary><textarea id="shareText" placeholder="Paste here to import"></textarea><div class="row"><button id="exportBtn">Export</button><button id="importBtn">Import</button></div></details>';
 function wireShare(root, exportValue, importValue) {
@@ -397,7 +397,7 @@ screens.weapons = {
       <p><b id="points">Power ${Math.round(weaponPoints(w))}</b> <span class="dim">A standard fighter gun is about 13. Stronger weapons make ships dearer.</span></p>
       <p id="dps" class="dim">Measuring…</p>
       <div class="row"><button id="save">Save weapon</button><button data-go="editors">Back</button></div>
-      <h3>Your weapons</h3>${library(Object.entries(lib.weapons), weaponId)}${shareBox}`;
+      <h3>Your weapons</h3>${library(Object.entries(lib.weapons), weaponId, 'weapons')}${shareBox}`;
   },
   wire(root) {
     const redraw = () => { showScreen('weapons'); };
@@ -440,6 +440,9 @@ screens.weapons = {
 
 // ---------------------------------------------------------------- ship builder
 let shipSpec = null, shipId = null;
+// designs before each Random press (so one can be taken back), when the shape on screen last changed, and whether it is locked
+let designHistory = [], designSince = Date.now(), designSig = '', designLocked = false;
+const LOCK_AFTER = 10000;
 const freshShip = () => ({ name: 'New ship', faction: 'concord', role: 'interceptor', design: cleanDesign({ detail: 1 }), tune: { armor: 1, shield: 1, speed: 1, agility: 1, sensors: 1 }, guns: [], systems: [], hardpoints: 0 });
 // a random shape, for inspiration
 function randomDesign() {
@@ -471,16 +474,23 @@ screens.ships = {
   html() {
     shipSpec ||= freshShip();
     const s = shipSpec, lib = customContent(), ship = makeShip(s, lib.weapons);
+    // the clock for the lock starts again whenever the shape changes
+    const sig = JSON.stringify(s.design);
+    if (sig !== designSig) { designSig = sig; designSince = Date.now(); }
+    const lockReady = Date.now() - designSince >= LOCK_AFTER;
     const d = ship.design;
     const known = { ...DATA.weapons, ...lib.weapons };
-    const guns = Object.entries(known).filter(([id, w]) => !/^(pd|heavy|battery)_/.test(id) && w).map(([id, w]) => [id, `${w.name}${id.startsWith('w_') ? ' (yours)' : ''} · ${Math.round(weaponPoints(w))}`]);
+    const guns = sortEntries('mounts', Object.entries(known).filter(([id, w]) => !/^(pd|heavy|battery)_/.test(id) && w)).map(([id, w]) => [id, `${w.name}${id.startsWith('w_') ? ' (yours)' : ''} · ${Math.round(weaponPoints(w))}`]);
     return `<h2>Ship builder</h2>
       <p class="dim">Right-drag to turn and tilt, middle-drag to move, wheel to zoom.</p>
       ${text('name', 'Name', s.name)}
       ${pick('faction', 'Faction', s.faction, Object.entries(DATA.factions).map(([id, f]) => [id, f.name]))}
       ${pick('role', 'Class', s.role, Object.entries(ROLE_NAMES))}
       <h3>Shape</h3>
-      <div class="row"><button id="random">Random shape</button></div>
+      <div class="row"><button id="random" ${designLocked ? 'disabled title="Unlock the shape first"' : 'title="A random design; Undo takes it back"'}>Random shape</button>
+        <button id="undoRandom" ${designHistory.length ? '' : 'disabled'}>Undo random (${designHistory.length})</button>
+        <button id="lock" class="${designLocked ? 'active' : ''}" ${designLocked || lockReady ? '' : 'disabled'} title="Stops Random replacing a shape you like">${designLocked ? 'Locked: unlock' : 'Lock this shape'}</button></div>
+      <p class="dim">${designLocked ? 'Locked: Random cannot replace this shape. You can still adjust it.' : lockReady ? '' : 'You can lock a shape once you have looked at it for 10 seconds.'}</p>
       ${pick('d.hull', 'Hull', d.hull, HULLS.map((h) => [h, h]))}
       ${pick('d.paint', 'Hull paint', d.paint, Object.entries(PAINTS).map(([k, [label]]) => [k, label]))}
       ${GROUPS.map((group) => `<h3>${group}</h3>`
@@ -497,11 +507,12 @@ screens.ships = {
       <h3>Systems (up to ${MAX_SYSTEMS})</h3>
       <div class="checks">${Object.entries(SYSTEMS).map(([k, [label]]) => `<label><input type="checkbox" data-key="s.${k}" ${s.systems?.includes(k) ? 'checked' : ''} ${!s.systems?.includes(k) && s.systems?.length >= MAX_SYSTEMS ? 'disabled' : ''}> ${label}</label>`).join('')}</div>
       <h3>Weapons</h3>
+      ${sortSelect('mounts', 'Order weapons by')}
       ${slider('hardpoints', 'Extra gun mounts', s.hardpoints || 0, 0, 2, 1)}
       ${ship.weapons.map((g, i) => pick(`g.${i}`, `Mount ${i + 1}`, g.weapon, guns)).join('')}
       <p><b>${ship.cost.alloy} Alloy${ship.cost.flux ? ` · ${ship.cost.flux} Flux` : ''}</b> · ${ship.buildTime}s · squad of ${ship.squad}<br><span class="dim">Hull ${ship.hull} · armour ${ship.armor} · shield ${ship.shield} · speed ${ship.speed}. Built at the ${DATA.structures[ship.builtAt].name}.</span></p>
       <div class="row"><button id="save">Save ship</button><button data-go="editors">Back</button></div>
-      <h3>Your ships</h3>${library(Object.entries(lib.ships), shipId)}${shareBox}
+      <h3>Your ships</h3>${library(Object.entries(lib.ships), shipId, 'ships')}${shareBox}
       <p class="dim">Saved ships appear in the build panel for that faction.</p>`;
   },
   wire(root) {
@@ -533,8 +544,19 @@ screens.ships = {
       redraw();
     };
     const load = (ship) => { shipSpec = { name: ship.name, faction: ship.faction, role: ship.role, design: cleanDesign(ship.design), tune: { ...ship.tune }, guns: ship.weapons.map((g) => g.weapon), systems: cleanSystems(ship.systems), hardpoints: ship.hardpoints || 0 }; };
-    root.querySelector('#random').onclick = () => { shipSpec.design = randomDesign(); redraw(); reshow(); };
-    root.querySelectorAll('[data-load]').forEach((b) => (b.onclick = () => { shipId = b.dataset.load; load(customContent().ships[shipId]); redraw(); reshow(); }));
+    root.querySelector('#random').onclick = () => {
+      if (designLocked) return;
+      designHistory.push(structuredClone(shipSpec.design));
+      if (designHistory.length > 30) designHistory.shift();
+      shipSpec.design = randomDesign(); redraw(); reshow();
+    };
+    root.querySelector('#undoRandom').onclick = () => { if (designHistory.length) { shipSpec.design = designHistory.pop(); redraw(); reshow(); } };
+    root.querySelector('#lock').onclick = () => { designLocked = !designLocked; redraw(); };
+    // the lock button wakes up on its own once the shape has been on screen long enough
+    clearTimeout(screens.ships.lockTimer);
+    const wait = designSince + LOCK_AFTER - Date.now();
+    if (!designLocked && wait > 0) screens.ships.lockTimer = setTimeout(() => { if (currentScreen === 'ships') redraw(); }, wait + 60);
+    root.querySelectorAll('[data-load]').forEach((b) => (b.onclick = () => { shipId = b.dataset.load; load(customContent().ships[shipId]); designHistory = []; designLocked = false; redraw(); reshow(); }));
     root.querySelectorAll('[data-remove]').forEach((b) => (b.onclick = () => {
       const lib = customContent();
       delete lib.ships[b.dataset.remove];
@@ -548,6 +570,7 @@ screens.ships = {
       store.set('custom', lib);
       load(makeShip({ ...data.ship, guns: data.ship.weapons?.map((g) => g.weapon) }, lib.weapons));
       shipId = null;
+      designHistory = []; designLocked = false;
       redraw(); reshow();
     });
   },
@@ -643,7 +666,7 @@ screens.maps = {
         <div class="row">${[['alloy', 'Asteroids'], ['flux', 'Nebula'], ['relay', 'Relay'], ['derelict', 'Derelict'], ['start', 'Start'], ['erase', 'Erase']].map(([v, l]) => `<button data-tool="${v}" class="${mapTool === v ? 'active' : ''}">${l}</button>`).join('')}</div>
         <p class="error">${warnings.map(esc).join('<br>')}</p>
         <div class="row"><button id="save">Save</button><button id="play">Save and play</button><button id="new">New</button><button data-go="editors">Back</button></div>
-        <h3>Your maps</h3>${library(Object.entries(store.get('maps', {})), m.id)}
+        <h3>Your maps</h3>${library(Object.entries(store.get('maps', {})), m.id, 'maps')}
         <div class="row">${Object.entries(DATA.maps).map(([id, v]) => `<button data-copy-map="${id}">Copy ${esc(v.name)}</button>`).join('')}</div>${shareBox}
       </div></div>`;
   },
@@ -787,7 +810,8 @@ screens.conquest = {
       <div class="row"><button id="attack" ${can ? '' : 'disabled'} class="${can ? '' : 'poor'}">Attack</button>
       <label>Your faction <select id="myFaction">${FACTION_IDS().map((f) => option(f, DATA.factions[f].name, g.faction)).join('')}</select></label>
       <label>Sub-faction <select id="mySub">${subOptions(g.faction, g.sub)}</select></label>
-      <label>Galaxy <select id="which">${Object.entries(galaxies()).map(([id, v]) => option(id, esc(v.name), g.id)).join('')}</select></label>
+      <label>Galaxy <select id="which">${sortEntries('galaxies', Object.entries(galaxies())).map(([id, v]) => option(id, esc(v.name), g.id)).join('')}</select></label>
+      ${sortSelect('galaxies', 'Order galaxies by')}
       <button id="reset">Start over</button><button data-go="main">Back</button></div>`;
   },
   wire(root) {
@@ -821,7 +845,7 @@ screens.galaxy = {
           ${pick('s.map', 'Battle map', s.map, Object.entries(allMaps()).map(([id, m]) => [id, esc(m.name)]))}
           ${pick('s.env', 'Sky', s.env, Object.entries(ENV_NAMES))}` : ''}
         <div class="row"><button id="save">Save</button><button id="playIt">Save and conquer</button><button id="new">New</button><button data-go="editors">Back</button></div>
-        <h3>Your galaxies</h3>${library(Object.entries(store.get('galaxies', {})), g.id)}${shareBox}
+        <h3>Your galaxies</h3>${library(Object.entries(store.get('galaxies', {})), g.id, 'galaxies')}${shareBox}
       </div></div>`;
   },
   wire(root) {

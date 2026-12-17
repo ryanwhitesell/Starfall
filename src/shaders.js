@@ -359,7 +359,7 @@ struct VOut {
 }
 
 @fragment fn fs(i: VOut) -> @location(0) vec4f {
-  var n = normalize(i.normal);
+  var n = i.normal / max(length(i.normal), 0.00001);
   let view = normalize(F.eye.xyz - i.world);
   let mat = i32(i.mat + 0.5);
   let fine = F.sunColor.w > 0.5;
@@ -577,7 +577,12 @@ const WGSL_POST = WGSL_COMMON + /*wgsl*/`
 @group(0) @binding(2) var samp: sampler;
 @group(0) @binding(3) var bloomTex: texture_2d<f32>;
 
-fn tap(uv: vec2f) -> vec3f { return textureSampleLevel(srcTex, samp, uv, 0.0).rgb; }
+// one bad pixel (not-a-number or infinite) would smear into a black square through the blur, so none gets past here
+fn tap(uv: vec2f) -> vec3f {
+  let c = textureSampleLevel(srcTex, samp, uv, 0.0).rgb;
+  if (any((bitcast<vec3u>(c) & vec3u(0x7f800000u)) == vec3u(0x7f800000u))) { return vec3f(0.0); }
+  return clamp(c, vec3f(0.0), vec3f(48.0));
+}
 
 @fragment fn down(i: FullOut) -> @location(0) vec4f {
   let t = 1.0 / vec2f(textureDimensions(srcTex));

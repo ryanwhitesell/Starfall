@@ -18,6 +18,10 @@ function showScreen(name) {
   root.classList.toggle('side', !!screen.side);
   root.innerHTML = `<div class="box panel ${screen.wide ? 'wide' : ''}">${screen.html()}</div>`;
   screen.wire?.(root);
+  // every sort menu works the same way: remember the choice and draw the screen again
+  root.querySelectorAll('[data-sort]').forEach((el) => {
+    el.onchange = () => { const all = store.get('sort', {}); all[el.dataset.sort] = el.value; store.set('sort', all); showScreen(name); };
+  });
   for (const [id, value, focused] of typed) {
     const el = root.querySelector(`#${id}`);
     if (!el || el.readOnly) continue;
@@ -68,9 +72,44 @@ const RULE_ROWS = [
   ['alloy', 'Starting Alloy', [0, 300, 600, 1000, 2000, 5000, 10000], ''], ['flux', 'Starting Flux', [0, 150, 500, 1000, 2500, 5000], ''], ['data', 'Starting Data', [0, 100, 500, 1000, 2500], ''],
   ['income', 'Income', [50, 75, 100, 150, 200, 300, 400], '%'], ['richness', 'Resource fields hold', [50, 100, 150, 200, 300, 400], '%'],
   ['build', 'Build speed', [50, 100, 150, 200, 300, 400], '%'], ['research', 'Research speed', [50, 100, 150, 200, 300, 400], '%'],
-  ['squads', 'Starting squads', [1, 2, 3, 4, 5, 6], ''], ['tier', 'Starting upgrades', [0, 1, 2, 3], 'tier'],
+  ['squads', 'Starting squads', [1, 2, 3, 4, 5, 6], ''], ['tier', 'Starting upgrades', [0, 1, 2, 3], 'tier'], ['allies', 'Build off allies', [1, 0], 'toggle'],
 ];
-const STANDARD_RULES = { alloy: 600, flux: 150, data: 0, income: 100, richness: 100, build: 100, research: 100, squads: 1, tier: 0 };
+// ways to order the lists: [mode, label]; the first is the one used until a player chooses
+const SORT_MODES = {
+  ships: [['name', 'Name'], ['newest', 'Newest first'], ['oldest', 'Oldest first'], ['class', 'Class'], ['faction', 'Faction'], ['cost', 'Cost, high first']],
+  weapons: [['name', 'Name'], ['newest', 'Newest first'], ['oldest', 'Oldest first'], ['power', 'Power, high first']],
+  maps: [['name', 'Name'], ['newest', 'Newest first'], ['oldest', 'Oldest first'], ['size', 'Size, large first'], ['players', 'Players, most first']],
+  galaxies: [['name', 'Name'], ['newest', 'Newest first'], ['oldest', 'Oldest first'], ['systems', 'Systems, most first']],
+  pickmaps: [['name', 'Name'], ['players', 'Players, fewest first'], ['size', 'Size, small first']],
+  mounts: [['name', 'Name'], ['power', 'Power, high first']],
+  fleet: [['role', 'Class'], ['name', 'Name'], ['cost', 'Cost, high first']],
+};
+// what a mode orders by, lowest first, for lists of [id, item]
+const SORT_RANKS = {
+  ships: { class: ([, s]) => Object.keys(ROLE_NAMES).indexOf(s.role), faction: ([, s]) => s.faction, cost: ([, s]) => -(s.cost?.alloy || 0) },
+  weapons: { power: ([, w]) => -weaponPoints(w) },
+  maps: { size: ([, m]) => -m.size, players: ([, m]) => -m.starts.length },
+  galaxies: { systems: ([, g]) => -(g.systems?.length || 0) },
+  pickmaps: { players: ([, m]) => m.starts.length, size: ([, m]) => m.size },
+  mounts: { power: ([, w]) => -weaponPoints(w) },
+};
+const sortMode = (kind) => {
+  const chosen = store.get('sort', {})[kind];
+  return SORT_MODES[kind].some(([k]) => k === chosen) ? chosen : SORT_MODES[kind][0][0];
+};
+const sortSelect = (kind, label = 'Sort') => `<label class="sort">${label} <select data-sort="${kind}">${SORT_MODES[kind].map(([k, l]) => option(k, l, sortMode(kind))).join('')}</select></label>`;
+// a sorted copy of [id, item] pairs; "newest" is the reverse of the order they were saved in
+function sortEntries(kind, entries) {
+  const mode = sortMode(kind), out = [...entries];
+  if (mode === 'newest') return out.reverse();
+  if (mode === 'oldest') return out;
+  const rank = SORT_RANKS[kind]?.[mode], name = ([, v]) => String(v.name || '').toLowerCase();
+  return out.sort((a, b) => {
+    if (rank) { const x = rank(a), y = rank(b); if (x < y) return -1; if (x > y) return 1; }
+    return name(a).localeCompare(name(b));
+  });
+}
+const STANDARD_RULES = { alloy: 600, flux: 150, data: 0, income: 100, richness: 100, build: 100, research: 100, squads: 1, tier: 0, allies: 1 };
 const BONUSES = [50, 75, 100, 125, 150, 200];
 const draft = (mode) => {
   const saved = store.get(`setup.${mode}`, null);
@@ -106,7 +145,8 @@ function setupForm(d, online) {
   const maps = allMaps();
   return `
     <div class="row">
-      <label>Map <select data-field="map">${Object.entries(maps).map(([id, m]) => option(id, `${esc(m.name)}`, d.map)).join('')}</select></label>
+      <label>Map <select data-field="map">${sortEntries('pickmaps', Object.entries(maps)).map(([id, m]) => option(id, esc(m.name), d.map)).join('')}</select></label>
+      ${sortSelect('pickmaps', 'Order maps by')}
       <label>Unit cap per player <select data-field="cap">${CAPS.map(([v, l]) => option(v, l, d.cap)).join('')}</select></label>
     </div>
     <table class="slots">${slotRows(d, online)}</table>${d.mode === 'fleet' ? '' : rulesForm(d)}`;
@@ -114,7 +154,7 @@ function setupForm(d, online) {
 
 // starting resources, speeds and so on; the details tag keeps its place while the screen redraws
 function rulesForm(d) {
-  const label = (v, unit) => (unit === 'tier' ? TIER_NAMES[v] : `${v}${unit}`);
+  const label = (v, unit) => (unit === 'tier' ? TIER_NAMES[v] : unit === 'toggle' ? (v ? 'On' : 'Off') : `${v}${unit}`);
   return `<details class="fleet" id="rules" ${d.rulesOpen ? 'open' : ''}><summary><b>Match rules</b> <span class="dim">${JSON.stringify(d.rules) === JSON.stringify(STANDARD_RULES) ? 'standard' : 'changed'}</span></summary>
     <div class="checks">${RULE_ROWS.map(([key, name, choices, unit]) => {
       const list = choices.includes(d.rules[key]) ? choices : [...choices, d.rules[key]].sort((a, b) => a - b);
@@ -187,11 +227,17 @@ function countFleet(slot, cap) {
     return { ...choice, squads, ships };
   });
 }
+function sortFleetRows(rows) {
+  const mode = sortMode('fleet');
+  if (mode === 'name') return [...rows].sort((a, b) => a.def.name.localeCompare(b.def.name));
+  if (mode === 'cost') return [...rows].sort((a, b) => (b.def.cost?.alloy || 0) - (a.def.cost?.alloy || 0));
+  return rows;
+}
 function fleetBuilder(d) {
   const slots = d.slots.map((s, i) => ({ s, i })).filter(({ s }) => s.control !== 'closed' && s.control !== 'open');
-  return `<div class="row"><label>Starting upgrades <select data-field="tier">${TIER_NAMES.map((n, i) => option(i, n, d.tier || 0)).join('')}</select></label></div>` +
+  return `<div class="row"><label>Starting upgrades <select data-field="tier">${TIER_NAMES.map((n, i) => option(i, n, d.tier || 0)).join('')}</select></label>${sortSelect('fleet', 'Order ships by')}</div>` +
     slots.map(({ s, i }) => {
-      const rows = s.fleet ? countFleet(s, d.cap) : [];
+      const rows = sortFleetRows(s.fleet ? countFleet(s, d.cap) : []);
       const total = rows.reduce((a, r) => a + r.ships, 0);
       const name = s.control === 'human' ? 'Your fleet' : `${PLAYER_COLORS[s.color].name} fleet`;
       return `<details class="fleet" data-fleet="${i}" ${d.open === i ? 'open' : ''}>
@@ -314,9 +360,11 @@ screens.pause = {
       ${G.net ? '' : '<button id="restart">Restart</button>'}
       <button id="resign">${G.net ? 'Leave the match' : 'Quit to main menu'}</button>
     </div>
-    <div class="volumes">${soundSliders()}</div>`,
+    <div class="volumes">${soundSliders()}</div>
+    <div class="row"><span class="dim">Now playing: ${esc(SOUND.playing() || 'a short rest')}</span><button id="nextTrack">Next track</button></div>`,
   wire(root) {
     wireSliders(root);
+    root.querySelector('#nextTrack').onclick = () => { SOUND.unlock(); SOUND.skip(); setTimeout(() => { if (currentScreen === 'pause') showScreen('pause'); }, 120); };
     root.querySelector('#resume').onclick = togglePause;
     const restart = root.querySelector('#restart');
     if (restart) restart.onclick = () => startMatch({ ...G.setup, seed: (Math.random() * 1e9) | 0 }, G.after);

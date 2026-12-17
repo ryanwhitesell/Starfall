@@ -229,11 +229,13 @@ function builder(detail = true, tiny = 0) {
       const p = [0, 7, 14].map((o) => map([out[i + o], out[i + o + 1], out[i + o + 2]]));
       const [a, b, c] = p;
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.sqrt(nx * nx + ny * ny + nz * nz);
+      // a squashed-flat triangle has no direction of its own: let it face up rather than carry nothing
+      const flat = l < 1e-9;
       for (let k = 0; k < 3; k++) {
         const o = i + k * 7;
         out[o] = p[k][0]; out[o + 1] = p[k][1]; out[o + 2] = p[k][2];
-        out[o + 3] = nx / l; out[o + 4] = ny / l; out[o + 5] = nz / l;
+        out[o + 3] = flat ? 0 : nx / l; out[o + 4] = flat ? 1 : ny / l; out[o + 5] = flat ? 0 : nz / l;
       }
     }
     for (let i = first; i < engines.length; i++) {

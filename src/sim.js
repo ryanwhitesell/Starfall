@@ -25,6 +25,8 @@ const DAMAGE_TABLE = {
   explosive: [0.7, 1.3, 1.3],
   ion: [1.75, 0.7, 0.7],
 };
+// repairs, ordered by the player: a share of a thing's health comes back each second, for alloy
+const REPAIR = { rate: 0.035, share: 0.3, base: 0.05, quiet: 3 };
 const STRIKE = { flux: 200, cooldown: 90, delay: 2.5, radius: 34, damage: 900, damageType: 'thermal', vs: [1, 1, 1, 0.8] };
 // large ships are not launched by the yard: they wait in hyperspace until their owner drops them in
 const WARP = { delay: 2.5, keepOut: 150, charge: 1.5 };
@@ -34,7 +36,7 @@ const DETECT = 30;       // how close an enemy must be to see through a cloak
 const RAM = { damageType: 'kinetic' };
 
 // match rules chosen on the setup screen: [least, most, standard]. `bonus` is one percentage per player.
-const RULES = { alloy: [0, 20000, 600], flux: [0, 10000, 150], data: [0, 5000, 0], income: [25, 400, 100], richness: [25, 400, 100], build: [50, 400, 100], research: [50, 400, 100], squads: [1, 6, 1], tier: [0, 3, 0] };
+const RULES = { alloy: [0, 20000, 600], flux: [0, 10000, 150], data: [0, 5000, 0], income: [25, 400, 100], richness: [25, 400, 100], build: [50, 400, 100], research: [50, 400, 100], squads: [1, 6, 1], tier: [0, 3, 0], allies: [0, 1, 1] };
 function cleanRules(raw) {
   const out = {};
   for (const [key, [lo, hi, def]] of Object.entries(RULES)) {
@@ -71,7 +73,7 @@ function createSim(data, setup) {
     })),
   };
   const P = sim.players;
-  const buildK = rules.build / 100, researchK = rules.research / 100;
+  const buildK = rules.build / 100, researchK = rules.research / 100, allyBuild = rules.allies === 1;
   const rnd = makeRng(setup.seed ?? map.seed ?? 1);
   let nextId = 1, nextSquad = 1, fxLeft = FX_BUDGET;
 
@@ -147,7 +149,7 @@ function createSim(data, setup) {
         offX: fx, offZ: fz,
         order: { kind: 'idle', x: sx, z: sz, target: 0 },
         target: 0, scan: rnd() * 0.4, breakTime: 0, breakDir: rnd() < 0.5 ? -1 : 1,
-        lastHit: -99, shieldFlash: 0, shieldDX: 0, shieldDZ: 0,
+        lastHit: -99, repairing: false, shieldFlash: 0, shieldDX: 0, shieldDZ: 0,
         cloak: false, cloakTime: 0, fired: -99, spotted: -99, group: false, frenzy: 0, weak: 0, marked: 0, jamAt: 0, ramCd: 0, stood: false, life: 0, temporary: !!temporary,
         burn: 0, burnTime: 0, burnBy: -1, slow: 0, slowTime: 0, shred: 0, stun: 0, pulse: rnd() * 6,
         guns: def.guns.map((g) => ({ w: g.w, at: g.at, cd: 0.4 + rnd(), burst: 0, gap: 0, target: 0 })),
@@ -384,6 +386,7 @@ function createSim(data, setup) {
       if (node.owner) return no('Field already taken');
     }
     if (Math.abs(x) > sim.size || Math.abs(z) > sim.size) return no('Outside the battle area');
+    if (def.limit && owned(p, type) >= def.limit) return no(`Limit of ${def.limit} reached`);
     let supplied = false, needs = !def.requires;
     for (const s of sim.ships) {
       if (!s.alive) continue;
@@ -393,7 +396,8 @@ function createSim(data, setup) {
       if (s.p === p) {
         if (s.def.structure && s.progress >= 1 && d < s.def.buildRange) supplied = true;
         else if (def.extracts && !s.def.structure && d < 45) supplied = true;
-      } else if (s.def.structure && s.side !== side && d < 90) return no('Too close to the enemy');
+      } else if (allyBuild && s.side === side && s.def.structure && s.progress >= 1 && d < s.def.buildRange) supplied = true;
+      else if (s.def.structure && s.side !== side && d < 90) return no('Too close to the enemy');
       if (s.def.structure && d < s.def.radius + def.radius + 4) return no('Blocked');
     }
     if (!needs) return no(`Needs a ${BASE[def.requires].name}`);
@@ -597,6 +601,9 @@ function createSim(data, setup) {
       }
       if (def.income) { gain(t, 'alloy', def.income.alloy); gain(t, 'flux', def.income.flux); gain(t, 'favor', 0.1); }
       if (def.dataRate) gain(t, 'data', def.dataRate);
+      // a trade hub pays the same wherever it stands
+      if (def.trade) gain(t, 'alloy', def.trade);
+      if (def.tradeFlux) gain(t, 'flux', def.tradeFlux);
       const node = s.node;
       if (node) {
         if (def.flags.regrow) node.amount = Math.min(node.max, node.amount + 1.2 * DT);
@@ -661,6 +668,24 @@ function createSim(data, setup) {
     }
   }
 
+  // alloy per point of health restored
+  function repairPrice(def) {
+    const alloy = def.cost && def.cost.alloy ? def.cost.alloy : 0;
+    return alloy ? (alloy * REPAIR.share) / (def.hull + def.armor) : REPAIR.base;
+  }
+  // what mending these would cost in all, and how many of them need it
+  sim.repairQuote = (ids, p) => {
+    let alloy = 0, hurt = 0, going = 0;
+    for (const id of ids) {
+      const s = get(id);
+      if (!s || s.p !== p || s.progress < 1) continue;
+      const gap = s.def.hull - s.hull + (s.def.armor - s.armor);
+      if (gap > 0.5) { hurt++; alloy += gap * repairPrice(s.def); }
+      if (s.repairing) going++;
+    }
+    return { alloy: Math.round(alloy), hurt, going };
+  };
+
   // ---------------------------------------------------------------- commands
   // every command names its player `p`, and may only move that player's things
   function command(cmd) {
@@ -673,6 +698,13 @@ function createSim(data, setup) {
       case 'warpin': return warpin(p, cmd.type, cmd.x, cmd.z);
       case 'ability': return war ? castPower(sim, kit, p, cmd.x, cmd.z) : undefined;
       case 'resign': return eliminate(p);
+      case 'repair': {
+        for (const id of Array.isArray(cmd.ids) ? cmd.ids.slice(0, 700) : []) {
+          const s = get(id);
+          if (s && s.p === p) s.repairing = cmd.on !== false && s.progress >= 1;
+        }
+        return;
+      }
       case 'unresearch': {
         const i = pl.projects.findIndex((q) => q.type === cmd.type);
         if (i >= 0) pay(p, pl.projects.splice(i, 1)[0].cost, 1);
@@ -1274,6 +1306,22 @@ function createSim(data, setup) {
       if (s.shieldFlash > 0) s.shieldFlash = Math.max(0, s.shieldFlash - DT * 3);
       if (s.shield < s.def.shield && s.progress >= 1 && sim.time - s.lastHit > 3) s.shield = Math.min(s.def.shield, s.shield + s.def.shieldRegen * DT);
       if (s.def.flags.repair && sim.time - s.lastHit > 5 && s.hull < s.def.hull) s.hull = Math.min(s.def.hull, s.hull + s.def.hull * 0.012 * DT);
+      if (s.repairing) {
+        const def = s.def;
+        if (s.hull >= def.hull && s.armor >= def.armor) s.repairing = false;
+        else if (s.progress >= 1 && sim.time - s.lastHit > REPAIR.quiet) {
+          const most = def.hull + def.armor;
+          const want = Math.min(most * REPAIR.rate * DT, def.armor - s.armor + (def.hull - s.hull));
+          const cost = want * repairPrice(def), pl = P[s.p];
+          // armour comes back first, then the hull; it waits whenever the alloy is short
+          if (pl.alloy >= cost) {
+            pl.alloy -= cost;
+            const plate = Math.min(want, def.armor - s.armor);
+            s.armor += plate;
+            s.hull = Math.min(def.hull, s.hull + (want - plate));
+          }
+        }
+      }
       if (s.slowTime > 0) s.slowTime -= DT;
       if (s.burnTime > 0) {
         s.burnTime -= DT;

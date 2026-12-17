@@ -441,10 +441,11 @@ impl Builder {
             let (vx, vy, vz) = (c[0] - a[0], c[1] - a[1], c[2] - a[2]);
             let (nx, ny, nz) = (uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
             let l = (nx * nx + ny * ny + nz * nz).sqrt();
-            let l = if l == 0.0 { 1.0 } else { l };
+            // a squashed-flat triangle has no direction of its own: let it face up rather than carry nothing
+            let (nx, ny, nz) = if l < 1e-9 { (0.0, 1.0, 0.0) } else { (nx / l, ny / l, nz / l) };
             for k in 0..3 {
                 let v = &mut tri[k * 7..k * 7 + 6];
-                v.copy_from_slice(&[p[k][0] as f32, p[k][1] as f32, p[k][2] as f32, (nx / l) as f32, (ny / l) as f32, (nz / l) as f32]);
+                v.copy_from_slice(&[p[k][0] as f32, p[k][1] as f32, p[k][2] as f32, nx as f32, ny as f32, nz as f32]);
             }
         }
         for e in &mut self.engines[engines..] {

@@ -36,6 +36,7 @@ function select(ids, add) {
     if (s) for (const m of sim.squads.get(s.squad).members) next.add(m);
   }
   G.selected = next;
+  G.inspect = 0;
   hud.timer = 0;
 }
 const selectArmy = () => select(G.sim.ships.filter((s) => mine(s) && !s.def.structure).map((s) => s.id));
@@ -92,6 +93,8 @@ function tap(x, y) {
   lastTap = { time: now, x, y };
   if (own) return double ? selectSameType(own) : select([own.id]);
   if (G.selected.size) return orderAt(x, y, false);
+  const foe = shipAt(x, y, hostile);
+  G.inspect = foe ? foe.id : 0;
 }
 
 function bindInput(overlay, mini) {
@@ -169,7 +172,12 @@ function bindInput(overlay, mini) {
     if (Math.hypot(e.clientX - a.x, e.clientY - a.y) < 6) {
       const s = shipAt(e.clientX, e.clientY, mine);
       if (s) select([s.id], e.shiftKey);
-      else if (!e.shiftKey) G.selected = new Set();
+      else {
+        // clicking an enemy looks at it (its health shows) and keeps what you have selected
+        const foe = shipAt(e.clientX, e.clientY, hostile);
+        G.inspect = foe ? foe.id : 0;
+        if (!foe && !e.shiftKey) G.selected = new Set();
+      }
       hud.timer = 0;
       return;
     }
@@ -206,10 +214,11 @@ function bindInput(overlay, mini) {
     else if (baseKey(e.code)) e.preventDefault();
     else if (e.code === 'KeyF' && G.selected.size) G.attackArmed = true;
     else if (e.code === 'Backquote' && G.selected.size) order('stop');
-    else if (e.code === 'Escape') { if (!closePanels()) { if (G.selected.size || G.attackArmed) { G.attackArmed = false; G.selected = new Set(); } else togglePause(); } }
+    else if (e.code === 'Escape') { if (!closePanels()) { if (G.inspect) G.inspect = 0; else if (G.selected.size || G.attackArmed) { G.attackArmed = false; G.selected = new Set(); } else togglePause(); } }
     else if (e.code === 'KeyZ') selectArmy();
     else if (e.code === 'Home') { e.preventDefault(); centreOnSelection(); }
-    else if (e.code === 'Tab' && hud.alertAt) { e.preventDefault(); cam.x = hud.alertAt.x; cam.z = hud.alertAt.z; }
+    else if (e.code === 'Tab') { e.preventDefault(); if (hud.alertAt) { cam.x = hud.alertAt.x; cam.z = hud.alertAt.z; } }
+    else if (e.code === 'Quote') toggleRepair();
     else if (e.code === 'KeyT' && !G.net) G.speed = G.speed === 1 ? 2 : G.speed === 2 ? 4 : G.speed === 4 ? 0.5 : 1;
     else if (e.code === 'Slash') $('help').hidden = !$('help').hidden;
   });

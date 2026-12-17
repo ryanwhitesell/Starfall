@@ -117,6 +117,8 @@ fn stat<'a>(d: &'a mut Def, key: &str) -> Option<&'a mut f64> {
         "ram" => return u.ram.as_mut(),
         "buildRange" => return u.build_range.as_mut(),
         "dataRate" => return u.data_rate.as_mut(),
+        "trade" => return u.trade.as_mut(),
+        "tradeFlux" => return u.trade_flux.as_mut(),
         "salvage" => return u.salvage.as_mut(),
         "power" => return u.power.as_mut(),
         "rate" => return u.rate.as_mut(),

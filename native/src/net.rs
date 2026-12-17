@@ -103,6 +103,9 @@ pub struct Session {
     turn: u64,
     tick_in_turn: u32,
     clock: f64,
+    /// a guest plays turns out of a small buffer, so uneven arrival does not show on screen
+    playing: bool,
+    stalled: f64,
     pending: Vec<Command>,
     turns: HashMap<u64, (Vec<Command>, f64)>,
     hashes: HashMap<u64, u32>,
@@ -128,7 +131,7 @@ fn clean_action(mut a: Action) -> Action {
             c(x);
             c(z);
         }
-        Action::Attack { ids, .. } | Action::Stop { ids } => ids.truncate(700),
+        Action::Attack { ids, .. } | Action::Stop { ids } | Action::Repair { ids, .. } => ids.truncate(700),
         Action::Build { x, z, .. } | Action::Strike { x, z } | Action::Ability { x, z } | Action::Warpin { x, z, .. } => {
             c(x);
             c(z);
@@ -429,6 +432,8 @@ impl Session {
         self.turn = 0;
         self.tick_in_turn = 0;
         self.clock = 0.0;
+        self.playing = false;
+        self.stalled = 0.0;
         self.pending.clear();
         self.turns.clear();
         self.hashes.clear();
@@ -457,7 +462,10 @@ impl Session {
     /// when asked, returns the state's fingerprint.
     pub fn advance(&mut self, real: f64, mut step: impl FnMut(&[Command], bool) -> u32) {
         let mut steps = 0;
-        self.clock = (self.clock + real).min(0.5);
+        // the guest's clock runs a little slow when few turns are waiting and a little fast when many are, so the buffer holds steady
+        let queued = self.turns.len();
+        let rate = if self.host { 1.0 } else if queued <= 1 { 0.85 } else if queued <= 4 { 1.0 } else { 1.0 + ((queued - 4) as f64 * 0.12).min(0.5) };
+        self.clock = (self.clock + real * rate).min(0.5);
         if self.host {
             // hold the game until everyone has loaded, and never run far ahead
             let turn = self.turn;
@@ -494,10 +502,17 @@ impl Session {
                 }
             }
         } else {
-            // run a little faster when turns have piled up
-            let backlog = self.turns.len() as i64;
-            let mut budget = (self.clock / DT).floor() as i64 + if backlog > 6 { (backlog - 4).min(6) } else { 0 };
-            self.waiting = !self.peers.is_empty() && !self.turns.contains_key(&self.turn) && self.tick_in_turn == 0 && self.clock > 0.4;
+            // start once a few turns are in hand, and again after a long gap
+            if !self.playing {
+                self.stalled += real;
+                if self.turns.len() < 3 && self.stalled < 1.5 {
+                    self.clock = 0.0;
+                    self.waiting = !self.peers.is_empty() && self.stalled > 1.0;
+                    return;
+                }
+                self.playing = true;
+            }
+            let mut budget = (self.clock / DT).floor() as i64;
             while budget > 0 && steps < 15 {
                 let mut commands = Vec::new();
                 if self.tick_in_turn == 0 {
@@ -522,6 +537,17 @@ impl Session {
                     self.turn += 1;
                 }
             }
+            // a turn that is late must not store up time to be spent in a rush when it arrives
+            if !self.turns.contains_key(&self.turn) && self.tick_in_turn == 0 {
+                self.clock = self.clock.min(DT);
+                self.stalled += real;
+                if self.stalled > 1.2 {
+                    self.playing = false;
+                }
+            } else {
+                self.stalled = 0.0;
+            }
+            self.waiting = !self.peers.is_empty() && self.stalled > if self.playing { 0.8 } else { 1.0 };
         }
     }
 

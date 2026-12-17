@@ -39,6 +39,7 @@ pub fn sliders(ui: &mut egui::Ui, v: &mut Volumes, store: &Store) {
 const MAX_VOICES: usize = 28;
 /// The music: five short pieces, each a loop of eight chords of eight beats, played twice (see sound.js).
 struct Track {
+    name: &'static str,
     beat: f64,
     /// 0 none, 1 sparse, 2 arpeggio, 3 chords, 4 low octaves
     piano: u8,
@@ -51,11 +52,11 @@ struct Track {
     chords: [[i32; 4]; 8],
 }
 const TRACKS: [Track; 5] = [
-    Track { beat: 0.6, piano: 1, violin: 1, bells: true, drums: false, root: 2, chords: [[50, 57, 62, 65], [46, 53, 58, 62], [53, 57, 60, 65], [48, 55, 60, 64], [50, 57, 62, 69], [43, 55, 58, 62], [46, 53, 58, 65], [45, 57, 61, 64]] },
-    Track { beat: 0.72, piano: 2, violin: 2, bells: false, drums: false, root: 9, chords: [[45, 52, 60, 64], [41, 53, 57, 60], [48, 55, 60, 64], [43, 55, 59, 62], [45, 52, 60, 64], [50, 53, 57, 62], [40, 52, 56, 59], [41, 53, 57, 60]] },
-    Track { beat: 0.66, piano: 3, violin: 1, bells: false, drums: false, root: 4, chords: [[40, 47, 52, 55], [36, 48, 52, 55], [43, 50, 55, 59], [38, 50, 54, 57], [40, 47, 52, 59], [45, 52, 57, 60], [47, 50, 54, 59], [36, 48, 55, 60]] },
-    Track { beat: 0.5, piano: 4, violin: 3, bells: false, drums: true, root: 0, chords: [[36, 48, 51, 55], [44, 48, 51, 56], [39, 51, 55, 58], [34, 46, 53, 58], [36, 48, 51, 55], [41, 48, 53, 56], [43, 50, 55, 59], [44, 48, 51, 56]] },
-    Track { beat: 0.6, piano: 2, violin: 2, bells: false, drums: false, root: 11, chords: [[47, 50, 54, 59], [43, 50, 55, 59], [38, 50, 54, 57], [45, 52, 57, 61], [47, 50, 54, 59], [43, 50, 55, 59], [40, 47, 52, 55], [42, 49, 54, 58]] },
+    Track { name: "Drift", beat: 0.6, piano: 1, violin: 1, bells: true, drums: false, root: 2, chords: [[50, 57, 62, 65], [46, 53, 58, 62], [53, 57, 60, 65], [48, 55, 60, 64], [50, 57, 62, 69], [43, 55, 58, 62], [46, 53, 58, 65], [45, 57, 61, 64]] },
+    Track { name: "Vigil", beat: 0.72, piano: 2, violin: 2, bells: false, drums: false, root: 9, chords: [[45, 52, 60, 64], [41, 53, 57, 60], [48, 55, 60, 64], [43, 55, 59, 62], [45, 52, 60, 64], [50, 53, 57, 62], [40, 52, 56, 59], [41, 53, 57, 60]] },
+    Track { name: "Remnant", beat: 0.66, piano: 3, violin: 1, bells: false, drums: false, root: 4, chords: [[40, 47, 52, 55], [36, 48, 52, 55], [43, 50, 55, 59], [38, 50, 54, 57], [40, 47, 52, 59], [45, 52, 57, 60], [47, 50, 54, 59], [36, 48, 55, 60]] },
+    Track { name: "Fracture", beat: 0.5, piano: 4, violin: 3, bells: false, drums: true, root: 0, chords: [[36, 48, 51, 55], [44, 48, 51, 56], [39, 51, 55, 58], [34, 46, 53, 58], [36, 48, 51, 55], [41, 48, 53, 56], [43, 50, 55, 59], [44, 48, 51, 56]] },
+    Track { name: "Horizon", beat: 0.6, piano: 2, violin: 2, bells: false, drums: false, root: 11, chords: [[47, 50, 54, 59], [43, 50, 55, 59], [38, 50, 54, 57], [45, 52, 57, 61], [47, 50, 54, 59], [43, 50, 55, 59], [40, 47, 52, 55], [42, 49, 54, 58]] },
 ];
 /// which pieces suit the moment: in the menus, a calm match, a battle
 const POOL_MENU: [usize; 3] = [0, 2, 1];
@@ -127,6 +128,8 @@ struct Playing {
     z2: f32,
     c: [f32; 5],
     noise: u32,
+    /// seconds left of a fade-out when the music is skipped; 0 when not fading
+    fade: f32,
     env: f32,
     attack_ratio: f32,
     fall_ratio: f32,
@@ -230,6 +233,19 @@ impl Mixer {
         Mixer { rate, voices: Vec::new(), echo: vec![0.0; (rate as f64 * ECHO) as usize], echo_at: 0, damp: 0.0, reverb: Reverb::new(rate), volumes, seed: 1 }
     }
 
+    /// the music stops: what is sounding fades out, what was still to come is dropped
+    fn skip(&mut self) {
+        for p in &mut self.voices {
+            if p.v.music {
+                if p.v.delay > 0.0 {
+                    p.t = p.v.dur;
+                } else if p.fade <= 0.0 {
+                    p.fade = 0.4;
+                }
+            }
+        }
+    }
+
     fn fill(&mut self, out: &mut [f32], channels: usize) {
         let dt = 1.0 / self.rate;
         let music_gain = self.volumes.music * 0.7 * self.volumes.master;
@@ -243,6 +259,16 @@ impl Mixer {
                 }
                 if p.t >= p.v.dur {
                     continue;
+                }
+                // skipped music fades out over a moment
+                let mut fade_gain = 1.0;
+                if p.fade > 0.0 {
+                    p.fade -= dt;
+                    if p.fade <= 0.0 {
+                        p.t = p.v.dur;
+                        continue;
+                    }
+                    fade_gain = p.fade / 0.4;
                 }
                 let k = p.t / p.v.dur;
                 let mut x = if p.v.wave == Wave::Noise {
@@ -290,7 +316,7 @@ impl Mixer {
                 }
                 let env = p.env;
                 p.t += dt;
-                let y = x * env * if p.v.music { music_gain } else { effects_gain };
+                let y = x * env * fade_gain * if p.v.music { music_gain } else { effects_gain };
                 let pan = p.v.pan.clamp(-0.8, 0.8);
                 left += y * (1.0 - pan.max(0.0));
                 right += y * (1.0 + pan.min(0.0));
@@ -354,6 +380,7 @@ pub struct Sound {
     last: HashMap<&'static str, f64>,
     now: f64,
     composer: Composer,
+    started: bool,
     rand: Rng,
 }
 
@@ -365,7 +392,7 @@ impl Sound {
             Some((m, s)) => (Some(m), Some(s)),
             None => (None, None),
         };
-        Sound { mixer, _stream: stream, volumes, heat: 0.0, last: HashMap::new(), now: 0.0, composer: Composer::default(), rand: Rng::new(7.0) }
+        Sound { mixer, _stream: stream, volumes, heat: 0.0, last: HashMap::new(), now: 0.0, composer: Composer::default(), started: false, rand: Rng::new(7.0) }
     }
 
     fn open(volumes: Volumes) -> Option<(Arc<Mutex<Mixer>>, cpal::Stream)> {
@@ -405,7 +432,7 @@ impl Sound {
         let fall = if v.rel > 0.0 { v.rel } else { v.dur - v.attack }.max(0.001);
         let attack_ratio = (level / 0.0001).powf(1.0 / (v.attack.max(0.001) * m.rate));
         let fall_ratio = (0.0001 / level).powf(1.0 / (fall * m.rate));
-        m.voices.push(Playing { v, t: 0.0, phase: 0.0, z1: 0.0, z2: 0.0, c: [1.0, 0.0, 0.0, 0.0, 0.0], noise, env: 0.0001, attack_ratio, fall_ratio, vib_phase: 0.0 });
+        m.voices.push(Playing { v, t: 0.0, phase: 0.0, z1: 0.0, z2: 0.0, c: [1.0, 0.0, 0.0, 0.0, 0.0], noise, fade: 0.0, env: 0.0001, attack_ratio, fall_ratio, vib_phase: 0.0 });
     }
 
     fn ready(&mut self, kind: &'static str) -> bool {
@@ -439,33 +466,50 @@ impl Sound {
 
     fn shot(&mut self, kind: WeaponType, g: f32, pan: f32, wide: bool, duration: f32) {
         match kind {
-            WeaponType::Pulse => self.voice(Voice { wave: Wave::Saw, from: 1500.0, to: 260.0, dur: 0.1, gain: 0.09 * g, filter: Filter::Low, cutoff: 4200.0, cutoff_to: 900.0, pan, ..VOICE }),
+            // every shot has a low thump under the crack, so it has weight
+            WeaponType::Pulse => {
+                self.voice(Voice { wave: Wave::Saw, from: 1500.0, to: 260.0, dur: 0.1, gain: 0.08 * g, filter: Filter::Low, cutoff: 3200.0, cutoff_to: 700.0, pan, ..VOICE });
+                self.voice(Voice { from: 150.0, to: 52.0, dur: 0.2, gain: 0.2 * g, pan, ..VOICE });
+            }
             WeaponType::Plasma => {
-                self.voice(Voice { from: 520.0, to: 90.0, dur: 0.2, gain: 0.2 * g, pan, ..VOICE });
-                self.voice(Voice { wave: Wave::Square, from: 260.0, to: 70.0, dur: 0.16, gain: 0.04 * g, pan, ..VOICE });
+                self.voice(Voice { from: 380.0, to: 60.0, dur: 0.32, gain: 0.26 * g, pan, ..VOICE });
+                self.voice(Voice { from: 90.0, to: 36.0, dur: 0.4, gain: 0.22 * g, pan, ..VOICE });
+                self.voice(Voice { wave: Wave::Noise, dur: 0.14, gain: 0.07 * g, filter: Filter::Low, cutoff: 900.0, cutoff_to: 900.0, pan, ..VOICE });
             }
             WeaponType::Bullet => {
-                self.voice(Voice { wave: Wave::Noise, dur: 0.06, gain: 0.16 * g, filter: Filter::Band, cutoff: 2200.0, cutoff_to: 700.0, q: 0.9, pan, ..VOICE });
-                self.voice(Voice { wave: Wave::Square, from: 150.0, to: 60.0, dur: 0.05, gain: 0.05 * g, pan, ..VOICE });
+                self.voice(Voice { wave: Wave::Noise, dur: 0.07, gain: 0.14 * g, filter: Filter::Band, cutoff: 1800.0, cutoff_to: 600.0, q: 0.9, pan, ..VOICE });
+                self.voice(Voice { from: 120.0, to: 42.0, dur: 0.18, gain: 0.26 * g, pan, ..VOICE });
+                self.voice(Voice { wave: Wave::Noise, dur: 0.12, gain: 0.12 * g, filter: Filter::Low, cutoff: 520.0, cutoff_to: 520.0, pan, ..VOICE });
             }
-            WeaponType::Missile => self.voice(Voice { wave: Wave::Noise, dur: 0.45, gain: 0.1 * g, attack: 0.08, filter: Filter::Band, cutoff: 500.0, cutoff_to: 2600.0, q: 1.4, pan, ..VOICE }),
-            WeaponType::Bomb => self.voice(Voice { from: 170.0, to: 55.0, dur: 0.22, gain: 0.22 * g, pan, ..VOICE }),
+            WeaponType::Missile => {
+                self.voice(Voice { wave: Wave::Noise, dur: 0.5, gain: 0.1 * g, attack: 0.08, filter: Filter::Band, cutoff: 420.0, cutoff_to: 2200.0, q: 1.2, pan, ..VOICE });
+                self.voice(Voice { from: 78.0, to: 38.0, dur: 0.55, gain: 0.2 * g, attack: 0.05, pan, ..VOICE });
+            }
+            WeaponType::Bomb => {
+                self.voice(Voice { from: 130.0, to: 34.0, dur: 0.5, gain: 0.34 * g, pan, ..VOICE });
+                self.voice(Voice { wave: Wave::Noise, dur: 0.3, gain: 0.14 * g, filter: Filter::Low, cutoff: 380.0, cutoff_to: 70.0, pan, ..VOICE });
+            }
             WeaponType::Beam => {
                 let (from, to, gain) = if wide { (90.0, 70.0, 0.14) } else { (190.0, 170.0, 0.07) };
                 self.voice(Voice { wave: Wave::Saw, from, to, dur: duration, gain: gain * g, attack: 0.08, filter: Filter::Low, cutoff: 1400.0, cutoff_to: 500.0, pan, ..VOICE });
                 let (from, to) = if wide { (420.0, 300.0) } else { (880.0, 760.0) };
                 self.voice(Voice { from, to, dur: duration, gain: 0.035 * g, attack: 0.1, pan, ..VOICE });
+                let (from, to, gain) = if wide { (58.0, 50.0, 0.2) } else { (76.0, 70.0, 0.1) };
+                self.voice(Voice { from, to, dur: duration, gain: gain * g, attack: 0.1, pan, ..VOICE });
             }
         }
     }
     fn explosion(&mut self, size: f32, g: f32, pan: f32) {
         let dur = (0.25 + size * 0.055).clamp(0.25, 2.2);
-        self.voice(Voice { wave: Wave::Noise, dur, gain: (0.18 + (size * 0.012).min(0.3)) * g, filter: Filter::Low, cutoff: 2400.0 - (size * 70.0).min(1600.0), cutoff_to: 60.0, pan, ..VOICE });
-        self.voice(Voice { from: 110.0 - (size * 2.5).min(60.0), to: 26.0, dur: dur * 0.8, gain: 0.25 * g, pan, ..VOICE });
+        // a sharp crack, a roar that rolls off into the bass, and a deep body that lasts
+        self.voice(Voice { wave: Wave::Noise, dur: 0.08, gain: 0.18 * g, filter: Filter::High, cutoff: 1200.0, cutoff_to: 1200.0, pan, ..VOICE });
+        self.voice(Voice { wave: Wave::Noise, dur: dur * 1.15, gain: (0.24 + (size * 0.014).min(0.34)) * g, filter: Filter::Low, cutoff: 1900.0 - (size * 60.0).min(1300.0), cutoff_to: 45.0, pan, ..VOICE });
+        self.voice(Voice { from: 95.0 - (size * 2.0).min(50.0), to: 22.0, dur: dur * 1.1, gain: 0.46 * g, pan, ..VOICE });
+        self.voice(Voice { from: 52.0, to: 17.0, dur: dur * 1.4, gain: 0.34 * g, attack: 0.02, pan, ..VOICE });
         if size > 9.0 {
             for i in 1..4 {
                 let jitter = (self.rand.next() as f32 - 0.5) * 0.4;
-                self.voice(Voice { wave: Wave::Noise, dur: 0.5, gain: 0.16 * g, delay: i as f32 * 0.22, filter: Filter::Low, cutoff: 900.0, cutoff_to: 80.0, pan: pan + jitter, ..VOICE });
+                self.voice(Voice { wave: Wave::Noise, dur: 0.6, gain: 0.2 * g, delay: i as f32 * 0.22, filter: Filter::Low, cutoff: 700.0, cutoff_to: 60.0, pan: pan + jitter, ..VOICE });
             }
         }
     }
@@ -511,7 +555,8 @@ impl Sound {
                             self.voice(Voice { from: 1250.0, to: 820.0, dur: 0.09, gain: 0.04 * g, pan, ..VOICE });
                         }
                     } else if self.ready("hull") {
-                        self.voice(Voice { wave: Wave::Noise, dur: 0.05, gain: 0.08 * g, filter: Filter::High, cutoff: 1500.0, cutoff_to: 1500.0, pan, ..VOICE });
+                        self.voice(Voice { wave: Wave::Noise, dur: 0.05, gain: 0.07 * g, filter: Filter::High, cutoff: 1500.0, cutoff_to: 1500.0, pan, ..VOICE });
+                        self.voice(Voice { from: 105.0, to: 48.0, dur: 0.1, gain: 0.12 * g, pan, ..VOICE });
                     }
                     self.heat = (self.heat + if *big { 0.004 } else { 0.002 }).min(1.0);
                 }
@@ -525,7 +570,8 @@ impl Sound {
                     // large ships take a while to come apart: the last blast is heard when it happens
                     if *cls >= 2 && self.ready("final") {
                         let (delay, loud) = (if *cls == 3 { 3.1 } else { 1.8 }, g.max(0.25));
-                        self.voice(Voice { from: 78.0, to: 22.0, dur: 1.6, gain: 0.34 * loud, delay, pan, ..VOICE });
+                        self.voice(Voice { from: 78.0, to: 22.0, dur: 2.0, gain: 0.5 * loud, delay, pan, ..VOICE });
+                        self.voice(Voice { from: 46.0, to: 16.0, dur: 2.4, gain: 0.34 * loud, delay, pan, ..VOICE });
                         self.voice(Voice { wave: Wave::Noise, dur: 1.9, gain: 0.3 * loud, delay, filter: Filter::Low, cutoff: 1500.0, cutoff_to: 50.0, pan, ..VOICE });
                     }
                 }
@@ -627,6 +673,24 @@ impl Sound {
         }
     }
 
+    /// the piece that is playing, or a note about the rest between pieces
+    pub fn now_playing(&self) -> String {
+        self.composer.track.map_or("a short rest".to_string(), |t| TRACKS[t].name.to_string())
+    }
+
+    /// move on to the next piece
+    pub fn skip(&mut self) {
+        let Some(mixer) = &self.mixer else { return };
+        if let Ok(mut m) = mixer.lock() {
+            m.skip();
+        }
+        self.composer.track = None;
+        self.composer.gap = 0;
+        self.composer.next_beat = self.now + 0.55;
+        let (started, heat) = (self.started, self.heat);
+        self.composer.choose(started, heat, &mut self.rand);
+    }
+
     /// music schedules a little ahead of the clock; battles bring in percussion
     pub fn update(&mut self, now: f64, dt: f64, started: bool) {
         self.now = now;
@@ -638,6 +702,7 @@ impl Sound {
         if self.volumes.music <= 0.0 || self.volumes.master <= 0.0 {
             return;
         }
+        self.started = started;
         let mut notes = Vec::new();
         self.composer.update(now, started, self.heat, &mut self.rand, &mut notes);
         for v in notes {
@@ -663,11 +728,14 @@ fn music_voice(v: Voice) -> Voice {
 }
 
 /// a piano note: the first few overtones of a struck string, each dying at its own pace, with a soft knock
-fn piano(out: &mut Vec<Voice>, n: i32, vel: f32, len: f32, delay: f32, pan: f32) {
+fn piano(out: &mut Vec<Voice>, dice: &mut Dice, n: i32, vel: f32, len: f32, delay: f32, pan: f32) {
     let f = hz(n as f64);
     let ring = ((1.1 + (84 - n) as f32 * 0.045).clamp(0.9, 4.2)) * len;
-    for (k, amp, life) in [(1.0f32, 1.0f32, 1.0f32), (2.0, 0.5, 0.8), (3.0, 0.3, 0.6), (4.0, 0.17, 0.45), (5.0, 0.1, 0.35), (6.0, 0.06, 0.25)] {
-        let fk = f * k * (1.0 + 0.0004 * k * k);
+    // a touch of unevenness in how hard and how exactly it is played
+    let vel = vel * (0.9 + dice.next() as f32 * 0.2);
+    let delay = delay + dice.next() as f32 * 0.025;
+    for (k, amp, life) in [(1.0f32, 1.0f32, 1.0f32), (2.0, 0.62, 0.85), (3.0, 0.28, 0.6), (4.0, 0.2, 0.5), (5.0, 0.09, 0.4), (6.0, 0.07, 0.3), (7.0, 0.035, 0.25), (8.0, 0.02, 0.2)] {
+        let fk = f * k * (1.0 + 0.0003 * k * k).sqrt();
         if fk > 7500.0 {
             break;
         }
@@ -677,16 +745,26 @@ fn piano(out: &mut Vec<Voice>, n: i32, vel: f32, len: f32, delay: f32, pan: f32)
     let f2 = f * 1.0009;
     out.push(music_voice(Voice { from: f2, to: f2, dur: ring * 0.9, gain: 0.05 * vel, delay, attack: 0.004, pan, wet: 0.35, ..VOICE }));
     out.push(music_voice(Voice { wave: Wave::Noise, dur: 0.03, gain: 0.03 * vel, delay, filter: Filter::Low, cutoff: 2600.0, cutoff_to: 2600.0, pan, ..VOICE }));
+    // the wooden body: a low, short bump
+    let low = f * 0.5;
+    out.push(music_voice(Voice { from: low, to: low, dur: 0.18, gain: 0.03 * vel, delay, attack: 0.005, pan, ..VOICE }));
 }
 
 /// a bowed string: two slightly detuned saws through a filter, a slow swell and vibrato
-fn violin(out: &mut Vec<Voice>, n: i32, dur: f32, delay: f32, gain: f32, vibrato: bool, attack: f32, pan: f32) {
-    let f = hz(n as f64);
-    let cut = (f * 4.6).min(8000.0);
+fn violin(out: &mut Vec<Voice>, dice: &mut Dice, n: i32, dur: f32, delay: f32, gain: f32, vibrato: bool, attack: f32, pan: f32) {
+    // each note is a little different: a little early or late, a little flat or sharp, its own vibrato
+    let delay = delay + (dice.next() as f32 - 0.5) * 0.04;
+    let f = hz(n as f64) * ((dice.next() as f32 - 0.5) * 8.0 / 1200.0).exp2();
+    let cut = (f * 3.3).min(6500.0);
+    let (rate, depth, onset) = (4.9 + dice.next() as f32, 14.0 + dice.next() as f32 * 10.0, 0.3 + dice.next() as f32 * 0.2);
+    let depth = if vibrato { depth } else { 0.0 };
+    let rel = (dur * 0.4).min(0.5);
     for cents in [-5.0f32, 5.0] {
         let fc = f * (cents / 1200.0).exp2();
-        out.push(music_voice(Voice { wave: Wave::Saw, from: fc, to: fc, dur, gain, delay, attack, rel: (dur * 0.4).min(0.5), filter: Filter::Low, cutoff: cut * 0.8, cutoff_to: cut, q: 0.8, vib_rate: 5.4, vib_cents: if vibrato { 20.0 } else { 0.0 }, vib_delay: 0.35, pan, wet: 0.5, ..VOICE }));
+        out.push(music_voice(Voice { wave: Wave::Saw, from: fc, to: fc, dur, gain, delay, attack, rel, filter: Filter::Low, cutoff: cut * 0.8, cutoff_to: cut, q: 0.7, vib_rate: rate, vib_cents: depth, vib_delay: onset, pan, wet: 0.5, ..VOICE }));
     }
+    // the body of the instrument lifts one band of the sound
+    out.push(music_voice(Voice { wave: Wave::Saw, from: f, to: f, dur, gain: gain * 0.55, delay, attack: attack * 1.1, rel, filter: Filter::Band, cutoff: 2300.0, cutoff_to: 2300.0, q: 1.1, vib_rate: rate, vib_cents: depth, vib_delay: onset, pan, wet: 0.5, ..VOICE }));
     out.push(music_voice(Voice { wave: Wave::Noise, dur: dur.min(0.12), gain: gain * 0.5, delay, attack: 0.03, filter: Filter::Band, cutoff: (f * 5.0).min(5000.0), cutoff_to: (f * 5.0).min(5000.0), q: 1.5, pan, wet: 0.2, ..VOICE }));
 }
 
@@ -778,14 +856,17 @@ impl Composer {
         let pan = |n: i32| ((n - 60) as f32 / 40.0).clamp(-0.5, 0.5);
         let plain = VOICE;
         if step == 0 {
+            // a section of strings: several players to each note, slightly out of tune with one another, played softly
             for n in chord {
-                for detune in [-0.07, 0.07] {
+                for detune in [-0.1, 0.0, 0.1] {
                     let f = hz(n as f64 + detune);
-                    out.push(music_voice(Voice { wave: Wave::Saw, from: f, to: f, dur: beat * 9.0, gain: 0.014, delay, attack: 1.8, rel: 3.0, filter: Filter::Low, cutoff: 420.0, cutoff_to: if hot { 1100.0 } else { 700.0 }, wet: 0.3, ..plain }));
+                    let (late, side) = (dice.next() as f32 * 0.12, (dice.next() as f32 - 0.5) * 0.5);
+                    out.push(music_voice(Voice { wave: Wave::Saw, from: f, to: f, dur: beat * 9.0, gain: 0.0095, delay: delay + late, attack: 2.2, rel: 3.4, filter: Filter::Low, cutoff: 330.0, cutoff_to: if hot { 900.0 } else { 560.0 }, q: 0.6, pan: side, wet: 0.35, ..plain }));
                 }
             }
+            out.push(music_voice(Voice { wave: Wave::Noise, dur: beat * 8.0, gain: 0.004, delay, attack: 2.0, filter: Filter::Band, cutoff: 1700.0, cutoff_to: 1700.0, q: 0.7, wet: 0.3, ..plain }));
             let f = hz(chord[0] as f64 - 12.0);
-            out.push(music_voice(Voice { from: f, to: f, dur: beat * 8.0, gain: 0.09, delay, attack: 0.4, ..plain }));
+            out.push(music_voice(Voice { from: f, to: f, dur: beat * 8.0, gain: 0.07, delay, attack: 0.5, ..plain }));
             if full {
                 cello(out, chord[0], beat * 8.0, delay);
             }
@@ -795,7 +876,8 @@ impl Composer {
             1 => {
                 if step % 2 == 1 && dice.chance(if full { 0.55 } else { 0.3 }) {
                     let n = chord[1 + dice.pick(3)] + [12, 12, 24][dice.pick(3)];
-                    piano(out, n, 0.5 + dice.next() as f32 * 0.3, 2.2, delay, pan(n));
+                    let vel = 0.5 + dice.next() as f32 * 0.3;
+                    piano(out, &mut dice, n, vel, 2.2, delay, pan(n));
                 }
             }
             2 => {
@@ -804,31 +886,31 @@ impl Composer {
                     let k = order[(b * 2 + half) % 8];
                     let n = chord[k] + if k > 1 { 12 } else { 0 };
                     let vel = if half == 0 && step % 4 == 0 { 0.8 } else { 0.5 } * if full { 1.0 } else { 0.75 };
-                    piano(out, n, vel, 1.4, delay + beat * 0.5 * half as f32, pan(n));
+                    piano(out, &mut dice, n, vel, 1.4, delay + beat * 0.5 * half as f32, pan(n));
                 }
                 if step == 0 {
-                    piano(out, low, 0.8, 3.0, delay, -0.3);
+                    piano(out, &mut dice, low, 0.8, 3.0, delay, -0.3);
                 }
             }
             3 => {
                 if step == 0 || step == 4 {
                     for (i, n) in [low, chord[1], chord[2], chord[3]].into_iter().enumerate() {
-                        piano(out, n, 0.7 - i as f32 * 0.05, 4.5, delay + i as f32 * 0.045, pan(n));
+                        piano(out, &mut dice, n, 0.7 - i as f32 * 0.05, 4.5, delay + i as f32 * 0.045, pan(n));
                     }
                     if step == 4 && dice.chance(0.7) {
                         let n = chord[3] + 12;
-                        piano(out, n, 0.5, 3.0, delay + beat * 1.5, pan(n));
+                        piano(out, &mut dice, n, 0.5, 3.0, delay + beat * 1.5, pan(n));
                     }
                 }
                 if (step == 2 || step == 6) && dice.chance(if full { 0.6 } else { 0.35 }) {
                     let n = chord[1 + dice.pick(3)] + 12;
-                    piano(out, n, 0.45, 2.5, delay, pan(n));
+                    piano(out, &mut dice, n, 0.45, 2.5, delay, pan(n));
                 }
             }
             4 => {
                 if full || hot {
                     for n in [low, low + 12] {
-                        piano(out, n, if step == 0 { 0.85 } else { 0.5 }, 0.9, delay, -0.2);
+                        piano(out, &mut dice, n, if step == 0 { 0.85 } else { 0.5 }, 0.9, delay, -0.2);
                     }
                 }
             }
@@ -839,7 +921,7 @@ impl Composer {
             1 => {
                 if (step == 0 || step == 4) && dice.chance(if full { 0.8 } else { 0.4 }) {
                     let n = in_range(chord[1 + dice.pick(3)] + 24, 67, 86);
-                    violin(out, n, beat * if step == 0 { 7.5 } else { 3.7 }, delay, 0.038, true, 0.2, 0.15);
+                    violin(out, &mut dice, n, beat * if step == 0 { 7.5 } else { 3.7 }, delay, 0.038, true, 0.2, 0.15);
                 }
             }
             2 => {
@@ -865,7 +947,7 @@ impl Composer {
                             n
                         };
                         self.pitch = n;
-                        violin(out, n, len as f32 * beat * 0.96, delay + at as f32 * beat, 0.04 + if full { 0.005 } else { 0.0 }, true, 0.2, 0.15);
+                        violin(out, &mut dice, n, len as f32 * beat * 0.96, delay + at as f32 * beat, 0.04 + if full { 0.005 } else { 0.0 }, true, 0.2, 0.15);
                     }
                 }
             }
@@ -874,7 +956,7 @@ impl Composer {
                     let seq = [0usize, 2, 1, 2];
                     for half in 0..2 {
                         let n = chord[seq[(b * 2 + half) % 4]] + 12 + if fierce && half == 1 { 12 } else { 0 };
-                        violin(out, n, beat * 0.4, delay + beat * 0.5 * half as f32, 0.03, false, 0.02, -0.15);
+                        violin(out, &mut dice, n, beat * 0.4, delay + beat * 0.5 * half as f32, 0.03, false, 0.02, -0.15);
                     }
                 }
             }
@@ -882,27 +964,31 @@ impl Composer {
         }
         // the glassy bell line of the first piece
         if tr.bells && step % 2 == 1 && dice.chance(if hot { 0.75 } else { 0.35 }) {
-            let f = hz(chord[1 + dice.pick(3)] as f64 + 12.0);
-            out.push(music_voice(Voice { wave: Wave::Triangle, from: f, to: f, dur: 1.1, gain: 0.035, delay, send: true, wet: 0.3, ..plain }));
+            let n = chord[1 + dice.pick(3)] + 12;
+            piano(out, &mut dice, n, 0.32, 0.9, delay, pan(n));
         }
         // percussion: a heartbeat in battle, and deep drums when it gets fierce
         if hot || tr.drums {
             let level = if hot { 1.0 } else { 0.5 };
             if step % 2 == 0 {
-                out.push(music_voice(Voice { from: 120.0, to: 40.0, dur: 0.22, gain: 0.12 * level, delay, ..plain }));
+                out.push(music_voice(Voice { from: 120.0, to: 40.0, dur: 0.26, gain: 0.13 * level, delay, ..plain }));
+                out.push(music_voice(Voice { wave: Wave::Noise, dur: 0.12, gain: 0.05 * level, delay, filter: Filter::Low, cutoff: 420.0, cutoff_to: 420.0, ..plain }));
             }
+            // a shaker rather than a hi-hat
             for half in [0.0f32, 0.5] {
-                out.push(music_voice(Voice { wave: Wave::Noise, dur: 0.04, gain: if half > 0.0 { 0.02 } else { 0.035 } * level, delay: delay + beat * half, filter: Filter::High, cutoff: 6000.0, cutoff_to: 6000.0, ..plain }));
+                out.push(music_voice(Voice { wave: Wave::Noise, dur: 0.07, gain: if half > 0.0 { 0.014 } else { 0.024 } * level, delay: delay + beat * half, attack: 0.012, filter: Filter::Band, cutoff: 4800.0, cutoff_to: 4800.0, q: 0.7, ..plain }));
             }
             if fierce {
                 if step == 0 || step == 3 || step == 6 {
                     out.push(music_voice(Voice { from: 95.0, to: 42.0, dur: 0.6, gain: 0.17, delay, wet: 0.4, ..plain }));
+                    out.push(music_voice(Voice { wave: Wave::Noise, dur: 0.25, gain: 0.07, delay, filter: Filter::Low, cutoff: 380.0, cutoff_to: 380.0, wet: 0.3, ..plain }));
                 }
                 if step == 2 || step == 6 {
                     out.push(music_voice(Voice { wave: Wave::Noise, dur: 0.18, gain: 0.05, delay, filter: Filter::Band, cutoff: 1700.0, cutoff_to: 1700.0, q: 0.9, wet: 0.35, ..plain }));
                 }
                 let f = hz(chord[0] as f64);
-                out.push(music_voice(Voice { wave: Wave::Square, from: f, to: f, dur: beat * 0.4, gain: 0.025, delay: delay + beat * 0.5, filter: Filter::Low, cutoff: 700.0, cutoff_to: 700.0, ..plain }));
+                // a plucked low string, not a synth bass
+                out.push(music_voice(Voice { wave: Wave::Saw, from: f, to: f, dur: beat * 0.55, gain: 0.05, delay: delay + beat * 0.5, attack: 0.008, filter: Filter::Low, cutoff: 520.0, cutoff_to: 160.0, wet: 0.2, ..plain }));
             }
         }
     }
@@ -927,7 +1013,7 @@ pub fn render_music(path: &str, seconds: f64, heat: f64, started: bool) -> Resul
             seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
             let level = v.gain.max(0.0002);
             let fall = if v.rel > 0.0 { v.rel } else { v.dur - v.attack }.max(0.001);
-            mixer.voices.push(Playing { v, t: 0.0, phase: 0.0, z1: 0.0, z2: 0.0, c: [1.0, 0.0, 0.0, 0.0, 0.0], noise: seed | 1, env: 0.0001, attack_ratio: (level / 0.0001).powf(1.0 / (v.attack.max(0.001) * rate)), fall_ratio: (0.0001 / level).powf(1.0 / (fall * rate)), vib_phase: 0.0 });
+            mixer.voices.push(Playing { v, t: 0.0, phase: 0.0, z1: 0.0, z2: 0.0, c: [1.0, 0.0, 0.0, 0.0, 0.0], noise: seed | 1, fade: 0.0, env: 0.0001, attack_ratio: (level / 0.0001).powf(1.0 / (v.attack.max(0.001) * rate)), fall_ratio: (0.0001 / level).powf(1.0 / (fall * rate)), vib_phase: 0.0 });
         }
         mixer.fill(&mut block, 2);
         for s in &block {

@@ -125,6 +125,8 @@ function createSession(isHost, name, address, room = null) {
   let spare = null, retry = 0, closed = false;
   // in-match state
   let running = false, turn = 0, tickInTurn = 0, clock = 0, pending = [];
+  // a guest plays turns out of a small buffer, so uneven arrival does not show on screen
+  let playing = false, stalled = 0;
   const turns = new Map(), hashes = new Map();
 
   const broadcast = (message) => { for (const peer of net.peers) sendJson(peer.channel, message); };
@@ -277,7 +279,10 @@ function createSession(isHost, name, address, room = null) {
   // advance the simulation by up to `real` seconds; returns steps taken
   net.frame = (real, step) => {
     let steps = 0;
-    clock = Math.min(clock + real, 0.5);
+    // the guest's clock runs a little slow when few turns are waiting and a little fast when many are, so the buffer holds steady
+    const queued = turns.size;
+    const rate = isHost ? 1 : queued <= 1 ? 0.85 : queued <= 4 ? 1 : 1 + Math.min(0.5, (queued - 4) * 0.12);
+    clock = Math.min(clock + real * rate, 0.5);
     if (isHost) {
       // hold the game until everyone has loaded, and never run far ahead
       const slow = net.peers.some((q) => q.slot !== null && (!q.ready || turn - q.acked > MAX_AHEAD));
@@ -297,10 +302,13 @@ function createSession(isHost, name, address, room = null) {
         }
       }
     } else {
-      // run a little faster when turns have piled up
-      const backlog = turns.size;
-      let budget = Math.floor(clock / DT) + (backlog > 6 ? Math.min(6, backlog - 4) : 0);
-      net.waiting = !net.dead && !turns.has(turn) && tickInTurn === 0 && clock > 0.4;
+      // start once a few turns are in hand, and again after a long gap
+      if (!playing) {
+        stalled += real;
+        if (turns.size < 3 && stalled < 1.5) { clock = 0; net.waiting = !net.dead && stalled > 1; return 0; }
+        playing = true;
+      }
+      let budget = Math.floor(clock / DT);
       while (budget > 0 && steps < 15) {
         let commands = [];
         let message = null;
@@ -318,6 +326,15 @@ function createSession(isHost, name, address, room = null) {
           tickInTurn = 0; turn++;
         }
       }
+    }
+    if (!isHost) {
+      // a turn that is late must not store up time to be spent in a rush when it arrives
+      if (!turns.has(turn) && tickInTurn === 0) {
+        clock = Math.min(clock, DT);
+        stalled += real;
+        if (stalled > 1.2) playing = false;
+      } else stalled = 0;
+      net.waiting = !net.dead && !playing ? stalled > 1 : !net.dead && stalled > 0.8;
     }
     net.phase = clamp(clock / DT, 0, 1);
     return steps;

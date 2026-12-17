@@ -51,7 +51,7 @@ function stationKit(m, faction) {
 }
 
 // geometry below is drawn at these sizes; scaled up to the sizes in the data
-const STRUCTURE_SCALE = { nexus: 1.4, nexusring: 1.4, bastion: 1.35, bastion_head: 1.35, shipyard: 1.15, lab: 1.25, forge: 1.3, bay: 1.35, reactor: 1.25 };
+const STRUCTURE_SCALE = { nexus: 1.4, nexusring: 1.4, bastion: 1.35, bastion_head: 1.35, shipyard: 1.15, lab: 1.25, forge: 1.3, bay: 1.35, reactor: 1.25, market: 1.1 };
 const TOWER_HEADS = ['pdturret', 'battery', 'bastion'];
 
 function buildStructure(name, faction, detail) {
@@ -68,7 +68,7 @@ function buildStructure(name, faction, detail) {
 const TRIM = {
   nexus: [11.4, 0.4, 16], extractor: [5.2, 0.5, 8], siphon: [3.4, 0.9, 8], salvage: [4.0, 0.3, 8], reactor: [5.2, -0.4, 12],
   lab: [6.0, 0, 12], forge: [6.2, 0.6, 10], battery: [4.2, 0.6, 8], pylon: [3.2, 0.4, 8], disruptor: [3.6, 0.5, 8],
-  pdturret: [3.4, 0.6, 8], bastion: [5.4, 1.2, 12],
+  pdturret: [3.4, 0.6, 8], bastion: [5.4, 1.2, 12], market: [5.6, 0.2, 8],
 };
 function dressStation(m, name, faction) {
   const trim = TRIM[name];
@@ -196,6 +196,20 @@ const STRUCTURES = {
       m.box(c * 8.2, 3.2, s * 8.2, 0.8, 0.6, 0.8, 4);
     }, 0.5);
     m.lathe([[1.8, 1.4], [1.0, 3.4], [0.1, 5.4]], 3);
+  },
+  market(m, f) {
+    // a trading platform: a broad deck, docking arms with cargo, and a beacon on a mast
+    m.lathe([[1.4, -5.4], [5, -2.6], [6, -0.6], [3.4, 0.8]], 0);
+    m.ring(-0.3, 6.1, 0.2, 4);
+    m.lathe([[2.4, 0.8], [1.5, 3], [0.6, 6.2]], 3);
+    m.lathe([[0.5, 5.8], [1.2, 6.8], [0.05, 8.8]], 4);
+    m.around(4, (c, s) => {
+      m.vane(c, s, [[3.4, -0.8], [8.2, -0.5], [8.8, 1.3], [4, 2.6]], 0.8, 0);
+      m.box(c * 7.8, 0.3, s * 7.8, 2.6, 0.7, 1.7, 3);
+      m.box(c * 7.8, 1.5, s * 7.8, 1.4, 1.3, 1.4, 1);
+      m.box(c * 8.8, 0.8, s * 8.8, 0.35, 0.35, 0.35, 4);
+    }, 0.5);
+    m.antenna(-3, 0.8, 2.2, 3);
   },
   reactor(m, f) {
     m.lathe([[1.6, -9], [5.6, -3.4], [6.2, -1], [2.8, 0]], 0);

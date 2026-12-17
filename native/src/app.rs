@@ -50,6 +50,9 @@ struct Shell {
     renderer: Renderer,
     egui: egui::Context,
     egui_input: egui_winit::State,
+    /// where the command windows are and how they look
+    layout: hud::HudLayout,
+    layout_saved: hud::HudLayout,
     egui_paint: egui_wgpu::Renderer,
     data: Rc<Data>,
     menu: Menu,
@@ -134,6 +137,7 @@ impl Shell {
         let game = Match::new(data.clone(), menu_setup(&data, &mut rand), Some(0), false);
         let seen_help = store.get_or("seen-help", false);
         let sound = Sound::new(&store);
+        let layout = store.get::<hud::HudLayout>("hudLayout").unwrap_or_else(|| hud::HudLayout { scale: store.get_or("menuSize", 1.0f32), ..Default::default() });
         let mut shell = Shell {
             menu: Menu { data: data.clone(), store: store.clone(), drafts: [None, None], warning: String::new() },
             editors: Editors::new(data.clone(), store),
@@ -144,6 +148,8 @@ impl Shell {
             renderer,
             egui,
             egui_input,
+            layout: layout.clone(),
+            layout_saved: layout,
             egui_paint,
             data,
             sound,
@@ -281,12 +287,7 @@ impl Shell {
             AppAction::Leave => self.leave(),
             AppAction::Resume => self.toggle_pause(),
             AppAction::Pause => self.toggle_pause(),
-            AppAction::MenuSize(step) => {
-                let now: f32 = self.menu.store.get_or("menuSize", 1.0);
-                let at = hud::MENU_SIZES.iter().position(|&s| s == now).unwrap_or(2) as i32;
-                let next = (at + step).clamp(0, hud::MENU_SIZES.len() as i32 - 1);
-                self.menu.store.set("menuSize", &hud::MENU_SIZES[next as usize]);
-            }
+            AppAction::MenuSize(step) => self.layout.scale = (self.layout.scale + 0.1 * step as f32).clamp(0.6, 1.8),
             AppAction::SetQuality(q) => {
                 self.quality = q;
                 self.menu.store.set("quality", &q);
@@ -296,6 +297,7 @@ impl Shell {
                 self.resolution = 1.0;
                 self.arrive();
             }
+            AppAction::NextTrack => self.sound.skip(),
             AppAction::Exit => self.exit = true,
         }
     }
@@ -455,7 +457,10 @@ impl Shell {
                 self.game.select(&[id], false);
             }
             None if !self.game.selected.is_empty() => self.game.order_at(&self.view, &self.seen, true, x, y, false),
-            None => {}
+            None => {
+                let foe = self.game.ship_at(&self.view, &self.seen, true, x, y, |i| self.game.hostile(i));
+                self.game.inspect = foe.map(|i| self.game.sim.ships[i].id);
+            }
         }
     }
 
@@ -486,8 +491,14 @@ impl Shell {
                         let id = self.game.sim.ships[i].id;
                         self.game.select(&[id], add);
                     }
-                    None if !add => self.game.selected.clear(),
-                    None => {}
+                    // clicking an enemy looks at it (its health shows) and keeps what you have selected
+                    None => {
+                        let foe = self.game.ship_at(&self.view, &self.seen, self.touch, x, y, |i| self.game.hostile(i));
+                        self.game.inspect = foe.map(|i| self.game.sim.ships[i].id);
+                        if foe.is_none() && !add {
+                            self.game.selected.clear();
+                        }
+                    }
                 }
                 return;
             }
@@ -645,7 +656,9 @@ impl Shell {
             KeyCode::Backquote if !self.game.selected.is_empty() => self.game.order(OrderKind::Idle, 0.0, 0.0, 0),
             KeyCode::Escape => {
                 if !self.game.close_panels() {
-                    if !self.game.selected.is_empty() || self.game.attack_armed {
+                    if self.game.inspect.is_some() {
+                        self.game.inspect = None;
+                    } else if !self.game.selected.is_empty() || self.game.attack_armed {
                         self.game.attack_armed = false;
                         self.game.selected.clear();
                     } else {
@@ -654,6 +667,7 @@ impl Shell {
                 }
             }
             KeyCode::KeyZ => self.game.select_army(),
+            KeyCode::Quote => self.game.toggle_repair(),
             KeyCode::Home => self.game.centre_on_selection(&mut self.cam),
             KeyCode::Tab => {
                 if let Some((x, z)) = self.game.alert_at {
@@ -971,7 +985,8 @@ impl Shell {
             self.tutorial = Some(t);
         }
         let map_size = self.game.sim.size;
-        self.cam.lift = if self.game.started { f64::from(self.menu.store.get_or("menuSize", 1.0f32) * hud::BAR) / window.1.max(1.0) } else { 0.0 };
+        // the view is centred above the bar only while the windows sit docked along the bottom
+        self.cam.lift = if self.game.started && self.layout.docked() { f64::from(self.layout.scale * (hud::BAR + hud::HEAD)) / window.1.max(1.0) } else { 0.0 };
         scene::update_camera(&mut self.cam, &mut self.view, &mut self.renderer, &mut self.fx, map_size, window, real, time);
         let alpha = if self.game.paused { 1.0 } else { (self.game.accumulator / DT).clamp(0.0, 1.0) };
         let mark = self.tutorial.as_ref().and_then(|t| t.mark(&self.game));
@@ -979,6 +994,7 @@ impl Shell {
             sim: &mut self.game.sim,
             looks: &self.game.looks,
             selected: &self.game.selected,
+            inspect: self.game.inspect,
             markers: &mut self.game.markers,
             dodges: &mut self.game.dodges,
             me: self.game.me,
@@ -999,7 +1015,11 @@ impl Shell {
         }
 
         // interface
-        let raw = self.egui_input.take_egui_input(&self.window);
+        let mut raw = self.egui_input.take_egui_input(&self.window);
+        // in a match Tab means "go to the attack"; egui would use it to move between buttons, and then hold on to the keyboard
+        if self.screen == Screen::None {
+            raw.events.retain(|e| !matches!(e, egui::Event::Key { key: egui::Key::Tab, .. }));
+        }
         let ctx = self.egui.clone();
         let mut actions = Vec::new();
         if let Some(won) = self.game.started.then(|| self.game.check_end()).flatten() {
@@ -1019,9 +1039,9 @@ impl Shell {
                     waiting: self.game.online && self.net.as_ref().is_some_and(|n| n.waiting),
                     show_help: self.show_help,
                     show_fps: self.menu.store.get_or("fps", true),
-                    menu_size: self.menu.store.get_or("menuSize", 1.0),
+                    menu_size: self.layout.scale,
                 };
-                hud::draw(&ctx, &mut self.game, &mut self.cam, &input, &mut actions);
+                hud::draw(&ctx, &mut self.game, &mut self.cam, &input, &mut self.layout, &mut actions);
                 if let Some(net) = self.net.as_mut().filter(|_| self.game.online) {
                     net.chat_overlay(&ctx, std::mem::take(&mut self.focus_chat));
                 }
@@ -1038,7 +1058,10 @@ impl Shell {
                 Screen::Skirmish => self.menu.setup(&ctx, false, &mut screen, &mut actions),
                 Screen::Fleet => self.menu.setup(&ctx, true, &mut screen, &mut actions),
                 Screen::Settings => self.menu.settings(&ctx, self.quality, &mut self.sound.volumes, &mut screen, &mut actions),
-                Screen::Pause => self.menu.pause(&ctx, self.game.online, &mut self.sound.volumes, &mut actions),
+                Screen::Pause => {
+                    let playing = self.sound.now_playing();
+                    self.menu.pause(&ctx, self.game.online, &mut self.sound.volumes, &playing, &mut actions)
+                }
                 Screen::Online => crate::net::screen(&ctx, &mut self.net, &mut self.online, &mut self.menu, &mut screen, &mut actions),
                 Screen::Conquest => self.editors.conquest(&ctx, &mut screen, &mut actions),
                 Screen::Editors => self.editors.index(&ctx, &mut screen),
@@ -1065,6 +1088,11 @@ impl Shell {
         }
         if ctx.input(|i| i.pointer.any_click()) && ctx.is_pointer_over_egui() {
             self.sound.click();
+        }
+        // the windows' places and look are remembered, once the mouse is let go
+        if self.layout != self.layout_saved && !ctx.input(|i| i.pointer.primary_down()) {
+            self.menu.store.set("hudLayout", &self.layout);
+            self.layout_saved = self.layout.clone();
         }
         self.egui_input.handle_platform_output(&self.window, output.platform_output);
         if self.playing() && !ctx.is_pointer_over_egui() {

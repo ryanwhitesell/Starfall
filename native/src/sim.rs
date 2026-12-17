@@ -18,6 +18,11 @@ pub const STRIKE_DELAY: f64 = 2.5;
 /// large ships are not launched by the yard: they wait in hyperspace until their owner drops them in
 pub const WARP_DELAY: f64 = 2.5;
 pub const WARP_KEEP_OUT: f64 = 150.0;
+/// repairs, ordered by the player: a share of a thing's health comes back each second, for alloy
+const REPAIR_RATE: f64 = 0.035;
+const REPAIR_SHARE: f64 = 0.3;
+const REPAIR_BASE: f64 = 0.05;
+const REPAIR_QUIET: f64 = 3.0;
 pub const WARP_CHARGE: f64 = 1.5;
 pub const STRIKE_RADIUS: f64 = 34.0;
 const STRIKE_DAMAGE: f64 = 900.0;
@@ -78,16 +83,18 @@ pub struct Rules {
     pub research: f64,
     pub squads: f64,
     pub tier: f64,
+    /// 1 lets players build off their allies' buildings, 0 does not
+    pub allies: f64,
     pub bonus: Vec<f64>,
 }
 impl Default for Rules {
     fn default() -> Rules {
-        Rules { alloy: 600.0, flux: 150.0, data: 0.0, income: 100.0, richness: 100.0, build: 100.0, research: 100.0, squads: 1.0, tier: 0.0, bonus: vec![100.0; 8] }
+        Rules { alloy: 600.0, flux: 150.0, data: 0.0, income: 100.0, richness: 100.0, build: 100.0, research: 100.0, squads: 1.0, tier: 0.0, allies: 1.0, bonus: vec![100.0; 8] }
     }
 }
 impl Rules {
     /// least, most and standard value of each setting, in the order of the fields above
-    pub const LIMITS: [(f64, f64); 9] = [(0.0, 20000.0), (0.0, 10000.0), (0.0, 5000.0), (25.0, 400.0), (25.0, 400.0), (50.0, 400.0), (50.0, 400.0), (1.0, 6.0), (0.0, 3.0)];
+    pub const LIMITS: [(f64, f64); 10] = [(0.0, 20000.0), (0.0, 10000.0), (0.0, 5000.0), (25.0, 400.0), (25.0, 400.0), (50.0, 400.0), (50.0, 400.0), (1.0, 6.0), (0.0, 3.0), (0.0, 1.0)];
     pub fn clean(&self) -> Rules {
         let standard = Rules::default();
         let one = |v: f64, d: f64, (lo, hi): (f64, f64)| (if v.is_finite() { v } else { d }).floor().clamp(lo, hi);
@@ -102,6 +109,7 @@ impl Rules {
             research: one(self.research, standard.research, l[6]),
             squads: one(self.squads, standard.squads, l[7]),
             tier: one(self.tier, standard.tier, l[8]),
+            allies: one(self.allies, standard.allies, l[9]),
             bonus: (0..8).map(|i| self.bonus.get(i).filter(|v| v.is_finite()).map_or(100.0, |v| v.round().clamp(50.0, 200.0))).collect(),
         }
     }
@@ -166,6 +174,7 @@ pub enum Action {
     Ability { x: f64, z: f64 },
     Warpin { unit: String, x: f64, z: f64 },
     Resign,
+    Repair { ids: Vec<u32>, on: bool },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -228,6 +237,7 @@ pub struct Ship {
     pub break_time: f64,
     pub break_dir: f64,
     pub last_hit: f64,
+    pub repairing: bool,
     pub shield_flash: f64,
     pub shield_dx: f64,
     pub shield_dz: f64,
@@ -533,6 +543,7 @@ pub struct Sim {
     scavengers: bool,
     build_k: f64,
     research_k: f64,
+    ally_build: bool,
     commanders: Vec<Commander>,
 }
 
@@ -643,6 +654,7 @@ impl Sim {
             fleet_timer: 3.0,
             scavengers,
             build_k: rules.build / 100.0,
+            ally_build: rules.allies >= 1.0,
             research_k: rules.research / 100.0,
             commanders: Vec::new(),
             setup,
@@ -824,6 +836,7 @@ impl Sim {
                 break_time: 0.0,
                 break_dir,
                 last_hit: -99.0,
+                repairing: false,
                 shield_flash: 0.0,
                 shield_dx: 0.0,
                 shield_dz: 0.0,
@@ -1203,6 +1216,33 @@ impl Sim {
         let t = &self.players[p];
         t.alloy >= c.alloy && t.flux >= c.flux && t.data >= c.data && t.favor >= c.favor
     }
+    /// alloy per point of health restored
+    fn repair_price(u: &Unit) -> f64 {
+        let alloy = u.cost.as_ref().map_or(0.0, |c| c.alloy);
+        if alloy != 0.0 { alloy * REPAIR_SHARE / (u.hull + u.armor) } else { REPAIR_BASE }
+    }
+
+    /// what mending these would cost in all, how many need it and how many are being mended
+    pub fn repair_quote(&self, ids: &[u32], p: usize) -> (f64, u32, u32) {
+        let (mut alloy, mut hurt, mut going) = (0.0, 0, 0);
+        for &id in ids {
+            let Some(i) = self.get(id) else { continue };
+            let s = &self.ships[i];
+            if s.p != p || s.progress < 1.0 {
+                continue;
+            }
+            let gap = s.def.u.hull - s.hull + (s.def.u.armor - s.armor);
+            if gap > 0.5 {
+                hurt += 1;
+                alloy += gap * Self::repair_price(&s.def.u);
+            }
+            if s.repairing {
+                going += 1;
+            }
+        }
+        (alloy.round(), hurt, going)
+    }
+
     fn pay(&mut self, p: usize, c: &Cost, k: f64) {
         let t = &mut self.players[p];
         t.alloy += c.alloy * k;
@@ -1243,6 +1283,12 @@ impl Sim {
         if x.abs() > self.size || z.abs() > self.size {
             return no("Outside the battle area".into(), x, z);
         }
+        if let Some(limit) = def.u.limit.filter(|l| *l != 0.0) {
+            let have = self.ships.iter().filter(|s| s.p == p && s.ty == ty).count() as f64;
+            if have >= limit {
+                return no(format!("Limit of {limit} reached"), x, z);
+            }
+        }
         let requires = def.u.requires.as_ref().and_then(|r| self.type_id(r));
         let mut supplied = false;
         let mut needs = def.u.requires.is_none();
@@ -1264,6 +1310,8 @@ impl Sim {
                 } else if extracting && !s.def.structure && d < 45.0 {
                     supplied = true;
                 }
+            } else if self.ally_build && s.side == side && s.def.structure && s.progress >= 1.0 && d < s.def.u.build_range.unwrap_or(0.0) {
+                supplied = true;
             } else if s.def.structure && s.side != side && d < 90.0 {
                 return no("Too close to the enemy".into(), x, z);
             }
@@ -1683,6 +1731,13 @@ impl Sim {
                     data(t, rate);
                 }
             }
+            // a trade hub pays the same wherever it stands
+            if let Some(rate) = def.u.trade.filter(|r| *r != 0.0) {
+                alloy(t, rate);
+            }
+            if let Some(rate) = def.u.trade_flux.filter(|r| *r != 0.0) {
+                flux(t, rate);
+            }
             if let Some(node) = s.node {
                 let rate = def.u.rate.unwrap_or(0.0);
                 let node = &mut self.nodes[node];
@@ -1809,6 +1864,16 @@ impl Sim {
                 return;
             }
             Action::Resign => return self.eliminate(p),
+            Action::Repair { ids, on } => {
+                for &id in ids.iter().take(700) {
+                    if let Some(i) = self.get(id) {
+                        if self.ships[i].p == p {
+                            self.ships[i].repairing = on && self.ships[i].progress >= 1.0;
+                        }
+                    }
+                }
+                return;
+            }
             Action::Unresearch { key } => {
                 if let Some(i) = self.players[p].projects.iter().position(|q| q.key == key) {
                     let q = self.players[p].projects.remove(i);
@@ -2857,6 +2922,23 @@ impl Sim {
             }
             if s.def.has(flag::REPAIR) && time - s.last_hit > 5.0 && s.hull < s.def.u.hull {
                 s.hull = s.def.u.hull.min(s.hull + s.def.u.hull * 0.012 * DT);
+            }
+            if s.repairing {
+                let (max_hull, max_armor) = (s.def.u.hull, s.def.u.armor);
+                if s.hull >= max_hull && s.armor >= max_armor {
+                    s.repairing = false;
+                } else if s.progress >= 1.0 && time - s.last_hit > REPAIR_QUIET {
+                    let most = max_hull + max_armor;
+                    let want = (most * REPAIR_RATE * DT).min(max_armor - s.armor + (max_hull - s.hull));
+                    let cost = want * Self::repair_price(&s.def.u);
+                    let (p, plate) = (s.p, want.min(max_armor - s.armor));
+                    // armour comes back first, then the hull; it waits whenever the alloy is short
+                    if self.players[p].alloy >= cost {
+                        self.players[p].alloy -= cost;
+                        s.armor += plate;
+                        s.hull = max_hull.min(s.hull + (want - plate));
+                    }
+                }
             }
             if s.slow_time > 0.0 {
                 s.slow_time -= DT;

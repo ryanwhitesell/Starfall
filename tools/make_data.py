@@ -2,6 +2,7 @@
 # Balance changes belong here, then:  python tools/make_data.py && python build.py
 import json
 import math
+import random
 import pathlib
 
 DATA = pathlib.Path(__file__).parent.parent / 'data'
@@ -116,14 +117,14 @@ WEAPONS.update({
 for fac, tech in (('concord', 'c'), ('dominion', 'd'), ('corsairs', 'r')):
     color = FACTIONS[fac]['weaponColor']
     pd_kind, pd_type, heavy_kind = {'c': ('pulse', 'thermal', 'pulse'), 'd': ('plasma', 'plasma', 'plasma'), 'r': ('bullet', 'kinetic', 'bullet')}[tech]
-    WEAPONS[f'pd_{fac}'] = weapon('Point Defence Guns', pd_kind, pd_type, 3.2 if tech != 'r' else 1.6, 0.26 if tech != 'r' else 0.36, 76,
+    WEAPONS[f'pd_{fac}'] = weapon('Point Defence Guns', pd_kind, pd_type, 3.2 if tech != 'r' else 1.6, 0.16 if tech != 'r' else 0.22, 76,
                                   V_POINT, color, speed={'c': 260, 'd': 160, 'r': 210}[tech], burst=1 if tech != 'r' else 3, gap=0.05,
                                   spread=0.03, width=0.4 if tech == 'd' else 0.24, length=1 if tech == 'd' else 4)
     WEAPONS[f'heavy_{fac}'] = weapon({'c': 'Siege Laser', 'd': 'Plasma Cannon', 'r': 'Rail Gun'}[tech], heavy_kind,
-                                     {'c': 'thermal', 'd': 'plasma', 'r': 'kinetic'}[tech], 88 if tech != 'd' else 78, 3.2, 138, V_HEAVY, color,
+                                     {'c': 'thermal', 'd': 'plasma', 'r': 'kinetic'}[tech], 88 if tech != 'd' else 78, 2.0, 138, V_HEAVY, color,
                                      speed={'c': 380, 'd': 130, 'r': 360}[tech], splash=6 if tech == 'd' else 0, spread=0.004, arc=0.16,
                                      width=2.0 if tech == 'd' else 0.7, length=3 if tech == 'd' else 18, glow=4.5, impact=4.5, light=26)
-    WEAPONS[f'battery_{fac}'] = weapon({'c': 'Seeker Array', 'd': 'Spore Launcher', 'r': 'Missile Rack'}[tech], 'missile', 'explosive', 30, 5.2, 132,
+    WEAPONS[f'battery_{fac}'] = weapon({'c': 'Seeker Array', 'd': 'Spore Launcher', 'r': 'Missile Rack'}[tech], 'missile', 'explosive', 30, 3.3, 132,
                                        [0.8, 1.0, 1.0, 0.8], color, speed=50, burst=3, gap=0.22, splash=7, spread=0.8, arc=0.6, width=0.55,
                                        impact=3.8, light=18, tracking=1.9, trail=color)
 
@@ -291,6 +292,8 @@ STRUCTURES = {
     'siphon': building('Flux Siphon', 'resource', 'Draws Flux. Build on a nebula cloud.', 420, 220, 150, 7, 200, 0, 14, -2, 'siphon', extracts='flux', rate=2.2),
     'salvage': building('Salvage Array', 'resource', 'Turns nearby wrecks into Alloy.', 420, 220, 150, 7, 150, 0, 12, -2, 'salvage', reach=90, salvage=10),
     'reactor': building('Reactor', 'resource', 'Supplies Power. Towers and factories slow down when you run short.', 650, 330, 220, 9, 200, 0, 14, 16, 'reactor'),
+    'market': building('Trade Hub', 'resource', 'A steady income of Alloy and a little Flux wherever you build it. Costs Power. Limit of five.', 520, 280, 200, 8, 350, 0, 16, -3, 'market',
+                       trade=2.4, tradeFlux=0.35, limit=5),
     'shipyard': building('Shipyard', 'production', 'Builds fighters, bombers and gunships.', 1200, 600, 400, 15, 300, 0, 20, -4, 'shipyard'),
     'drydock': building('Capital Drydock', 'production', 'Builds frigates, capital ships and your faction flagship. Needs a Shipyard.', 2400, 1300, 900, 24, 600, 200, 36, -7, 'drydock', requires='shipyard'),
     'lab': building('Laboratory', 'research', 'Produces Data and researches upgrades.', 700, 350, 280, 10, 250, 0, 18, -3, 'lab', dataRate=1.5),
@@ -302,8 +305,8 @@ STRUCTURES = {
                         turn=2.5, sight=132, weapons=[{'weapon': 'battery', 'at': [2.0, 8.0, 2.0]}, {'weapon': 'battery', 'at': [2.0, 8.0, -2.0]}]),
     'bastion': building('Heavy Bastion', 'defence', 'A large long-range gun against warships.', 1500, 1000, 500, 10, 360, 120, 26, -5, 'bastion',
                         turn=1.5, sight=140, weapons=[{'weapon': 'heavy', 'at': [12.0, 9.0, 1.2]}, {'weapon': 'heavy', 'at': [12.0, 9.0, -1.2]}]),
-    'pylon': building('Shield Pylon', 'defence', 'Recharges the shields of nearby allies.', 550, 300, 500, 5.5, 200, 80, 16, -4, 'pylon', aura={'radius': 55, 'recharge': 14}),
-    'disruptor': building('Disruptor Spire', 'defence', 'Slows nearby enemies.', 600, 300, 250, 5.5, 250, 120, 18, -4, 'disruptor', aura={'radius': 65, 'slow': 0.3}),
+    'pylon': building('Shield Pylon', 'defence', 'Recharges the shields of nearby allies.', 550, 300, 500, 5.5, 200, 80, 16, -4, 'pylon', aura={'radius': 55, 'recharge': 20}),
+    'disruptor': building('Disruptor Spire', 'defence', 'Slows nearby enemies.', 600, 300, 250, 5.5, 250, 120, 18, -4, 'disruptor', aura={'radius': 72, 'slow': 0.38}),
 }
 
 
@@ -351,6 +354,7 @@ U['shipyard'] = [up('Faster builds', '+35% build speed', **stats(buildSpeed=1.35
 U['drydock'] = [up('Faster builds', '+35% build speed', **stats(buildSpeed=1.35)), up('Capital slip', 'Unlocks your capital ship', flags=['unlockCapital']), up('Parallel queue', 'Builds two orders at once', flags=['parallel'])]
 U['extractor'] = [up('Faster mining', '+25% mining rate', **stats(rate=1.25)), up('Extra drone', '+20% mining rate', stats={'rate': 1.2}, flags=['drone']), up('Refinery', 'The field lasts 40% longer', flags=['refine'])]
 U['siphon'] = [up('Faster draw', '+25% draw rate', **stats(rate=1.25)), up('Fine filters', 'The cloud lasts 40% longer', flags=['refine']), up('Cloud seeding', 'The cloud slowly regrows', flags=['regrow'])]
+U['market'] = [up('Wider network', '+35% income', **stats(trade=1.35, tradeFlux=1.35)), up('Hardened vault', '+60% durability', **stats(hull=1.6, armor=1.6)), up('Exchange floor', '+50% income', **stats(trade=1.5, tradeFlux=1.5))]
 U['salvage'] = [up('Wider reach', '+50% collection range', **stats(reach=1.5)), up('Fast processing', 'Processes twice as fast', **stats(salvage=2)), up('Data recovery', 'Wrecks also yield Data', flags=['data'])]
 U['reactor'] = [up('More power', '+40% Power', **stats(power=1.4)), up('Armoured core', '+60% durability', **stats(hull=1.6, armor=1.6)), up('Overcharge', 'Towers fire faster when you are attacked', flags=['overcharge'])]
 U['lab'] = [up('Faster research', '+30% research speed', **stats(researchSpeed=1.3)), up('Second project', 'Researches two things at once', flags=['slot2']), up('Deep archive', 'Doubles Data output', **stats(dataRate=2))]
@@ -367,7 +371,7 @@ U['doctrine_dominion'] = [up('First Tithe', '+6% weapon damage'), up('Second Tit
 U['doctrine_corsairs'] = [up('Black Flag', '+6% ship speed'), up('Blood Money', '+12% speed, +5% damage'), up('Pirate Kings', '+18% speed, +10% damage')]
 
 # ------------------------------------------------------------------ maps
-def make_map(mid, name, starts, size, env, seed, base_r, twist=0.0):
+def make_map(mid, name, starts, size, env, seed, base_r, twist=0.0, rich=1.0, relays=0, wild=0):
     """Rotationally symmetric, so every start has the same opportunities."""
     nodes, objectives, spawns = [], [], []
 
@@ -387,17 +391,37 @@ def make_map(mid, name, starts, size, env, seed, base_r, twist=0.0):
 
         for kind, forward, side, amount in (('alloy', 0, 82, 14000), ('alloy', 0, -82, 14000), ('flux', 68, 52, 7000)):
             x, z = at(forward, side)
-            nodes.append({'kind': kind, 'x': x, 'z': z, 'amount': amount})
+            nodes.append({'kind': kind, 'x': x, 'z': z, 'amount': round(amount * rich / 100) * 100})
         # contested ground between neighbours
         mid_a = a + step / 2
         for kind, r, off, amount in (('alloy', base_r * 0.78, 0.0, 20000), ('flux', base_r * 0.42, 0.0, 9000)):
             x, z = polar(r, mid_a + off)
-            nodes.append({'kind': kind, 'x': x, 'z': z, 'amount': amount})
+            nodes.append({'kind': kind, 'x': x, 'z': z, 'amount': round(amount * rich / 100) * 100})
         x, z = polar(base_r * 0.5, a + step * 0.5 + (0.55 if starts == 2 else 0.0))
         objectives.append({'kind': 'relay', 'x': x, 'z': z})
         x, z = polar(base_r * 0.92, mid_a - (0.5 if starts == 2 else 0.18) * step / 2)
         objectives.append({'kind': 'derelict', 'x': x, 'z': z})
     objectives.append({'kind': 'relay', 'x': 0, 'z': 0})
+    # more relays on a ring round the middle
+    taken = [(p['x'], p['z']) for p in spawns] + [(n['x'], n['z']) for n in nodes] + [(o['x'], o['z']) for o in objectives]
+    for i in range(relays):
+        # nudged inwards or outwards until it has room of its own
+        for scale in (0.3, 0.24, 0.36, 0.18, 0.42, 0.66):
+            x, z = polar(base_r * scale, i * 2 * math.pi / relays + twist + 0.17)
+            if all(math.hypot(x - tx, z - tz) > 62 for tx, tz in taken):
+                objectives.append({'kind': 'relay', 'x': x, 'z': z})
+                taken.append((x, z))
+                break
+    # extra fields scattered over the open ground, never on top of anything else
+    rng = random.Random(seed)
+    for i in range(wild):
+        for _ in range(200):
+            r, a = base_r * rng.uniform(0.15, 0.95), rng.uniform(0, 2 * math.pi)
+            x, z = polar(r, a)
+            if all(math.hypot(x - tx, z - tz) > 90 for tx, tz in taken):
+                nodes.append({'kind': 'alloy' if i % 3 else 'flux', 'x': x, 'z': z, 'amount': round((12000 if i % 3 else 8000) * rich / 100) * 100})
+                taken.append((x, z))
+                break
     return {'id': mid, 'name': name, 'size': size, 'env': env, 'seed': seed, 'starts': spawns, 'nodes': nodes, 'objectives': objectives}
 
 
@@ -406,6 +430,20 @@ MAPS = {
     'rings': make_map('rings', "Saturn's Wake (2)", 2, 460, 'ringed', 912, 330, 0.5),
     'crossfire': make_map('crossfire', 'Ember Crossfire (4)', 4, 560, 'ember', 4111, 420, math.pi / 4),
     'maelstrom': make_map('maelstrom', 'The Maelstrom (8)', 8, 760, 'void', 77, 620),
+    # two players
+    'pit': make_map('pit', 'The Pit (2)', 2, 300, 'ember', 3301, 200, 0.0, 0.8),
+    'expanse': make_map('expanse', 'Broken Expanse (2)', 2, 620, 'void', 5120, 450, 0.3, 1.3, 2, 8),
+    'dust': make_map('dust', 'Dust Bowl (2)', 2, 480, 'ringed', 1788, 330, 0.9, 0.55, 0, 4),
+    'bounty': make_map('bounty', 'Bountiful Reach (2)', 2, 440, 'azure', 6060, 310, 0.2, 2.0, 2),
+    'diagonal': make_map('diagonal', 'Cinder Diagonal (2)', 2, 520, 'ember', 2468, 380, math.pi / 4, 1.0, 4, 2),
+    # three to six
+    'trident': make_map('trident', 'Trident (3)', 3, 560, 'azure', 3003, 430, 0.0, 1.0, 3),
+    'quarters': make_map('quarters', 'Four Quarters (4)', 4, 600, 'azure', 4040, 460, 0.0, 1.1, 0, 6),
+    'pentagon': make_map('pentagon', 'Pentagon (5)', 5, 700, 'ringed', 5055, 540, 0.4, 1.0, 5, 4),
+    'hexgate': make_map('hexgate', 'Hex Gate (6)', 6, 760, 'ember', 6066, 590, 0.0, 1.0, 6, 6),
+    # a crowd
+    'arena': make_map('arena', 'The Arena (8)', 8, 680, 'azure', 8808, 520, math.pi / 8, 0.9, 8),
+    'ringfort': make_map('ringfort', 'Ring Fort (8)', 8, 840, 'ringed', 8090, 660, 0.0, 1.2, 8, 12),
 }
 
 dump('factions', FACTIONS)

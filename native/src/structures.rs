@@ -1,9 +1,9 @@
 //! Structure meshes, one variant per faction, replayed from the shapes written in structures.js.
 use crate::meshes::{models, Builder, Mesh};
 
-pub const STRUCTURE_MODELS: [&str; 19] = [
+pub const STRUCTURE_MODELS: [&str; 20] = [
     "nexus", "nexusring", "extractor", "siphon", "shipyard", "salvage", "reactor", "lab", "forge", "bay", "battery", "battery_head",
-    "pylon", "disruptor", "drydock", "pdturret", "pdturret_head", "bastion", "bastion_head",
+    "pylon", "disruptor", "drydock", "pdturret", "pdturret_head", "bastion", "bastion_head", "market",
 ];
 
 pub fn build(name: &str, faction: &str, detail: bool) -> Mesh {

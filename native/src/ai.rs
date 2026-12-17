@@ -12,15 +12,28 @@ struct Skill {
     army: f64,
     towers: f64,
     research: usize,
+    /// how many buildings may go up at once, and how fast the base keeps growing
+    builders: usize,
+    grow: f64,
 }
-const EASY: Skill = Skill { think: 3.0, income: 0.75, first_attack: 330.0, wave_start: 0.3, army: 0.55, towers: 2.0, research: 1 };
-const NORMAL: Skill = Skill { think: 1.6, income: 1.0, first_attack: 240.0, wave_start: 0.35, army: 0.85, towers: 3.0, research: 2 };
-const HARD: Skill = Skill { think: 0.9, income: 1.35, first_attack: 170.0, wave_start: 0.35, army: 1.0, towers: 5.0, research: 3 };
+const EASY: Skill = Skill { think: 3.0, income: 0.75, first_attack: 330.0, wave_start: 0.3, army: 0.55, towers: 2.0, research: 1, builders: 2, grow: 0.75 };
+const NORMAL: Skill = Skill { think: 1.6, income: 1.0, first_attack: 240.0, wave_start: 0.35, army: 0.85, towers: 3.0, research: 2, builders: 3, grow: 1.0 };
+const HARD: Skill = Skill { think: 0.9, income: 1.35, first_attack: 170.0, wave_start: 0.35, army: 1.0, towers: 5.0, research: 3, builders: 4, grow: 1.3 };
 
 /// what to own, in the order to get there; repeats mean "another one"
-const BUILD_ORDER: [&str; 22] = [
-    "extractor", "extractor", "shipyard", "siphon", "lab", "pdturret", "reactor", "drydock", "pdturret", "forge", "bastion",
-    "bay", "salvage", "battery", "shipyard", "pylon", "pdturret", "disruptor", "bastion", "lab", "drydock", "pylon",
+const BUILD_ORDER: [&str; 143] = [
+    "extractor", "extractor", "market", "shipyard", "siphon", "market", "lab", "pdturret", "reactor", "market", "drydock", "pdturret",
+    "forge", "bastion", "bay", "market", "salvage", "battery", "shipyard", "market", "pylon", "pdturret", "disruptor", "bastion",
+    "lab", "drydock", "pylon", "extractor", "siphon", "reactor", "market", "shipyard", "battery", "bastion", "lab", "forge",
+    "bay", "reactor", "pdturret", "pylon", "market", "drydock", "disruptor", "battery", "bastion", "pdturret", "reactor", "shipyard",
+    "lab", "market", "pylon", "forge", "bay", "salvage", "drydock", "bastion", "battery", "pdturret", "disruptor", "reactor",
+    "market", "pylon", "bastion", "battery", "shipyard", "drydock", "lab", "reactor", "pdturret", "bastion", "battery", "pylon",
+    "disruptor", "forge", "bay", "reactor", "bastion", "battery", "pdturret", "reactor", "market", "shipyard", "battery", "bastion",
+    "lab", "pylon", "drydock", "pdturret", "forge", "bay", "disruptor", "reactor", "bastion", "battery", "pdturret", "pylon",
+    "shipyard", "lab", "salvage", "bastion", "battery", "reactor", "pdturret", "disruptor", "pylon", "drydock", "bastion", "battery",
+    "forge", "bay", "reactor", "reactor", "market", "shipyard", "battery", "bastion", "lab", "pylon", "drydock", "pdturret",
+    "forge", "bay", "disruptor", "reactor", "bastion", "battery", "pdturret", "pylon", "shipyard", "lab", "salvage", "bastion",
+    "battery", "reactor", "pdturret", "disruptor", "pylon", "drydock", "bastion", "battery", "forge", "bay", "reactor",
 ];
 const DEFENCE: [&str; 5] = ["pdturret", "bastion", "battery", "pylon", "disruptor"];
 
@@ -113,6 +126,18 @@ impl Commander {
         self.fight(sim, nexus);
         self.use_strike(sim);
         self.use_ability(sim);
+        self.mend(sim);
+    }
+
+    /// have damaged ships and buildings mended once there is alloy to spare
+    fn mend(&self, sim: &mut Sim) {
+        if sim.players[self.p].alloy < 300.0 {
+            return;
+        }
+        let ids: Vec<u32> = self.mine.iter().map(|&i| &sim.ships[i]).filter(|s| !s.repairing && s.progress >= 1.0 && sim.time - s.last_hit > 4.0 && s.hull + s.armor < (s.def.u.hull + s.def.u.armor) * 0.75).take(40).map(|s| s.id).collect();
+        if !ids.is_empty() {
+            sim.command(self.p, Action::Repair { ids, on: true });
+        }
     }
 
     fn look(&mut self, sim: &Sim) {
@@ -137,7 +162,7 @@ impl Commander {
     /// first legal spot on widening circles around a point
     fn find_spot(&self, sim: &mut Sim, ty: usize, cx: f64, cz: f64) -> Option<(f64, f64)> {
         let mut r = 0.0f64;
-        while r <= 120.0 {
+        while r <= 240.0 {
             let n = jround((TAU * r) / 24.0).max(1.0);
             let mut i = 0.0;
             while i < n {
@@ -172,15 +197,24 @@ impl Commander {
                 building += 1;
             }
         }
-        if building >= 2 {
+        // several things go up at once, and the whole base keeps growing as the game goes on
+        if building >= self.skill.builders {
             return 0.0;
         }
+        let total = self.mine.iter().filter(|&&i| sim.ships[i].def.structure).count() as f64;
+        let room = (16.0 + sim.time / 25.0) * self.skill.grow;
         let mut need: HashMap<&str, u32> = HashMap::new();
         let time = sim.time;
         let mut want = BUILD_ORDER.iter().copied().find(|&ty| {
             *need.entry(ty).or_default() += 1;
-            if DEFENCE.contains(&ty) && towers >= self.skill.towers + (time / 300.0).floor() {
+            if DEFENCE.contains(&ty) && towers >= self.skill.towers * 2.0 + (time / 150.0).floor() {
                 return false;
+            }
+            // a building with a limit is skipped once it is reached
+            if let Some(limit) = sim.base[sim.type_of[ty]].unit.limit.filter(|l| *l != 0.0) {
+                if f64::from(have.get(ty).copied().unwrap_or(0)) >= limit {
+                    return false;
+                }
             }
             if ty == "extractor" || ty == "siphon" {
                 let gas = ty == "siphon";
@@ -190,9 +224,10 @@ impl Commander {
             }
             have.get(ty).copied().unwrap_or(0) < need[ty]
         });
-        let kinds = have.len();
         if sim.players[p].draw > sim.players[p].supply - 3.0 {
             want = Some("reactor");
+        } else if total >= room {
+            return 0.0;
         }
         let Some(want) = want else { return 0.0 };
         let ty = sim.type_of[want];
@@ -210,15 +245,19 @@ impl Commander {
             }
             node.and_then(|n| self.find_spot(sim, ty, n.0, n.1))
         } else {
-            let defence = DEFENCE.contains(&want);
-            let forward = if defence { 68.0 } else { -6.0 };
-            let flank = if defence {
-                (if towers as i64 % 2 != 0 { 1.0 } else { -1.0 }) * (18.0 + towers * 8.0)
-            } else {
-                (if kinds % 2 != 0 { 1.0 } else { -1.0 }) * 46.0
-            };
             let (fx, fz) = (self.fx, self.fz);
-            self.find_spot(sim, ty, nexus.0 + fx * forward - fz * flank, nexus.1 + fz * forward + fx * flank)
+            if DEFENCE.contains(&want) {
+                // arcs of defences facing the enemy, each row further out
+                let k = (towers / 2.0).floor();
+                let forward = 66.0 + (k / 6.0).floor() * 24.0;
+                let flank = (if towers as i64 % 2 != 0 { 1.0 } else { -1.0 }) * (18.0 + (k % 6.0) * 24.0);
+                self.find_spot(sim, ty, nexus.0 + fx * forward - fz * flank, nexus.1 + fz * forward + fx * flank)
+            } else {
+                // everything else spirals out from the nexus, a little further for each building
+                let a = total * 2.39996 + self.to_centre;
+                let r = 48.0 + 15.0 * total.sqrt();
+                self.find_spot(sim, ty, nexus.0 + dcos(a) * r, nexus.1 + dsin(a) * r)
+            }
         };
         if let Some((x, z)) = at {
             sim.command(p, Action::Build { kind: want.to_string(), x, z });
@@ -313,6 +352,8 @@ impl Commander {
             }
         }
         let goal = jround(sim.cap * self.skill.army);
+        // while the base is small for the time of the game, buildings get the Alloy before more ships do
+        let growing = (self.mine.iter().filter(|&&i| sim.ships[i].def.structure).count() as f64) < (16.0 + sim.time / 25.0) * self.skill.grow * 0.65;
         let drydock = sim.type_of["drydock"];
         let mut yards: Vec<usize> = self.mine.iter().copied().filter(|&i| sim.ships[i].queue.is_some() && sim.ships[i].progress >= 1.0).collect();
         yards.sort_by_key(|&i| sim.ships[i].ty != drydock);
@@ -354,7 +395,7 @@ impl Commander {
                 continue;
             }
             // a fair fleet comes first; after that, take turns between saving up and building ships
-            if army >= goal * 0.5 && !yard_is_drydock && sim.time % 90.0 < 35.0 && sim.players[p].alloy < alloy + saving {
+            if army >= goal * if growing { 0.25 } else { 0.5 } && !yard_is_drydock && (growing || sim.time % 90.0 < 35.0) && sim.players[p].alloy < alloy + saving {
                 continue;
             }
             let id = sim.ships[yard].id;

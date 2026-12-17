@@ -125,6 +125,14 @@ impl View {
 
 pub fn update_camera(cam: &mut Camera, view: &mut View, renderer: &mut Renderer, fx: &mut Fx, map_size: f64, window: (f64, f64), dt: f64, time: f64) {
     cam.dist += (cam.want_dist - cam.dist) * (dt * 10.0).min(1.0);
+    // rings round units and buildings help find things while the view is moving; once it holds still they fade away
+    let now = [cam.x, cam.z, cam.dist, cam.yaw, cam.pitch];
+    let moved = (now[0] - fx.ring_seen[0]).abs() + (now[1] - fx.ring_seen[1]).abs() + (now[2] - fx.ring_seen[2]).abs() * 0.3 + ((now[3] - fx.ring_seen[3]).abs() + (now[4] - fx.ring_seen[4]).abs()) * 40.0 > 0.12;
+    if moved {
+        fx.ring_seen = now;
+        fx.ring_at = time;
+    }
+    fx.ring_k = (1.0 - (time - fx.ring_at - 2.0) / 1.0).clamp(0.0, 1.0) as f32;
     cam.x = cam.x.clamp(-map_size, map_size);
     cam.z = cam.z.clamp(-map_size, map_size);
     let (s, c) = cam.yaw.sin_cos();
@@ -322,6 +330,7 @@ pub struct Stage<'a> {
     pub sim: &'a mut Sim,
     pub looks: &'a [Look],
     pub selected: &'a HashSet<u32>,
+    pub inspect: Option<u32>,
     pub markers: &'a mut Vec<Markers>,
     pub dodges: &'a mut HashMap<u32, f64>,
     pub me: usize,
@@ -490,6 +499,9 @@ pub fn build(stage: &mut Stage, scenery: &Scenery, cache: &mut ModelCache, seen:
         let look = stage.looks[s.p];
         let selected = stage.selected.contains(&s.id);
         let radius = def.u.radius as f32;
+        if stage.inspect == Some(s.id) {
+            fx.ring(&mut renderer.sprites, v(s.x, s.y, s.z), radius * (1.35 + 0.08 * (time as f32 * 5.0).sin()), [1.0, 0.35, 0.3], 1.5, 0.9);
+        }
         if def.structure {
             draw_structure(stage, n, cache, view, renderer, fx, px, dt, time);
         } else {
@@ -520,6 +532,10 @@ pub fn build(stage: &mut Stage, scenery: &Scenery, cache: &mut ModelCache, seen:
             write_instance(&mut renderer.meshes[mesh], pos, heading, 0.0, roll, 1.0, hull, damage, accent, thrust);
             if s.cloak && px > 3.0 {
                 fx.ring(&mut renderer.sprites, pos, radius * (1.1 + 0.15 * (t * 4.0 + s.id as f32).sin()), [0.3, 0.8, 1.0], 0.5, 0.3);
+            }
+            // a green pulse while a repair is under way
+            if s.repairing && px > 3.0 && stage.sim.time - s.last_hit > 3.0 {
+                fx.ring(&mut renderer.sprites, pos, radius * (0.9 + 0.25 * ((t * 1.5 + s.id as f32 * 0.37) % 1.0)), [0.35, 1.0, 0.6], 0.4, 0.35);
             }
             // upgrade tiers bolt parts onto the hull
             if def.level > 0 && px > 8.0 {
@@ -574,22 +590,23 @@ pub fn build(stage: &mut Stage, scenery: &Scenery, cache: &mut ModelCache, seen:
             }
             // team markers: always for the selection, otherwise only where they help
             let out = &mut renderer.sprites;
+            let ring_k = fx.ring_k;
             if selected {
-                fx.ring(out, v(x, y - 1.2, z), radius * 1.55, [0.4, 1.0, 0.6], 1.1, 0.85);
-            } else if !busy && px > 5.0 && (!def.u.fighter || quality.level == 2) {
-                fx.ring(out, v(x, y - 1.2, z), radius * 1.2, look.mark, 0.4, (((cam_dist - 60.0) / 300.0) as f32).clamp(0.08, 0.5));
+                fx.ring(out, v(x, y - 1.2, z), radius * 1.55, [0.4, 1.0, 0.6], 0.9, 0.6 * ring_k.max(0.45));
+            } else if ring_k > 0.02 && !busy && px > 5.0 && (!def.u.fighter || quality.level == 2) {
+                fx.ring(out, v(x, y - 1.2, z), radius * 1.2, look.mark, 0.4, (((cam_dist - 60.0) / 300.0) as f32).clamp(0.08, 0.5) * 0.55 * ring_k);
             }
             if cam_dist > 250.0 && px > 3.5 {
                 fx.glow(out, v(x, y + 0.5, z), (depth * if def.u.fighter { 0.0032 } else { 0.005 }) as f32, look.mark, 0.8, 1.0);
             }
             if let Some(aura) = def.u.aura {
                 if px > 10.0 {
-                    fx.ring(out, v(x, -3.0, z), aura.radius as f32, if aura.slow != 0.0 { GAS } else { look.mark }, 0.6, if selected { 0.4 } else { 0.14 });
+                    fx.ring(out, v(x, -3.0, z), aura.radius as f32, if aura.slow != 0.0 { GAS } else { look.mark }, 0.6, if selected { 0.3 * ring_k.max(0.45) } else { 0.1 * ring_k });
                 }
             }
             if let Some(capture) = def.u.capture {
                 if selected {
-                    fx.ring(out, v(x, -3.0, z), capture as f32, look.mark, 0.6, 0.35);
+                    fx.ring(out, v(x, -3.0, z), capture as f32, look.mark, 0.6, 0.25 * ring_k.max(0.45));
                 }
             }
         }
@@ -635,12 +652,21 @@ fn draw_structure(stage: &Stage, n: usize, cache: &mut ModelCache, view: &View, 
     let yaw = sim.facing(s.p) as f32;
     let selected = stage.selected.contains(&s.id);
     let power = sim.players[s.p].power;
-    let dark = if built && def.u.power.unwrap_or(0.0) < 0.0 && power < 1.0 { 0.3 } else { 1.0 };
+    // short of power, whatever draws on it sags and blinks, and everything strains
+    let strain = if built && power < 1.0 { (1.0 - power) as f32 } else { 0.0 };
+    let eater = def.u.power.unwrap_or(0.0) < 0.0;
+    let (mut dark, mut tint) = (1.0f32, look.hull);
+    if strain > 0.0 && eater {
+        let blink = (t * 21.0 + s.id as f32 * 3.1).sin() + (t * 8.3 + s.id as f32 * 1.7).sin() > 1.5 - strain * 2.2;
+        dark = if blink { 0.04 } else { 0.1 + 0.3 * power as f32 };
+        let k = 0.5 + 0.5 * power as f32;
+        tint = [look.hull[0] * k, look.hull[1] * k, look.hull[2] * k];
+    }
     let (body, head) = cache.structure(renderer, sim, s.ty, s.p);
     let pick = |m: Models| if detailed { m.near } else { m.far };
-    write_instance(&mut renderer.meshes[pick(body)], v(x, y, z), yaw, 0.0, 0.0, rise, look.hull, damage, look.accent, dark);
+    write_instance(&mut renderer.meshes[pick(body)], v(x, y, z), yaw, 0.0, 0.0, rise, tint, damage, look.accent, dark);
     if let Some(head) = head {
-        write_instance(&mut renderer.meshes[pick(head)], v(x, y, z), s.heading as f32, 0.0, 0.0, rise, look.hull, damage, look.accent, 1.0);
+        write_instance(&mut renderer.meshes[pick(head)], v(x, y, z), s.heading as f32, 0.0, 0.0, rise, tint, damage, look.accent, dark);
     }
     if def.u.kind == "nexus" {
         let faction = &sim.setup.players[s.p].faction;
@@ -650,7 +676,12 @@ fn draw_structure(stage: &Stage, n: usize, cache: &mut ModelCache, view: &View, 
         }
     }
     let out = &mut renderer.sprites;
-    fx.ring(out, v(x, y - 1.0, z), radius * 1.3, if selected { [0.4, 1.0, 0.6] } else { look.mark }, if selected { 1.1 } else { 0.4 }, if selected { 0.9 } else { 0.3 });
+    let ring_k = fx.ring_k;
+    if selected {
+        fx.ring(out, v(x, y - 1.0, z), radius * 1.3, [0.4, 1.0, 0.6], 0.9, 0.65 * ring_k.max(0.45));
+    } else if ring_k > 0.02 {
+        fx.ring(out, v(x, y - 1.0, z), radius * 1.3, look.mark, 0.4, 0.18 * ring_k);
+    }
     if !built {
         // welding sparks and a progress ring
         fx.ring(out, v(x, y + s.progress * 10.0, z), radius * 1.1, look.mark, 1.4, 0.8);
@@ -662,6 +693,43 @@ fn draw_structure(stage: &Stage, n: usize, cache: &mut ModelCache, view: &View, 
             fx.particle(Particle { pos, vel, size: 0.14, life: 0.5, color: [1.0, 0.75, 0.3], k: 5.0, kind: 1, ..PARTICLE });
         }
         return;
+    }
+    // a badly hurt building burns: flames and sparks, worse the nearer it is to dying
+    if built && health < 0.55 && px > 5.0 {
+        let sev = (0.55 - health) / 0.55;
+        for i in 0..1 + (sev * 2.0).round() as i32 {
+            let a = s.id as f32 * 2.4 + i as f32 * 2.1;
+            let r = radius * 0.5;
+            let flick = 0.7 + 0.3 * (t * (9.0 + i as f32 * 3.0) + s.id as f32).sin();
+            fx.glow(out, v(x + (a.cos() * r) as f64, y + (radius * (0.4 + 0.2 * i as f32)) as f64, z + (a.sin() * r) as f64), 2.0 + sev * 2.5, [1.0, 0.42, 0.1], (1.4 + sev * 2.0) * flick, 0.8);
+        }
+        if !stage.paused && fx.rand.next() < dt as f32 * (3.0 + sev * 14.0) {
+            let a = fx.rand.range(0.0, PI * 2.0);
+            let d = radius * fx.rand.range(0.1, 0.7);
+            let pos = [x as f32 + a.cos() * d, y as f32 + fx.rand.range(0.0, radius * 0.8), z as f32 + a.sin() * d];
+            let color = if fx.rand.next() < 0.5 { [1.0, 0.42, 0.08] } else { [1.0, 0.2, 0.04] };
+            let size = fx.rand.range(0.8, 1.6) * (1.0 + sev);
+            let life = fx.rand.range(0.6, 1.1);
+            let vel = [fx.rand.range(-1.0, 1.0), fx.rand.range(4.0, 9.0), fx.rand.range(-1.0, 1.0)];
+            fx.particle(Particle { pos, vel, size, grow: 1.2, life, color, k: 2.0, kind: 4, ..PARTICLE });
+        }
+        if sev > 0.4 && !stage.paused && fx.rand.next() < dt as f32 * sev * 9.0 {
+            let vel = [fx.rand.range(-10.0, 10.0), fx.rand.range(2.0, 12.0), fx.rand.range(-10.0, 10.0)];
+            fx.particle(Particle { pos: [x as f32, (y + radius as f64 * 0.6) as f32, z as f32], vel, size: 0.14, life: 0.5, color: [1.0, 0.7, 0.3], k: 5.0, kind: 1, ..PARTICLE });
+        }
+    }
+    if strain > 0.0 && px > 5.0 {
+        // a red warning light, and sparks flying from the starved machinery
+        let pulse = 0.5 + 0.5 * (t * 6.0 + s.id as f32).sin();
+        fx.glow(out, v(x, y + radius as f64 * 1.15, z), 2.0 + strain * 2.0, [1.0, 0.25, 0.15], 1.2 + 1.8 * pulse, 0.5 + 0.5 * strain);
+        if !stage.paused && fx.rand.next() < dt as f32 * strain * if eater { 7.0 } else { 12.0 } {
+            let a = fx.rand.range(0.0, PI * 2.0);
+            let d = radius * fx.rand.range(0.2, 1.0);
+            let pos = [x as f32 + a.cos() * d, y as f32 + fx.rand.range(-1.0, radius * 0.9), z as f32 + a.sin() * d];
+            let vel = [fx.rand.range(-9.0, 9.0), fx.rand.range(1.0, 10.0), fx.rand.range(-9.0, 9.0)];
+            fx.particle(Particle { pos, vel, size: 0.16, life: 0.45, color: [0.75, 0.9, 1.0], k: 5.0, kind: 1, ..PARTICLE });
+            fx.particle(Particle { pos, size: 1.6, life: 0.1, color: [0.7, 0.85, 1.0], k: 4.0, ..PARTICLE });
+        }
     }
     // one orbiting light per upgrade tier, on its own ring
     for i in 0..def.level {
@@ -675,7 +743,7 @@ fn draw_structure(stage: &Stage, n: usize, cache: &mut ModelCache, view: &View, 
     if let Some(aura) = def.u.aura {
         // faint until the tower is selected
         let color = if aura.slow != 0.0 { GAS } else { look.mark };
-        let show = if selected { 1.0 } else { 0.35 };
+        let show = if selected { 0.7 * ring_k.max(0.45) } else { 0.25 * ring_k };
         fx.ring(out, v(x, -3.0, z), aura.radius as f32, color, 0.7, (0.22 + 0.08 * (t * 2.0 + s.id as f32).sin()) * show);
         let k = (time * 0.35 + s.id as f64 * 0.37) % 1.0;
         fx.ring(out, v(x, -3.0, z), (aura.radius * if aura.slow != 0.0 { 1.0 - k } else { k } + 1.0) as f32, color, 0.8, 0.25 * (k as f32 * PI).sin() * show);

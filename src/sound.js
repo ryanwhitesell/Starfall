@@ -35,7 +35,7 @@ function createSound() {
   const sound = { ctx: null, heat: 0, played: 0 };
   let meter, master, effects, music, noiseBuffer, echo, reverb, voices = 0, nextBeat = 0;
   // what is playing: the piece, how many beats in, rests between pieces, and the violin's last note
-  const comp = { track: null, last: -1, b: 0, gap: 0, pitch: 76, long: 72 };
+  const comp = { track: null, last: -1, b: 0, gap: 0, pitch: 76, long: 72, live: new Set() };
   const last = {};
   sound.volumes = { ...VOLUME_DEFAULTS, ...store.get('volume', {}) };
 
@@ -160,6 +160,7 @@ function createSound() {
     if (send) env.connect(echo);
     if (wet && reverb) { const w = ctx.createGain(); w.gain.value = wet; env.connect(w); w.connect(reverb); }
     if (out === effects) { voices++; source.onended = () => voices--; }
+    else if (out === music) { const live = { env, source }; comp.live.add(live); source.onended = () => comp.live.delete(live); }
     source.start(t, wave === 'noise' ? Math.random() : 0);
     source.stop(t + dur + 0.05);
     sound.played++;
@@ -175,17 +176,21 @@ function createSound() {
 
   // ------------------------------------------------ effects
   const SHOTS = {
-    pulse: (g, pan) => voice({ wave: 'sawtooth', from: 1500, to: 260, dur: 0.1, gain: 0.09 * g, filter: 'lowpass', cutoff: 4200, cutoffTo: 900, pan }),
-    plasma: (g, pan) => { voice({ wave: 'sine', from: 520, to: 90, dur: 0.2, gain: 0.2 * g, pan }); voice({ wave: 'square', from: 260, to: 70, dur: 0.16, gain: 0.04 * g, pan }); },
-    bullet: (g, pan) => { voice({ wave: 'noise', dur: 0.06, gain: 0.16 * g, filter: 'bandpass', cutoff: 2200, cutoffTo: 700, q: 0.9, pan }); voice({ wave: 'square', from: 150, to: 60, dur: 0.05, gain: 0.05 * g, pan }); },
-    missile: (g, pan) => voice({ wave: 'noise', dur: 0.45, gain: 0.1 * g, attack: 0.08, filter: 'bandpass', cutoff: 500, cutoffTo: 2600, q: 1.4, pan }),
-    bomb: (g, pan) => voice({ wave: 'sine', from: 170, to: 55, dur: 0.22, gain: 0.22 * g, pan }),
+    // every shot has a low thump under the crack, so it has weight
+    pulse: (g, pan) => { voice({ wave: 'sawtooth', from: 1500, to: 260, dur: 0.1, gain: 0.08 * g, filter: 'lowpass', cutoff: 3200, cutoffTo: 700, pan }); voice({ wave: 'sine', from: 150, to: 52, dur: 0.2, gain: 0.2 * g, pan }); },
+    plasma: (g, pan) => { voice({ wave: 'sine', from: 380, to: 60, dur: 0.32, gain: 0.26 * g, pan }); voice({ wave: 'sine', from: 90, to: 36, dur: 0.4, gain: 0.22 * g, pan }); voice({ wave: 'noise', dur: 0.14, gain: 0.07 * g, filter: 'lowpass', cutoff: 900, pan }); },
+    bullet: (g, pan) => { voice({ wave: 'noise', dur: 0.07, gain: 0.14 * g, filter: 'bandpass', cutoff: 1800, cutoffTo: 600, q: 0.9, pan }); voice({ wave: 'sine', from: 120, to: 42, dur: 0.18, gain: 0.26 * g, pan }); voice({ wave: 'noise', dur: 0.12, gain: 0.12 * g, filter: 'lowpass', cutoff: 520, pan }); },
+    missile: (g, pan) => { voice({ wave: 'noise', dur: 0.5, gain: 0.1 * g, attack: 0.08, filter: 'bandpass', cutoff: 420, cutoffTo: 2200, q: 1.2, pan }); voice({ wave: 'sine', from: 78, to: 38, dur: 0.55, gain: 0.2 * g, attack: 0.05, pan }); },
+    bomb: (g, pan) => { voice({ wave: 'sine', from: 130, to: 34, dur: 0.5, gain: 0.34 * g, pan }); voice({ wave: 'noise', dur: 0.3, gain: 0.14 * g, filter: 'lowpass', cutoff: 380, cutoffTo: 70, pan }); },
   };
   function explosion(size, g, pan) {
     const dur = clamp(0.25 + size * 0.055, 0.25, 2.2);
-    voice({ wave: 'noise', dur, gain: (0.18 + Math.min(0.3, size * 0.012)) * g, filter: 'lowpass', cutoff: 2400 - Math.min(1600, size * 70), cutoffTo: 60, pan });
-    voice({ wave: 'sine', from: 110 - Math.min(60, size * 2.5), to: 26, dur: dur * 0.8, gain: 0.25 * g, pan });
-    if (size > 9) for (let i = 1; i < 4; i++) voice({ wave: 'noise', dur: 0.5, gain: 0.16 * g, delay: i * 0.22, filter: 'lowpass', cutoff: 900, cutoffTo: 80, pan: pan + (Math.random() - 0.5) * 0.4 });
+    // a sharp crack, a roar that rolls off into the bass, and a deep body that lasts
+    voice({ wave: 'noise', dur: 0.08, gain: 0.18 * g, filter: 'highpass', cutoff: 1200, pan });
+    voice({ wave: 'noise', dur: dur * 1.15, gain: (0.24 + Math.min(0.34, size * 0.014)) * g, filter: 'lowpass', cutoff: 1900 - Math.min(1300, size * 60), cutoffTo: 45, pan });
+    voice({ wave: 'sine', from: 95 - Math.min(50, size * 2), to: 22, dur: dur * 1.1, gain: 0.46 * g, pan });
+    voice({ wave: 'sine', from: 52, to: 17, dur: dur * 1.4, gain: 0.34 * g, attack: 0.02, pan });
+    if (size > 9) for (let i = 1; i < 4; i++) voice({ wave: 'noise', dur: 0.6, gain: 0.2 * g, delay: i * 0.22, filter: 'lowpass', cutoff: 700, cutoffTo: 60, pan: pan + (Math.random() - 0.5) * 0.4 });
   }
 
   // how loud and where, from the camera's point of view
@@ -209,13 +214,14 @@ function createSound() {
         if (kind === 'beam') {
           const big = w.visual.width > 1.5, dur = w.duration || 1.2;
           voice({ wave: 'sawtooth', from: big ? 90 : 190, to: big ? 70 : 170, dur, gain: (big ? 0.14 : 0.07) * g, attack: 0.08, filter: 'lowpass', cutoff: 1400, cutoffTo: 500, pan });
+          voice({ wave: 'sine', from: big ? 58 : 76, to: big ? 50 : 70, dur, gain: (big ? 0.2 : 0.1) * g, attack: 0.1, pan });
           voice({ wave: 'sine', from: big ? 420 : 880, to: big ? 300 : 760, dur, gain: 0.035 * g, attack: 0.1, pan });
         } else SHOTS[kind]?.(g, pan);
       } else if (e.t === 'hit') {
         const { g, pan } = place(e);
         if (g < 0.1) continue;
         if (e.layer === 'shield') { if (ready('shield')) voice({ wave: 'sine', from: 1250, to: 820, dur: 0.09, gain: 0.04 * g, pan }); }
-        else if (ready('hull')) voice({ wave: 'noise', dur: 0.05, gain: 0.08 * g, filter: 'highpass', cutoff: 1500, pan });
+        else if (ready('hull')) { voice({ wave: 'noise', dur: 0.05, gain: 0.07 * g, filter: 'highpass', cutoff: 1500, pan }); voice({ wave: 'sine', from: 105, to: 48, dur: 0.1, gain: 0.12 * g, pan }); }
         sound.heat = Math.min(1, sound.heat + (e.big ? 0.004 : 0.002));
       } else if (e.t === 'death' || e.t === 'splash' || e.t === 'burst') {
         const { g, pan } = place(e);
@@ -226,7 +232,8 @@ function createSound() {
         // large ships take a while to come apart: the last blast is heard when it happens
         if (e.t === 'death' && e.cls >= 2 && ready('final')) {
           const delay = e.cls === 3 ? 3.1 : 1.8, loud = Math.max(g, 0.25);
-          voice({ wave: 'sine', from: 78, to: 22, dur: 1.6, gain: 0.34 * loud, delay, pan });
+          voice({ wave: 'sine', from: 78, to: 22, dur: 2.0, gain: 0.5 * loud, delay, pan });
+          voice({ wave: 'sine', from: 46, to: 16, dur: 2.4, gain: 0.34 * loud, delay, pan });
           voice({ wave: 'noise', dur: 1.9, gain: 0.3 * loud, delay, filter: 'lowpass', cutoff: 1500, cutoffTo: 50, pan });
         }
       } else if (e.t === 'ram') {
@@ -286,20 +293,29 @@ function createSound() {
   // a piano note: the first few overtones of a struck string, each dying at its own pace, with a soft knock
   function piano(n, vel, len, delay, pan = 0) {
     const f = hz(n), ring = clamp(1.1 + (84 - n) * 0.045, 0.9, 4.2) * len;
-    const parts = [[1, 1, 1], [2, 0.5, 0.8], [3, 0.3, 0.6], [4, 0.17, 0.45], [5, 0.1, 0.35], [6, 0.06, 0.25]];
+    // a touch of unevenness in how hard and how exactly it is played
+    vel *= 0.9 + R() * 0.2; delay += R() * 0.025;
+    const parts = [[1, 1, 1], [2, 0.62, 0.85], [3, 0.28, 0.6], [4, 0.2, 0.5], [5, 0.09, 0.4], [6, 0.07, 0.3], [7, 0.035, 0.25], [8, 0.02, 0.2]];
     for (const [k, amp, life] of parts) {
-      const fk = f * k * (1 + 0.0004 * k * k);
+      const fk = f * k * Math.sqrt(1 + 0.0003 * k * k);
       if (fk > 7500) break;
       M({ wave: 'sine', from: fk, dur: Math.max(0.5, ring * life), gain: 0.105 * vel * amp, delay, attack: 0.004, pan, wet: 0.35 });
     }
     // a second string, a hair out of tune, gives the note its shimmer
     M({ wave: 'sine', from: f * 1.0009, dur: ring * 0.9, gain: 0.05 * vel, delay, attack: 0.004, pan, wet: 0.35 });
     M({ wave: 'noise', dur: 0.03, gain: 0.03 * vel, delay, filter: 'lowpass', cutoff: 2600, pan });
+    // the wooden body: a low, short bump
+    M({ wave: 'sine', from: f * 0.5, dur: 0.18, gain: 0.03 * vel, delay, attack: 0.005, pan });
   }
   // a bowed string: two slightly detuned saws through a filter, a slow swell and vibrato
   function violin(n, dur, delay, gain = 0.03, { vibrato = true, attack = 0.2, pan = 0.15 } = {}) {
-    const f = hz(n), cut = Math.min(8000, f * 4.6);
-    for (const cents of [-5, 5]) M({ wave: 'sawtooth', from: f * 2 ** (cents / 1200), dur, gain, delay, attack, rel: Math.min(0.5, dur * 0.4), filter: 'lowpass', cutoff: cut * 0.8, cutoffTo: cut, q: 0.8, vib: vibrato ? [5.4, 20, 0.35] : null, pan, wet: 0.5 });
+    // each note is a little different: a little early or late, a little flat or sharp, its own vibrato
+    delay += (R() - 0.5) * 0.04;
+    const f = hz(n) * 2 ** ((R() - 0.5) * 8 / 1200), cut = Math.min(6500, f * 3.3);
+    const vib = vibrato ? [4.9 + R() * 1.0, 14 + R() * 10, 0.3 + R() * 0.2] : null;
+    for (const cents of [-5, 5]) M({ wave: 'sawtooth', from: f * 2 ** (cents / 1200), dur, gain, delay, attack, rel: Math.min(0.5, dur * 0.4), filter: 'lowpass', cutoff: cut * 0.8, cutoffTo: cut, q: 0.7, vib, pan, wet: 0.5 });
+    // the body of the instrument lifts one band of the sound
+    M({ wave: 'sawtooth', from: f, dur, gain: gain * 0.55, delay, attack: attack * 1.1, rel: Math.min(0.5, dur * 0.4), filter: 'bandpass', cutoff: 2300, q: 1.1, vib, pan, wet: 0.5 });
     M({ wave: 'noise', dur: Math.min(0.12, dur), gain: gain * 0.5, delay, attack: 0.03, filter: 'bandpass', cutoff: Math.min(5000, f * 5), q: 1.5, pan, wet: 0.2 });
   }
   const cello = (n, dur, delay, gain = 0.05) => {
@@ -317,8 +333,10 @@ function createSound() {
     // the piano's lowest note: an octave down where that is still a note, not just a rumble
     const low = chord[0] >= 46 ? chord[0] - 12 : chord[0];
     if (step === 0) {
-      for (const n of chord) for (const detune of [-0.07, 0.07]) M({ wave: 'sawtooth', from: hz(n + detune), dur: beat * 9, gain: 0.014, delay, attack: 1.8, rel: 3, filter: 'lowpass', cutoff: 420, cutoffTo: hot ? 1100 : 700, wet: 0.3 });
-      M({ wave: 'sine', from: hz(chord[0] - 12), dur: beat * 8, gain: 0.09, delay, attack: 0.4 });
+      // a section of strings: several players to each note, slightly out of tune with one another, played softly
+      for (const n of chord) for (const detune of [-0.1, 0, 0.1]) M({ wave: 'sawtooth', from: hz(n + detune), dur: beat * 9, gain: 0.0095, delay: delay + R() * 0.12, attack: 2.2, rel: 3.4, filter: 'lowpass', cutoff: 330, cutoffTo: hot ? 900 : 560, q: 0.6, wet: 0.35, pan: (R() - 0.5) * 0.5 });
+      M({ wave: 'noise', dur: beat * 8, gain: 0.004, delay, attack: 2, filter: 'bandpass', cutoff: 1700, q: 0.7, wet: 0.3 });
+      M({ wave: 'sine', from: hz(chord[0] - 12), dur: beat * 8, gain: 0.07, delay, attack: 0.5 });
       if (full) cello(chord[0], beat * 8, delay);
     }
     // piano
@@ -368,16 +386,18 @@ function createSound() {
       for (const half of [0, 1]) violin(chord[seq[(b * 2 + half) % 4]] + 12 + (fierce && half ? 12 : 0), beat * 0.4, delay + beat * 0.5 * half, 0.03, { vibrato: false, attack: 0.02, pan: -0.15 });
     }
     // the glassy bell line of the first piece
-    if (T.bells && step % 2 === 1 && R() < (hot ? 0.75 : 0.35)) M({ wave: 'triangle', from: hz(chord[1 + ((R() * 3) | 0)] + 12), dur: 1.1, gain: 0.035, delay, send: true, wet: 0.3 });
+    if (T.bells && step % 2 === 1 && R() < (hot ? 0.75 : 0.35)) { const n = chord[1 + ((R() * 3) | 0)] + 12; piano(n, 0.32, 0.9, delay, pan(n)); }
     // percussion: a heartbeat in battle, and deep drums when it gets fierce
     if (hot || T.drums) {
       const level = hot ? 1 : 0.5;
-      if (step % 2 === 0) M({ wave: 'sine', from: 120, to: 40, dur: 0.22, gain: 0.12 * level, delay });
-      for (const half of [0, 0.5]) M({ wave: 'noise', dur: 0.04, gain: (half ? 0.02 : 0.035) * level, delay: delay + beat * half, filter: 'highpass', cutoff: 6000 });
+      if (step % 2 === 0) { M({ wave: 'sine', from: 120, to: 40, dur: 0.26, gain: 0.13 * level, delay }); M({ wave: 'noise', dur: 0.12, gain: 0.05 * level, delay, filter: 'lowpass', cutoff: 420 }); }
+      // a shaker rather than a hi-hat
+      for (const half of [0, 0.5]) M({ wave: 'noise', dur: 0.07, gain: (half ? 0.014 : 0.024) * level, delay: delay + beat * half, attack: 0.012, filter: 'bandpass', cutoff: 4800, q: 0.7 });
       if (fierce) {
-        if (step === 0 || step === 3 || step === 6) M({ wave: 'sine', from: 95, to: 42, dur: 0.6, gain: 0.17, delay, wet: 0.4 });
+        if (step === 0 || step === 3 || step === 6) { M({ wave: 'sine', from: 95, to: 42, dur: 0.6, gain: 0.17, delay, wet: 0.4 }); M({ wave: 'noise', dur: 0.25, gain: 0.07, delay, filter: 'lowpass', cutoff: 380, wet: 0.3 }); }
         if (step === 2 || step === 6) M({ wave: 'noise', dur: 0.18, gain: 0.05, delay, filter: 'bandpass', cutoff: 1700, q: 0.9, wet: 0.35 });
-        M({ wave: 'square', from: hz(chord[0]), dur: beat * 0.4, gain: 0.025, delay: delay + beat * 0.5, filter: 'lowpass', cutoff: 700 });
+        // a plucked low string, not a synth bass
+        M({ wave: 'sawtooth', from: hz(chord[0]), dur: beat * 0.55, gain: 0.05, delay: delay + beat * 0.5, attack: 0.008, filter: 'lowpass', cutoff: 520, cutoffTo: 160, wet: 0.2 });
       }
     }
   }
@@ -407,8 +427,27 @@ function createSound() {
       if (++comp.b >= 128) { comp.track = null; comp.gap = 8; }
     }
   };
-  // for testing: which piece is playing
+  // for testing and the menu: which piece is playing, and move on to the next one
   sound.playing = () => comp.track?.name || null;
+  sound.skip = () => {
+    const ctx = sound.ctx;
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // what is playing fades out over a moment; what was still to come is cancelled
+    for (const { env, source } of comp.live) {
+      try {
+        const level = Math.max(0.0001, env.gain.value);
+        env.gain.cancelScheduledValues(now);
+        env.gain.setValueAtTime(level, now);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+        source.stop(now + 0.5);
+      } catch { /* already finished */ }
+    }
+    comp.live.clear();
+    comp.track = null; comp.gap = 0;
+    nextBeat = now + 0.55;
+    choose();
+  };
 
   // wake the audio on the first touch, and click for every button
   addEventListener('pointerdown', (e) => { sound.unlock(); if (e.target.closest?.('button')) sound.click(); }, true);

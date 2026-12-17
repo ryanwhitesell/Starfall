@@ -4,7 +4,7 @@
 const BUILD_MENU = [
   ['extractor', 'KeyX'], ['siphon', 'KeyV'], ['reactor', 'KeyK'], ['salvage', 'KeyJ'],
   ['shipyard', 'KeyG'], ['drydock', 'KeyH'], ['lab', 'KeyL'], ['forge', 'KeyM'], ['bay', 'KeyP'],
-  ['pdturret', 'KeyC'], ['bastion', 'KeyB'], ['battery', 'KeyN'], ['pylon', 'Comma'], ['disruptor', 'Period'],
+  ['pdturret', 'KeyC'], ['bastion', 'KeyB'], ['battery', 'KeyN'], ['pylon', 'Comma'], ['disruptor', 'Period'], ['market', 'Equal'],
 ];
 const UNIT_KEYS = ['KeyI', 'KeyO', 'KeyP', 'BracketLeft', 'BracketRight', 'Semicolon'];
 const MENU_TABS = [['ships', 'Ships'], ['buildings', 'Buildings'], ['defenses', 'Defenses'], ['powers', 'Powers']];
@@ -112,6 +112,15 @@ function yardFor(unit) {
   return (open.length ? open : yards).sort((a, b) => a.queue.length - b.queue.length)[0];
 }
 
+// start repairs on everything selected that is hurt, or stop them if they are under way
+function toggleRepair() {
+  if (!G.selected.size || G.sim.mode !== 'war') return;
+  const ids = [...G.selected];
+  const quote = G.sim.repairQuote(ids, G.me);
+  issue({ kind: 'repair', ids, on: !quote.going });
+  if (!quote.going && !quote.hurt) toast('Nothing selected needs repair', 1.5);
+}
+
 function panelAction(act, arg) {
   const yard = selectedYard(), site = selectedSite();
   if (act === 'build') startPlacing(arg);
@@ -120,10 +129,7 @@ function panelAction(act, arg) {
   else if (act === 'cancel' && site) issue({ kind: 'cancel', id: site.id });
   else if (act === 'warp') startWarp(arg);
   else if (act === 'tab') { buildMenu.tab = arg; buildMenu.before = null; }
-  else if (act === 'size') {
-    const at = MENU_SIZES.indexOf(store.get('menuSize', 1));
-    store.set('menuSize', MENU_SIZES[clamp((at < 0 ? 2 : at) + Number(arg), 0, MENU_SIZES.length - 1)]);
-  }
+  else if (act === 'size') setMenuSize(store.get('menuSize', 1) + 0.1 * Number(arg));
   else if (act === 'produceAny') { const at = yardFor(arg); if (at) issue({ kind: 'produce', id: at.id, unit: arg }); }
   else if (act === 'open') { $('research').hidden = !$('research').hidden; G.warping = null; G.placing = null; G.aiming = false; G.casting = false; hud.timer = 0; }
   else if (act === 'close') $('research').hidden = true;
@@ -133,6 +139,7 @@ function panelAction(act, arg) {
   else if (act === 'cast') { G.casting = !G.casting; G.placing = null; G.aiming = false; G.warping = null; $('research').hidden = true; }
   else if (act === 'jump' && hud.alertAt) { cam.x = hud.alertAt.x; cam.z = hud.alertAt.z; hud.alertUntil = 0; }
   else if (act === 'deselect') { G.selected = new Set(); }
+  else if (act === 'repair') toggleRepair();
   hud.timer = 0;
 }
 
@@ -280,11 +287,95 @@ function updateCards() {
     if (!t) types.set(s.type, (t = { def: s.def, n: 0, hp: 0, max: 0 }));
     t.n++; t.hp += s.hull + s.armor + s.shield; t.max += s.def.hull + s.def.armor + s.def.shield;
   }
-  setHtml('cards', [...types.values()].slice(0, 8).map((t) => {
+  // repairs: one button for whatever is selected
+  const quote = G.selected.size ? sim.repairQuote([...G.selected], G.me) : { hurt: 0, going: 0, alloy: 0 };
+  const repairButton = quote.hurt || quote.going
+    ? `<button data-act="repair" class="repair ${quote.going ? 'active' : ''}" title="Repair what is selected (')"><b>${quote.going ? 'Stop repairs' : 'Repair'}</b><em>'</em><small>${quote.hurt} damaged · ${quote.alloy} Alloy</small></button>`
+    : '';
+  // an enemy that was clicked on: what it is and how hurt
+  let foeCard = '';
+  const foe = G.inspect && sim.byId.get(G.inspect);
+  if (foe && foe.alive && !unseen(foe)) {
+    const d = foe.def, owner = G.setup.players[foe.p];
+    const row = (label, value, most, color) => `<small>${label} ${Math.round(value)} / ${Math.round(most)}</small><i><u style="width:${Math.round(100 * clamp(value / (most || 1), 0, 1))}%;background:${color}"></u></i>`;
+    foeCard = `<div class="card foe"><b>${esc(d.name)}</b> <span style="color:${lookOf(foe.p).css}">${esc(owner.name)}</span>
+      ${d.shield ? row('Shield', foe.shield, d.shield, '#6fd8ff') : ''}${row('Armour', foe.armor, d.armor, '#f0a83a')}${row('Hull', foe.hull, d.hull, foe.hull / d.hull > 0.5 ? '#58f0a0' : foe.hull / d.hull > 0.25 ? '#ffd35a' : '#ff5d4f')}
+      <small>${esc(d.info || [...new Set(d.guns.map((g) => g.w.name))].join(' · '))}</small></div>`;
+  } else G.inspect = 0;
+  setHtml('cards', foeCard + [...types.values()].slice(0, 8).map((t) => {
     const def = t.def;
     const weapons = [...new Set(def.guns.map((g) => g.w.name))].join(' · ') || def.info || '';
     return `<div class="card"><b>${esc(def.name)}${def.level ? ` Mk ${'I'.repeat(def.level)}` : ''}</b> <span>${def.structure ? '' : `×${t.n}`}</span><i><u style="width:${Math.round((100 * t.hp) / t.max)}%"></u></i><small>${esc(weapons)}</small></div>`;
-  }).join(''));
+  }).join('') + repairButton);
+}
+
+// ---------------------------------------------------------------- the command windows
+// minimap, selection and build menu: docked along the bottom, or (unlocked) dragged anywhere
+const hudLayout = { alpha: 0.94, locked: true, floating: false, pos: [null, null, null], ...store.get('hudLayout', {}) };
+const BAR_PANELS = ['mini', 'cards', 'side'], BAR_TITLES = ['Map', 'Selection', 'Build'];
+const saveLayout = () => store.set('hudLayout', hudLayout);
+function setMenuSize(v) { store.set('menuSize', Math.round(clamp(v, 0.6, 1.8) * 100) / 100); hud.timer = 0; }
+let layoutWired = false;
+function applyLayout() {
+  if (!layoutWired) { layoutWired = true; wireLayout(); }
+  const bar = $('bar'), z = store.get('menuSize', 1);
+  bar.style.setProperty('--barAlpha', hudLayout.alpha);
+  bar.classList.toggle('floating', hudLayout.floating);
+  document.body.classList.toggle('unlocked', !hudLayout.locked);
+  BAR_PANELS.forEach((id, i) => {
+    const el = $(id), p = hudLayout.pos[i];
+    if (hudLayout.floating && p) {
+      // kept where it can still be reached
+      el.style.left = `${clamp(p.x, 40 - el.getBoundingClientRect().width, innerWidth - 40) / z}px`;
+      el.style.top = `${clamp(p.y, 40, innerHeight - 24) / z}px`;
+    } else el.style.left = el.style.top = '';
+  });
+  const tools = $('barTools');
+  tools.querySelector('#lockBar').textContent = hudLayout.locked ? 'Unlock' : 'Lock';
+  tools.querySelector('#dockBar').hidden = !hudLayout.floating;
+  tools.querySelector('#barAlpha').value = hudLayout.alpha;
+  // the little toolbar rides on the top edge of the bar, or sits low on the left when the windows float
+  const top = hudLayout.floating ? innerHeight - 30 : $('bar').getBoundingClientRect().top - 24;
+  tools.style.top = `${Math.max(40, top)}px`;
+  BAR_PANELS.forEach((id, i) => {
+    const grip = document.querySelector(`.grip[data-i="${i}"]`), r = $(id).getBoundingClientRect();
+    grip.style.left = `${r.left + 4}px`; grip.style.top = `${r.top + 4}px`;
+  });
+}
+function wireLayout() {
+  const tools = $('barTools');
+  tools.querySelector('#lockBar').onclick = () => { hudLayout.locked = !hudLayout.locked; saveLayout(); };
+  tools.querySelector('#dockBar').onclick = () => { hudLayout.floating = false; hudLayout.pos = [null, null, null]; saveLayout(); };
+  tools.querySelector('#barAlpha').oninput = (e) => { hudLayout.alpha = +e.target.value; saveLayout(); };
+  // dragging the corner up or down makes every window larger or smaller
+  const grow = tools.querySelector('#growBar');
+  grow.onpointerdown = (e) => {
+    if (hudLayout.locked) return;
+    e.preventDefault(); grow.setPointerCapture(e.pointerId);
+    let y = e.clientY;
+    grow.onpointermove = (m) => { setMenuSize(store.get('menuSize', 1) - (m.clientY - y) / 220); y = m.clientY; };
+    grow.onpointerup = () => { grow.onpointermove = grow.onpointerup = null; };
+  };
+  document.querySelectorAll('.grip').forEach((grip) => {
+    grip.onpointerdown = (e) => {
+      if (hudLayout.locked) return;
+      e.preventDefault(); grip.setPointerCapture(e.pointerId);
+      const i = +grip.dataset.i;
+      // the first drag lifts every window off the bar, each from where it stood
+      if (!hudLayout.floating) {
+        hudLayout.pos = BAR_PANELS.map((id) => { const r = $(id).getBoundingClientRect(); return { x: r.left, y: r.top }; });
+        hudLayout.floating = true;
+        applyLayout();
+      }
+      let at = { x: e.clientX, y: e.clientY };
+      grip.onpointermove = (m) => {
+        const p = hudLayout.pos[i];
+        p.x += m.clientX - at.x; p.y += m.clientY - at.y; at = { x: m.clientX, y: m.clientY };
+        applyLayout();
+      };
+      grip.onpointerup = () => { grip.onpointermove = grip.onpointerup = null; saveLayout(); };
+    };
+  });
 }
 
 function applyMenuSize() {
@@ -296,6 +387,7 @@ function applyMenuSize() {
 
 function updateTopBar(fps) {
   applyMenuSize();
+  applyLayout();
   const sim = G.sim, me = sim.players[G.me], war = sim.mode === 'war';
   const chip = (label, value, cls) => `<span class="${cls}">${label} <b>${value}</b></span>`;
   const rate = (v, d = 0) => `<small>+${v.toFixed(d)}</small>`;
@@ -305,6 +397,7 @@ function updateTopBar(fps) {
       chip('Data', `${Math.floor(me.data)} ${rate(me.dataRate, 1)}`, 'data') + chip(favorName(), `${Math.floor(me.favor)} ${rate(me.favorRate, 1)}`, 'favor') +
       chip('Power', `${Math.round(me.draw)}/${Math.round(me.supply)}`, me.draw > me.supply ? 'low' : 'power');
   }
+  if (war && me.draw > me.supply && sim.time - (hud.lowToast ?? -99) > 30) { hud.lowToast = sim.time; toast('Low power: buildings and research slow down. Build a Reactor.', 4); }
   html += chip('Units', war ? `${me.units}/${sim.cap}` : me.units, 'units') + chip('', `${Math.floor(sim.time / 60)}:${String(Math.floor(sim.time % 60)).padStart(2, '0')}`, 'clock');
   setHtml('stats', html);
   $('fps').textContent = store.get('fps', true) ? `${fps.toFixed(0)} fps · ${sim.ships.length} units${G.net ? ` · ${G.net.ping} ms` : ''}` : '';
@@ -364,6 +457,7 @@ function drawOverlay(ov, overlay) {
     if (s.px_ === HIDDEN || s.px_ === undefined) continue;
     const def = s.def;
     const sel = G.selected.has(s.id);
+    if (s.id === G.inspect) continue;
     const max = def.hull + def.armor, hp = s.hull + s.armor;
     // bars for the selection, and for anything big or hurt enough to matter
     if (!sel && s.progress >= 1 && !(hp < max * 0.98 && (def.cls >= 1 || s.px_ > 9))) continue;
@@ -379,6 +473,29 @@ function drawOverlay(ov, overlay) {
     ov.fillRect(x, y, w * clamp(hp / max, 0, 1), 3);
     ov.fillStyle = '#cfe0ff';
     if (def.shield) ov.fillRect(x, y + 3, w * clamp(s.shield / def.shield, 0, 1), 1);
+  }
+  // whatever was clicked on gets a full readout: shield, armour and hull, with numbers
+  const foe = G.inspect && sim.byId.get(G.inspect);
+  if (foe && foe.alive && foe.px_ !== HIDDEN && foe.px_ !== undefined) {
+    const def = foe.def, p = project(foe.rx, foe.ry, foe.rz);
+    if (p) {
+      const w = clamp(def.radius * p.scale * 2, 90, 170), x = p.x - w / 2, y = p.y - Math.max(14, def.radius * p.scale * 0.9) - 34;
+      const bar = (row, value, most, color) => {
+        ov.fillStyle = 'rgba(0,0,0,.7)'; ov.fillRect(x - 1, y + row * 7 - 1, w + 2, 7);
+        ov.fillStyle = color; ov.fillRect(x, y + row * 7, w * clamp(value / (most || 1), 0, 1), 5);
+      };
+      ov.fillStyle = 'rgba(8,11,18,.82)'; ov.fillRect(x - 6, y - 22, w + 12, 60);
+      ov.strokeStyle = lookOf(foe.p).css; ov.lineWidth = 1; ov.strokeRect(x - 5.5, y - 21.5, w + 11, 59);
+      ov.font = '600 11px "Segoe UI", sans-serif'; ov.textBaseline = 'alphabetic';
+      ov.fillStyle = '#e6edf7'; ov.fillText(def.name, x, y - 8);
+      ov.fillStyle = '#8794ab'; ov.textAlign = 'right'; ov.fillText(`${Math.round(foe.hull + foe.armor + foe.shield)} / ${Math.round(def.hull + def.armor + def.shield)}`, x + w, y - 8); ov.textAlign = 'left';
+      const hullK = clamp(foe.hull / def.hull, 0, 1);
+      bar(0, foe.shield, def.shield, '#6fd8ff');
+      bar(1, foe.armor, def.armor, '#f0a83a');
+      bar(2, foe.hull, def.hull, hullK > 0.5 ? '#58f0a0' : hullK > 0.25 ? '#ffd35a' : '#ff5d4f');
+      ov.fillStyle = '#8794ab'; ov.font = '10px "Segoe UI", sans-serif';
+      ov.fillText(`${DATA.factions[G.setup.players[foe.p].faction].name} · ${G.setup.players[foe.p].name}`, x, y + 34);
+    }
   }
   if (mouse.box) {
     const x = Math.min(mouse.box.x, mouse.x), y = Math.min(mouse.box.y, mouse.y), w = Math.abs(mouse.x - mouse.box.x), h = Math.abs(mouse.y - mouse.box.y);

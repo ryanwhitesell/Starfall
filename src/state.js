@@ -17,7 +17,7 @@ const PLAYER_COLORS = [
 
 const G = {
   sim: null, me: 0, setup: null, renderer: null, fx: null,
-  selected: new Set(), groups: {}, commands: [], markers: [],
+  selected: new Set(), inspect: 0, groups: {}, commands: [], markers: [],
   started: false, paused: false, speed: 1, net: null,
   placing: null, aiming: false, warping: null, attackArmed: false, boxMode: false,
   touch: matchMedia('(pointer: coarse)').matches,

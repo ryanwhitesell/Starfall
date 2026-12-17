@@ -2,7 +2,7 @@
 use crate::meshes;
 use crate::data::*;
 use crate::game::Match;
-use crate::menu::{all_maps, panel, title, wide_button, AppAction, Screen};
+use crate::menu::{all_maps, arrange, panel, sort_bar, sort_mode, title, wide_button, AppAction, Screen, SortRow};
 use crate::meshes::{Builder, Mesh};
 use crate::render::Renderer;
 use crate::scene::{Camera, PLAYER_COLORS};
@@ -600,6 +600,12 @@ pub struct Editors {
     weapon_id: Option<String>,
     ship: Option<ShipSpec>,
     ship_id: Option<String>,
+    /// designs before each Random press, newest last, so a press can be taken back
+    design_history: Vec<Design>,
+    /// when the design on screen last changed; after 10 seconds it can be locked
+    design_since: std::time::Instant,
+    design_sig: String,
+    design_locked: bool,
     map: Option<Map>,
     map_tool: &'static str,
     symmetry: usize,
@@ -624,7 +630,7 @@ pub struct Editors {
 
 impl Editors {
     pub fn new(data: Rc<Data>, store: Store) -> Editors {
-        Editors { data, store, weapon: None, weapon_id: None, ship: None, ship_id: None, map: None, map_tool: "alloy", symmetry: 2, galaxy: None, galaxy_pick: 0, galaxy_mode: "move", dragging: None, share: String::new(), preview: None, framed: None, spin: true, rebuild: None, range: None, dps: String::new(), invading: None, bonus: 0.0 }
+        Editors { data, store, weapon: None, weapon_id: None, ship: None, ship_id: None, design_history: Vec::new(), design_since: std::time::Instant::now(), design_sig: String::new(), design_locked: false, map: None, map_tool: "alloy", symmetry: 2, galaxy: None, galaxy_pick: 0, galaxy_mode: "move", dragging: None, share: String::new(), preview: None, framed: None, spin: true, rebuild: None, range: None, dps: String::new(), invading: None, bonus: 0.0 }
     }
 
     fn custom(&self) -> Custom {
@@ -1009,7 +1015,11 @@ impl Editors {
                 }
             });
             ui.strong("Your weapons");
-            (load, remove) = Self::library(ui, lib.weapons.iter().map(|(k, v)| (k, v.name.as_str())), self.weapon_id.as_deref());
+            let rows = arrange(&self.store, "weapons", lib.weapons.iter().map(|(k, v)| SortRow { item: k, name: v.name.clone(), key: -weapon_points(v), text: String::new() }).collect());
+            if rows.len() > 1 {
+                sort_bar(ui, &self.store, "weapons", "Sort");
+            }
+            (load, remove) = Self::library(ui, rows.iter().map(|r| (r.item, r.name.as_str())), self.weapon_id.as_deref());
             import = Self::share_box(ui, &mut share, || serde_json::json!({ "weapon": w }).to_string());
         });
         self.share = share;
@@ -1059,6 +1069,9 @@ impl Editors {
         let mut lib = self.custom();
         let before = serde_json::to_string(&spec).unwrap_or_default();
         let (mut load, mut remove, mut save, mut import) = (None, None, false, None);
+        let mut history = std::mem::take(&mut self.design_history);
+        let mut locked = self.design_locked;
+        let ready = self.design_since.elapsed().as_secs_f32() >= 10.0;
         let mut share = std::mem::take(&mut self.share);
         Self::side(ctx, "ships", |ui| {
             title(ui, "Ship builder");
@@ -1083,8 +1096,28 @@ impl Editors {
             }
             ui.strong("Shape");
             let d = &mut spec.design;
-            if ui.button("Random shape").clicked() {
-                *d = random_design();
+            ui.horizontal(|ui| {
+                if ui.add_enabled(!locked, egui::Button::new("Random shape")).on_hover_text(if locked { "Unlock the shape first" } else { "A random design; Undo takes it back" }).clicked() {
+                    history.push(d.clone());
+                    if history.len() > 30 {
+                        history.remove(0);
+                    }
+                    *d = random_design();
+                }
+                if ui.add_enabled(!history.is_empty(), egui::Button::new(format!("Undo random ({})", history.len()))).clicked() {
+                    if let Some(old) = history.pop() {
+                        *d = old;
+                    }
+                }
+                let label = if locked { "Locked: unlock" } else { "Lock this shape" };
+                if ui.add_enabled(locked || ready, egui::Button::new(label).selected(locked)).on_hover_text("Stops Random replacing a shape you like").clicked() {
+                    locked = !locked;
+                }
+            });
+            if !locked && !ready {
+                ui.label(RichText::new("You can lock a shape once you have looked at it for 10 seconds.").small().weak());
+            } else if locked {
+                ui.label(RichText::new("Locked: Random cannot replace this shape. You can still adjust it.").small().weak());
             }
             let choose = |ui: &mut egui::Ui, label: &str, value: &mut String, list: &[&str]| {
                 egui::ComboBox::from_label(label).selected_text(value.clone()).show_ui(ui, |ui| {
@@ -1156,12 +1189,17 @@ impl Editors {
             ui.strong("Weapons");
             ui.add(egui::Slider::new(&mut spec.hardpoints, 0..=2).text("Extra gun mounts"));
             let ship = make_ship(&data, &spec, &lib.weapons);
-            let choices: Vec<(String, String)> = data
+            sort_bar(ui, &self.store, "mounts", "Order weapons by");
+            let by_power = sort_mode(&self.store, "mounts") == "power";
+            let choices: Vec<(String, String)> = arrange(&self.store, "mounts", data
                 .weapons
                 .iter()
                 .chain(lib.weapons.iter())
                 .filter(|(id, _)| !["pd_", "heavy_", "battery_"].iter().any(|p| id.starts_with(p)))
-                .map(|(id, w)| (id.clone(), format!("{}{} · {}", w.name, if id.starts_with("w_") { " (yours)" } else { "" }, weapon_points(w).round())))
+                .map(|(id, w)| SortRow { item: (id.clone(), format!("{}{} · {}", w.name, if id.starts_with("w_") { " (yours)" } else { "" }, weapon_points(w).round())), name: w.name.clone(), key: if by_power { -weapon_points(w) } else { 0.0 }, text: String::new() })
+                .collect())
+                .into_iter()
+                .map(|r| r.item)
                 .collect();
             spec.guns.resize(ship.weapons.len(), String::new());
             for (i, mount) in ship.weapons.iter().enumerate() {
@@ -1186,7 +1224,20 @@ impl Editors {
                 }
             });
             ui.strong("Your ships");
-            (load, remove) = Self::library(ui, lib.ships.iter().map(|(k, v)| (k, v.name.as_str())), self.ship_id.as_deref());
+            let mode = sort_mode(&self.store, "ships");
+            let rows = arrange(&self.store, "ships", lib.ships.iter().map(|(k, v)| {
+                let (key, text) = match mode {
+                    "class" => (ROLES.iter().position(|r| r.0 == v.role).unwrap_or(9) as f64, String::new()),
+                    "faction" => (0.0, v.faction.clone()),
+                    "cost" => (-v.cost.as_ref().map_or(0.0, |c| c.alloy), String::new()),
+                    _ => (0.0, String::new()),
+                };
+                SortRow { item: k, name: v.name.clone(), key, text }
+            }).collect());
+            if rows.len() > 1 {
+                sort_bar(ui, &self.store, "ships", "Sort");
+            }
+            (load, remove) = Self::library(ui, rows.iter().map(|r| (r.item, r.name.as_str())), self.ship_id.as_deref());
             import = Self::share_box(ui, &mut share, || serde_json::json!({ "ship": make_ship(&data, &spec, &lib.weapons), "weapons": lib.weapons }).to_string());
             ui.label(RichText::new("Saved ships appear in the build panel for that faction.").small().weak());
         });
@@ -1194,6 +1245,8 @@ impl Editors {
         if let Some(id) = load {
             spec = spec_of(&lib.ships[&id]);
             self.ship_id = Some(id);
+            history.clear();
+            locked = false;
         }
         if let Some(text) = import {
             let found = serde_json::from_str::<serde_json::Value>(&text).ok();
@@ -1204,6 +1257,8 @@ impl Editors {
                     self.store.set("custom", &lib);
                     spec = spec_of(&make_ship(&data, &spec_of(&ship), &lib.weapons));
                     self.ship_id = None;
+                    history.clear();
+                    locked = false;
                 }
                 None => self.share = "That text could not be read.".into(),
             }
@@ -1224,6 +1279,14 @@ impl Editors {
             }
         }
         let changed = serde_json::to_string(&spec).unwrap_or_default() != before;
+        // the clock for the lock starts again whenever the shape changes
+        let sig = serde_json::to_string(&spec.design).unwrap_or_default();
+        if sig != self.design_sig {
+            self.design_sig = sig;
+            self.design_since = std::time::Instant::now();
+        }
+        self.design_history = history;
+        self.design_locked = locked;
         self.ship = Some(spec);
         if changed {
             self.refresh(Preview::Ships, 0.2);
@@ -1379,7 +1442,12 @@ impl Editors {
                         }
                     });
                     ui.strong("Your maps");
-                    (load, remove) = Self::library(ui, saved.iter().map(|(k, v)| (k, v.name.as_str())), Some(map.id.as_str()));
+                    let mode = sort_mode(&self.store, "maps");
+                    let rows = arrange(&self.store, "maps", saved.iter().map(|(k, v)| SortRow { item: k, name: v.name.clone(), key: match mode { "size" => -v.size, "players" => -(v.starts.len() as f64), _ => 0.0 }, text: String::new() }).collect());
+                    if rows.len() > 1 {
+                        sort_bar(ui, &self.store, "maps", "Sort");
+                    }
+                    (load, remove) = Self::library(ui, rows.iter().map(|r| (r.item, r.name.as_str())), Some(map.id.as_str()));
                     ui.horizontal_wrapped(|ui| {
                         for (id, m) in &data.maps {
                             if ui.button(format!("Copy {}", m.name)).clicked() {
@@ -1507,13 +1575,16 @@ impl Editors {
                         }
                     }
                 });
+                let mode = sort_mode(&self.store, "galaxies");
+                let ordered = arrange(&self.store, "galaxies", galaxies.iter().map(|(id, v)| SortRow { item: id, name: v.name.clone(), key: if mode == "systems" { -(v.systems.len() as f64) } else { 0.0 }, text: String::new() }).collect());
                 egui::ComboBox::from_id_salt("which").selected_text(g.name.clone()).show_ui(ui, |ui| {
-                    for (id, v) in &galaxies {
-                        if ui.selectable_label(*id == g.id, &v.name).clicked() {
-                            restart = Some(id.clone());
+                    for row in &ordered {
+                        if ui.selectable_label(*row.item == g.id, &row.name).clicked() {
+                            restart = Some(row.item.clone());
                         }
                     }
                 });
+                sort_bar(ui, &self.store, "galaxies", "Order galaxies by");
                 if ui.button("Start over").clicked() {
                     restart = Some(if galaxies.contains_key(&g.id) { g.id.clone() } else { "default".into() });
                 }
@@ -1654,7 +1725,12 @@ impl Editors {
                         }
                     });
                     ui.strong("Your galaxies");
-                    (load, remove) = Self::library(ui, saved.iter().map(|(k, v)| (k, v.name.as_str())), Some(g.id.as_str()));
+                    let mode = sort_mode(&self.store, "galaxies");
+                    let rows = arrange(&self.store, "galaxies", saved.iter().map(|(k, v)| SortRow { item: k, name: v.name.clone(), key: if mode == "systems" { -(v.systems.len() as f64) } else { 0.0 }, text: String::new() }).collect());
+                    if rows.len() > 1 {
+                        sort_bar(ui, &self.store, "galaxies", "Sort");
+                    }
+                    (load, remove) = Self::library(ui, rows.iter().map(|r| (r.item, r.name.as_str())), Some(g.id.as_str()));
                     import = Self::share_box(ui, &mut share, || serde_json::json!({ "galaxy": g }).to_string());
                 });
             });

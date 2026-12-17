@@ -38,6 +38,8 @@ pub enum AppAction {
     MenuSize(i32),
     /// open the pause menu
     Pause,
+    /// the music moves on to its next piece
+    NextTrack,
     Exit,
 }
 
@@ -72,7 +74,7 @@ pub struct Draft {
 
 /// the match rules offered on the setup screen: label, the setting, choices, what follows the number
 type RuleField = fn(&mut Rules) -> &mut f64;
-const RULE_ROWS: [(&str, RuleField, &[f64], &str); 9] = [
+const RULE_ROWS: [(&str, RuleField, &[f64], &str); 10] = [
     ("Starting Alloy", |r| &mut r.alloy, &[0.0, 300.0, 600.0, 1000.0, 2000.0, 5000.0, 10000.0], ""),
     ("Starting Flux", |r| &mut r.flux, &[0.0, 150.0, 500.0, 1000.0, 2500.0, 5000.0], ""),
     ("Starting Data", |r| &mut r.data, &[0.0, 100.0, 500.0, 1000.0, 2500.0], ""),
@@ -82,8 +84,65 @@ const RULE_ROWS: [(&str, RuleField, &[f64], &str); 9] = [
     ("Research speed", |r| &mut r.research, &[50.0, 100.0, 150.0, 200.0, 300.0, 400.0], "%"),
     ("Starting squads", |r| &mut r.squads, &[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], ""),
     ("Starting upgrades", |r| &mut r.tier, &[0.0, 1.0, 2.0, 3.0], "tier"),
+    ("Build off allies", |r| &mut r.allies, &[1.0, 0.0], "toggle"),
 ];
 pub const BONUSES: [f64; 6] = [50.0, 75.0, 100.0, 125.0, 150.0, 200.0];
+
+// ---------------------------------------------------------------- sorting lists
+/// ways to order the lists: (mode, label); the first is the one used until a player chooses
+pub fn sort_modes(kind: &str) -> &'static [(&'static str, &'static str)] {
+    match kind {
+        "ships" => &[("name", "Name"), ("newest", "Newest first"), ("oldest", "Oldest first"), ("class", "Class"), ("faction", "Faction"), ("cost", "Cost, high first")],
+        "weapons" => &[("name", "Name"), ("newest", "Newest first"), ("oldest", "Oldest first"), ("power", "Power, high first")],
+        "maps" => &[("name", "Name"), ("newest", "Newest first"), ("oldest", "Oldest first"), ("size", "Size, large first"), ("players", "Players, most first")],
+        "galaxies" => &[("name", "Name"), ("newest", "Newest first"), ("oldest", "Oldest first"), ("systems", "Systems, most first")],
+        "pickmaps" => &[("name", "Name"), ("players", "Players, fewest first"), ("size", "Size, small first")],
+        "mounts" => &[("name", "Name"), ("power", "Power, high first")],
+        _ => &[("role", "Class"), ("name", "Name"), ("cost", "Cost, high first")],
+    }
+}
+
+pub fn sort_mode(store: &Store, kind: &str) -> &'static str {
+    let chosen: IndexMap<String, String> = store.get("sort").unwrap_or_default();
+    let modes = sort_modes(kind);
+    chosen.get(kind).and_then(|c| modes.iter().find(|m| m.0 == c)).unwrap_or(&modes[0]).0
+}
+
+/// the sort menu; the choice is remembered at once
+pub fn sort_bar(ui: &mut egui::Ui, store: &Store, kind: &str, label: &str) {
+    let modes = sort_modes(kind);
+    let now = sort_mode(store, kind);
+    ui.horizontal(|ui| {
+        ui.label(RichText::new(label).small().weak());
+        egui::ComboBox::from_id_salt(("sort", kind)).selected_text(modes.iter().find(|m| m.0 == now).map_or("", |m| m.1)).show_ui(ui, |ui| {
+            for &(mode, text) in modes {
+                if ui.selectable_label(now == mode, text).clicked() {
+                    let mut all: IndexMap<String, String> = store.get("sort").unwrap_or_default();
+                    all.insert(kind.to_string(), mode.to_string());
+                    store.set("sort", &all);
+                }
+            }
+        });
+    });
+}
+
+/// one thing to put in order: what it is called, and what each mode ranks it by (lowest first)
+pub struct SortRow<T> {
+    pub item: T,
+    pub name: String,
+    pub key: f64,
+    pub text: String,
+}
+
+/// the rows in the order the player chose; "newest" is the reverse of the order they were saved in
+pub fn arrange<T>(store: &Store, kind: &str, mut rows: Vec<SortRow<T>>) -> Vec<SortRow<T>> {
+    match sort_mode(store, kind) {
+        "newest" => rows.reverse(),
+        "oldest" => {}
+        _ => rows.sort_by(|a, b| a.key.partial_cmp(&b.key).unwrap_or(std::cmp::Ordering::Equal).then_with(|| a.text.cmp(&b.text)).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))),
+    }
+    rows
+}
 
 pub const CAPS: [(u32, &str); 4] = [(100, "100 (standard)"), (200, "200"), (300, "300"), (500, "500 (maximum)")];
 
@@ -259,6 +318,7 @@ impl Menu {
     /// what each side brings to a fleet battle, and how far its ships are upgraded
     fn fleet_builder(&self, ui: &mut egui::Ui, d: &mut Draft) {
         const TIERS: [&str; 4] = ["None", "Tier I", "Tier II", "Tier III"];
+        sort_bar(ui, &self.store, "fleet", "Order ships by");
         ui.horizontal(|ui| {
             ui.label("Starting upgrades");
             egui::ComboBox::from_id_salt("tier").selected_text(TIERS[d.tier.min(3) as usize]).show_ui(ui, |ui| {
@@ -299,6 +359,14 @@ impl Menu {
                 })
                 .collect();
             let total = cap - left;
+            // the counts above run in the order of the roster; only what is shown is put in the player's order
+            let price = |id: &String| custom.ships.get(id).or_else(|| data.ships.get(id)).and_then(|u| u.cost.as_ref()).map_or(0.0, |c| c.alloy);
+            let mut rows = rows;
+            match sort_mode(&self.store, "fleet") {
+                "name" => rows.sort_by_key(|r| r.1.to_lowercase()),
+                "cost" => rows.sort_by(|a, b| price(&b.0).partial_cmp(&price(&a.0)).unwrap_or(std::cmp::Ordering::Equal)),
+                _ => {}
+            }
             let color = &PLAYER_COLORS[slot.color.min(7)];
             let who = if slot.control == "human" { "Your fleet".to_string() } else { format!("{} fleet", color.name) };
             let note = if slot.fleet.is_empty() { "standard mix".to_string() } else if total > 0 { format!("your own mix, {total} of {cap} ships") } else { "empty: the standard mix will be used".to_string() };
@@ -321,7 +389,7 @@ impl Menu {
                 egui::Grid::new(("fleet-rows", i)).num_columns(5).spacing([8.0, 3.0]).show(ui, |ui| {
                     for (id, name, note, squads, ships, most, _) in &rows {
                         ui.label(format!("{name}  ({note})"));
-                        if ui.add_enabled(*squads > 0, egui::Button::new(" − ")).clicked() {
+                        if ui.add_enabled(*squads > 0, egui::Button::new(" - ")).clicked() {
                             slot.fleet.insert(id.clone(), squads - 1);
                         }
                         ui.strong(format!("{squads}"));
@@ -423,7 +491,11 @@ impl Menu {
         egui::CollapsingHeader::new(RichText::new(format!("Match rules  ·  {}", if changed { "changed" } else { "standard" })).strong()).id_salt("rules").default_open(true).show(ui, |ui| {
             egui::Grid::new("rules-grid").num_columns(4).spacing([14.0, 5.0]).show(ui, |ui| {
                 for (n, (label, field, choices, unit)) in RULE_ROWS.iter().enumerate() {
-                    let show = |v: f64| if *unit == "tier" { ["None", "Tier I", "Tier II", "Tier III"][(v as usize).min(3)].to_string() } else { format!("{v}{unit}") };
+                    let show = |v: f64| match *unit {
+                        "tier" => ["None", "Tier I", "Tier II", "Tier III"][(v as usize).min(3)].to_string(),
+                        "toggle" => if v >= 1.0 { "On" } else { "Off" }.to_string(),
+                        _ => format!("{v}{unit}"),
+                    };
                     let value = field(&mut d.rules);
                     ui.label(*label);
                     egui::ComboBox::from_id_salt(("rule", n)).selected_text(show(*value)).show_ui(ui, |ui| {
@@ -446,13 +518,17 @@ impl Menu {
         let mut new_map = None;
         ui.horizontal(|ui| {
             ui.label("Map");
+            let mode = sort_mode(&self.store, "pickmaps");
+            let rows = arrange(&self.store, "pickmaps", maps.iter().map(|(id, m)| SortRow { item: id, name: m.name.clone(), key: match mode { "players" => m.starts.len() as f64, "size" => m.size, _ => 0.0 }, text: String::new() }).collect());
             egui::ComboBox::from_id_salt("map").selected_text(maps.get(&d.map).map_or("", |m| &m.name)).show_ui(ui, |ui| {
-                for (id, m) in maps {
-                    if ui.selectable_label(d.map == *id, &m.name).clicked() {
+                for row in &rows {
+                    let id = row.item;
+                    if ui.selectable_label(d.map == *id, &row.name).clicked() {
                         new_map = Some(id.clone());
                     }
                 }
             });
+            sort_bar(ui, &self.store, "pickmaps", "Order maps by");
             ui.add_space(16.0);
             ui.label("Unit cap per player");
             egui::ComboBox::from_id_salt("cap").selected_text(CAPS.iter().find(|c| c.0 == d.cap).map_or("100", |c| c.1)).show_ui(ui, |ui| {
@@ -557,7 +633,7 @@ impl Menu {
         });
     }
 
-    pub fn pause(&mut self, ctx: &egui::Context, online: bool, volumes: &mut crate::sound::Volumes, actions: &mut Vec<AppAction>) {
+    pub fn pause(&mut self, ctx: &egui::Context, online: bool, volumes: &mut crate::sound::Volumes, playing: &str, actions: &mut Vec<AppAction>) {
         panel(ctx, "pause", 320.0, |ui| {
             title(ui, if online { "Menu" } else { "Paused" });
             ui.vertical_centered(|ui| {
@@ -573,6 +649,12 @@ impl Menu {
             });
             ui.add_space(8.0);
             crate::sound::sliders(ui, volumes, &self.store);
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(format!("Now playing: {playing}")).small().weak());
+                if ui.button("Next track").clicked() {
+                    actions.push(AppAction::NextTrack);
+                }
+            });
         });
     }
 }

@@ -180,7 +180,7 @@ $('tutorial').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tut]');
   if (b) { tutorialAction(b.dataset.tut); b.blur(); }
 });
-for (const id of ['side', 'research', 'alert', 'actions', 'top']) {
+for (const id of ['side', 'research', 'alert', 'actions', 'top', 'cards']) {
   $(id).addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
