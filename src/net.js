@@ -197,7 +197,17 @@ function createSession(isHost, name, address, room = null) {
         chatLine('Game', `${slots[at].name} joined`);
         shareLobby();
       } else if (peer.slot === null) return;
-      else if (m.t === 'pick' && !running && Object.hasOwn(DATA.factions, m.faction)) { Object.assign(net.lobby.slots[peer.slot], { faction: m.faction, sub: subKey(DATA, m.faction, m.sub) }); shareLobby(); }
+      else if (m.t === 'pick' && !running && Object.hasOwn(DATA.factions, m.faction)) {
+        const slots = net.lobby.slots, mine = slots[peer.slot];
+        Object.assign(mine, { faction: m.faction, sub: subKey(DATA, m.faction, m.sub) });
+        // a guest chooses their own colour; if someone has it, they trade
+        if (Number.isInteger(m.color) && PLAYER_COLORS[m.color] && m.color !== mine.color) {
+          const other = slots.find((s) => s !== mine && s.color === m.color);
+          if (other) other.color = mine.color;
+          mine.color = m.color;
+        }
+        shareLobby();
+      }
       else if (m.t === 'chat') {
         const text = cleanText(m.text);
         if (!text) return;
@@ -267,7 +277,7 @@ function createSession(isHost, name, address, room = null) {
     });
   };
 
-  net.pick = (faction, sub) => { if (net.peers[0]?.channel) sendJson(net.peers[0].channel, { t: 'pick', faction, sub }); };
+  net.pick = (faction, sub, color) => { if (net.peers[0]?.channel) sendJson(net.peers[0].channel, { t: 'pick', faction, sub, color }); };
 
   // ------------------------------------------------ both, during a match
   net.issue = (cmd) => {
@@ -489,17 +499,20 @@ screens.join = {
     const map = l.mapName || allMaps()[l.map]?.name || l.map;
     return `<h2>Lobby</h2><p>${esc(lobby.status)}</p>
       <p class="dim">Map: ${esc(map)} · ${esc(l.cap)} units per player</p>
-      <table class="slots">${l.slots.map((s, i) => `<tr><td style="color:${PLAYER_COLORS[s.color]?.css}">■</td><td>${esc(s.control === 'net' || s.control === 'human' ? s.name : s.control === 'ai' ? `AI ${s.level}` : s.control)}</td>
-        <td>${i === lobby.me ? `<select id="pick">${FACTION_IDS().map((f) => option(f, DATA.factions[f].name, s.faction)).join('')}</select> <select id="pickSub">${subOptions(s.faction, s.sub)}</select>` : DATA.factions[s.faction] ? `${DATA.factions[s.faction].name}<br><small>${esc(subOf(DATA, s.faction, s.sub).name)}</small>` : ''}</td><td>Team ${Number(s.team) + 1}</td></tr>`).join('')}</table>
+      <table class="slots">${l.slots.map((s, i) => `<tr><td style="color:${PLAYER_COLORS[s.color]?.css}">${i === lobby.me ? `<select id="pickColor" style="color:${PLAYER_COLORS[s.color]?.css}">${PLAYER_COLORS.map((c, k) => option(k, `■ ${c.name}`, s.color)).join('')}</select>` : '■'}</td><td>${esc(s.control === 'net' || s.control === 'human' ? s.name : s.control === 'ai' ? `AI ${s.level}` : s.control)}</td>
+        <td>${i === lobby.me ? `<select id="pick">${FACTION_IDS().map((f) => option(f, DATA.factions[f].name, s.faction)).join('')}</select> <select id="pickSub">${subOptions(s.faction, s.sub)}</select>` : DATA.factions[s.faction] ? `${DATA.factions[s.faction].name}<br><small>${esc(subOf(DATA, s.faction, s.sub).name)}</small>` : ''}</td><td>Team ${Number(s.team) + 1}</td><td class="dim">Start ${(s.place ?? i) + 1}</td></tr>`).join('')}</table>
       ${lobbyChat()}
       <button data-go="online">Leave</button>`;
   },
   wire(root) {
     lobby.onChange = () => { if (currentScreen === 'join') showScreen('join'); };
     const pick = root.querySelector('#pick');
-    if (pick) pick.onchange = () => lobby.pick(pick.value);
+    const color = () => +root.querySelector('#pickColor').value;
+    if (pick) pick.onchange = () => lobby.pick(pick.value, undefined, color());
     const pickSub = root.querySelector('#pickSub');
-    if (pickSub) pickSub.onchange = () => lobby.pick(pick.value, pickSub.value);
+    if (pickSub) pickSub.onchange = () => lobby.pick(pick.value, pickSub.value, color());
+    const pickColor = root.querySelector('#pickColor');
+    if (pickColor) pickColor.onchange = () => lobby.pick(pick.value, pickSub.value, color());
     if (root.querySelector('#lobbyForm')) wireLobbyChat(root);
   },
 };

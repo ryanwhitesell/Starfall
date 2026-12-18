@@ -224,6 +224,34 @@ fn repairs(data: &Rc<Data>, store: &Store, failures: &mut Vec<String>) {
 }
 
 /// teammates can build off each other's buildings, unless the rule is off
+/// selling returns half the cost, and the headquarters cannot be sold
+fn selling(data: &Rc<Data>, store: &Store, failures: &mut Vec<String>) {
+    use crate::sim::{Action, Command};
+    let mut d = draft(data, store, "selftest");
+    d.slots[0].control = "human".into();
+    d.slots[1].control = "human".into();
+    let mut sim = Sim::new(data.clone(), make_setup(data, store, &d, Mode::War));
+    let nexus = (0..sim.ships.len()).find(|&i| sim.ships[i].p == 0 && sim.ships[i].def.u.kind == "nexus").unwrap();
+    let (x, z, nid) = (sim.ships[nexus].x, sim.ships[nexus].z, sim.ships[nexus].id);
+    sim.players[0].alloy = 5000.0;
+    sim.players[0].flux = 2000.0;
+    sim.step(&[Command { p: 0, action: Action::Build { kind: "pdturret".into(), x: x + 60.0, z } }]);
+    for _ in 0..30 * 60 {
+        sim.step(&[]);
+    }
+    let Some(t) = (0..sim.ships.len()).find(|&i| sim.ships[i].alive && sim.ships[i].p == 0 && sim.ships[i].def.u.kind == "defence") else {
+        check(false, "a building was put up to be sold", failures);
+        return;
+    };
+    let (tid, cost) = (sim.ships[t].id, sim.ships[t].def.u.cost.unwrap_or_default());
+    let before = sim.players[0].alloy;
+    sim.step(&[Command { p: 1, action: Action::Sell { ids: vec![tid] } }]);
+    check(sim.get(tid).is_some_and(|i| sim.ships[i].alive), "only the owner can sell a building", failures);
+    sim.step(&[Command { p: 0, action: Action::Sell { ids: vec![tid, nid] } }]);
+    check(sim.get(tid).is_none_or(|i| !sim.ships[i].alive) && sim.get(nid).is_some_and(|i| sim.ships[i].alive), "a building is sold but the headquarters stays", failures);
+    check((sim.players[0].alloy - before - (cost.alloy * 0.5).floor()).abs() < 20.0, "selling returns half the cost", failures);
+}
+
 fn allies(data: &Rc<Data>, store: &Store, failures: &mut Vec<String>) {
     let mut d = draft(data, store, "selftest");
     d.slots[0].control = "human".into();
@@ -334,6 +362,73 @@ fn online(data: &Rc<Data>, store: &Store, failures: &mut Vec<String>) {
     check(!sims[0].players[me].alive, "a player who disconnects is removed from the match", failures);
 }
 
+/// a dedicated server: two players join, the match starts by itself, everyone stays in step, and a new lobby opens afterwards
+fn dedicated(data: &Rc<Data>, store: &Store, failures: &mut Vec<String>) {
+    use crate::server::{Config, Server};
+    let config = Config { bind: "127.0.0.1".into(), port: 17_888, map: "duel".into(), players: 2, min_players: 2, countdown: 1.0, reset_after: 1.0, log: String::new(), ..Config::default() };
+    let Ok(mut server) = Server::new(config, data.clone(), store.clone(), true) else { return check(false, "the dedicated server opens its lobby", failures) };
+    let menu = Menu { data: data.clone(), store: store.clone(), drafts: [None, None], warning: String::new() };
+    let mut guests = [Session::join("Ann", "127.0.0.1:17888"), Session::join("Bo", "127.0.0.1:17888")];
+    let mut starts: Vec<(Box<crate::sim::Setup>, usize)> = Vec::new();
+    let mut waited = 0;
+    while starts.len() < 2 && waited < 1500 {
+        server.tick(0.02);
+        for (k, g) in guests.iter_mut().enumerate() {
+            for e in g.poll(data, &menu) {
+                let NetEvent::Start { setup, me } = e;
+                starts.push((setup, me));
+                let _ = k;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(5));
+        waited += 1;
+    }
+    check(starts.len() == 2 && server.playing(), "the server starts the match once its players are in", failures);
+    if starts.len() < 2 {
+        return;
+    }
+    // the guests get places in the order they started; match each to its session by the place it was given
+    let mut order = [0usize, 1];
+    for (k, g) in guests.iter_mut().enumerate() {
+        g.loaded();
+        let _ = k;
+    }
+    let mut sims: Vec<Sim> = starts.iter().map(|(s, _)| Sim::new(data.clone(), (**s).clone())).collect();
+    let mut marks: [Vec<(u64, u32)>; 2] = Default::default();
+    for _ in 0..1500 {
+        server.tick(1.0 / 60.0);
+        for k in 0..2 {
+            let _ = guests[k].poll(data, &menu);
+            let (sim, mark) = (&mut sims[k], &mut marks[k]);
+            guests[k].advance(1.0 / 60.0, |commands, _| {
+                sim.step(commands);
+                if sim.tick % 90 == 0 {
+                    mark.push((sim.tick, sim.hash()));
+                }
+                sim.hash()
+            });
+        }
+        std::thread::sleep(Duration::from_millis(14));
+    }
+    order.sort_unstable();
+    let shared = marks[0].len().min(marks[1].len());
+    let same = marks[0].iter().zip(&marks[1]).all(|(a, b)| a == b);
+    let at = server.sim.as_ref().map_or(0, |s| s.tick);
+    check(shared >= 5 && same && at > 600, &format!("players and server stay in step ({shared} checkpoints, server at tick {at})"), failures);
+    // everyone leaves: the server notices and opens a fresh lobby
+    drop(guests);
+    let mut back = false;
+    for _ in 0..600 {
+        server.tick(0.02);
+        std::thread::sleep(Duration::from_millis(10));
+        if !server.playing() && server.session_open() {
+            back = true;
+            break;
+        }
+    }
+    check(back && server.matches == 1, "the server opens a new lobby when the players are gone", failures);
+}
+
 pub fn run() {
     let data = Rc::new(Data::load());
     let store = Store::open();
@@ -342,7 +437,9 @@ pub fn run() {
     custom(&data, &store, &mut failures);
     repairs(&data, &store, &mut failures);
     allies(&data, &store, &mut failures);
+    selling(&data, &store, &mut failures);
     online(&data, &store, &mut failures);
+    dedicated(&data, &store, &mut failures);
     let _: Option<Setup> = None;
     println!("{}", if failures.is_empty() { "all checks passed".to_string() } else { format!("{} failed", failures.len()) });
     std::process::exit(i32::from(!failures.is_empty()));

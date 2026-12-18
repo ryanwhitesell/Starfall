@@ -7,7 +7,7 @@ const BUILD_MENU = [
   ['pdturret', 'KeyC'], ['bastion', 'KeyB'], ['battery', 'KeyN'], ['pylon', 'Comma'], ['disruptor', 'Period'], ['market', 'Equal'],
 ];
 const UNIT_KEYS = ['KeyI', 'KeyO', 'KeyP', 'BracketLeft', 'BracketRight', 'Semicolon'];
-const MENU_TABS = [['ships', 'Ships'], ['buildings', 'Buildings'], ['defenses', 'Defenses'], ['powers', 'Powers']];
+const MENU_TABS = [['ships', 'Ships'], ['buildings', 'Buildings'], ['defenses', 'Defenses'], ['upgrades', 'Upgrades'], ['powers', 'Powers']];
 const MENU_SIZES = [0.8, 0.9, 1, 1.15, 1.3, 1.45, 1.6];
 // which part of the build menu is showing; selecting a yard switches to its ships and back again
 const buildMenu = { tab: 'buildings', yard: 0, before: null };
@@ -29,6 +29,31 @@ function selectedOwn(test) {
   return null;
 }
 const selectedYard = () => selectedOwn((s) => s.queue);
+// the buildings selected that could be sold, and what they would return
+function sellList() {
+  const ids = [...G.selected].filter((id) => { const s = G.sim.byId.get(id); return s && s.p === G.me && s.def.structure && s.progress >= 1 && s.def.kind !== 'nexus'; });
+  return { ids, quote: G.sim.sellQuote(ids, G.me) };
+}
+// the first press asks, the second (within a few seconds) sells
+function sellSelected() {
+  const { ids, quote } = sellList();
+  if (!ids.length) { toast('Select one of your buildings to sell it (the Command Nexus cannot be sold)', 2.5); return; }
+  const now = performance.now() / 1000, key = ids.join();
+  if (hud.sellArm && hud.sellArm.key === key && now < hud.sellArm.until) {
+    issue({ kind: 'sell', ids });
+    hud.sellArm = null;
+    G.selected = new Set();
+  } else {
+    hud.sellArm = { key, until: now + 4 };
+    toast(`Press again to sell ${quote.n} building${quote.n > 1 ? 's' : ''} for ${costText(quote)}`, 4);
+  }
+}
+const sellButton = () => {
+  const { ids, quote } = sellList();
+  if (!ids.length) return '';
+  const armed = hud.sellArm && hud.sellArm.key === ids.join() && performance.now() / 1000 < hud.sellArm.until;
+  return `<button data-act="sell" class="wide ${armed ? 'active' : ''}"><b>${armed ? 'Confirm: sell' : 'Sell'} ${quote.n > 1 ? `${quote.n} buildings` : ''}</b><em>Del</em><small>${costText(quote)} back (50%)</small></button>`;
+};
 const selectedSite = () => selectedOwn((s) => s.def.structure && s.progress < 1);
 
 // every unit this yard could ever build, faction units first then your own designs
@@ -127,6 +152,7 @@ function panelAction(act, arg) {
   else if (act === 'produce' && yard) issue({ kind: 'produce', id: yard.id, unit: arg });
   else if (act === 'unqueue' && yard) issue({ kind: 'unqueue', id: yard.id });
   else if (act === 'cancel' && site) issue({ kind: 'cancel', id: site.id });
+  else if (act === 'sell') sellSelected();
   else if (act === 'warp') startWarp(arg);
   else if (act === 'tab') { buildMenu.tab = arg; buildMenu.before = null; }
   else if (act === 'size') setMenuSize(store.get('menuSize', 1) + 0.1 * Number(arg));
@@ -149,7 +175,7 @@ function baseKey(code) {
   const yard = selectedYard();
   const slot = yard ? UNIT_KEYS.indexOf(code) : -1;
   if (slot >= 0) { const unit = yardUnits(yard)[slot]; if (unit) panelAction('produce', unit); return true; }
-  if (code === 'Delete' || code === 'Backspace') { panelAction(selectedSite() ? 'cancel' : 'unqueue'); return true; }
+  if (code === 'Delete' || code === 'Backspace') { const y = selectedYard(); panelAction(selectedSite() ? 'cancel' : y && y.queue.length ? 'unqueue' : sellList().ids.length ? 'sell' : 'unqueue'); return true; }
   if (code === 'KeyU') { panelAction('open'); return true; }
   if (code === 'KeyR') { panelAction('cast'); return true; }
   if (code === 'Digit0') { const next = G.sim.players[G.me].reserve[0]; if (next) startWarp(G.warping || next.type); return true; }
@@ -184,12 +210,15 @@ function updateBuildPanel() {
   const poor = (c) => me.alloy < (c.alloy || 0) || me.flux < (c.flux || 0) || me.favor < (c.favor || 0);
   const button = (act, arg, name, key, sub, off, title, active) =>
     `<button data-act="${act}" data-arg="${arg}" class="${off ? 'poor' : ''} ${active ? 'active' : ''}" title="${esc(title || '')}"><b>${esc(name)}</b><em>${key}</em><small>${sub}</small></button>`;
-  // a newly selected yard shows its ships; letting go of it goes back to where you were
+  // a newly selected yard shows its ships and any other building its upgrades; letting go goes back to where you were
   const yardId = yard && yard.progress >= 1 ? yard.id : 0;
-  if (yardId !== buildMenu.yard) {
-    if (yardId && !buildMenu.yard && buildMenu.tab !== 'ships') { buildMenu.before = buildMenu.tab; buildMenu.tab = 'ships'; }
-    else if (!yardId && buildMenu.before) { buildMenu.tab = buildMenu.before; buildMenu.before = null; }
-    buildMenu.yard = yardId;
+  const upgradable = [...G.selected].map((id) => sim.byId.get(id)).find((s) => s && s.p === G.me && s.def.structure && s.progress >= 1 && !s.queue);
+  const focusId = yardId || upgradable?.id || 0, focusTab = yardId ? 'ships' : 'upgrades';
+  if (focusId !== buildMenu.yard) {
+    if (focusId && !buildMenu.yard) { if (buildMenu.tab !== focusTab) { buildMenu.before = buildMenu.tab; buildMenu.tab = focusTab; } }
+    else if (focusId) buildMenu.tab = focusTab;
+    else if (buildMenu.before) { buildMenu.tab = buildMenu.before; buildMenu.before = null; }
+    buildMenu.yard = focusId;
   }
   let html = '';
   const waiting = new Map();
@@ -218,6 +247,26 @@ function updateBuildPanel() {
 
   if (buildMenu.tab === 'buildings') html += structures(false);
   else if (buildMenu.tab === 'defenses') html += structures(true);
+  else if (buildMenu.tab === 'upgrades') {
+    // what the selection could become: three tiers for each kind of thing selected
+    const types = [];
+    for (const id of G.selected) { const s = sim.byId.get(id); if (s && s.p === G.me && !types.includes(s.type)) types.push(s.type); }
+    types.sort((a, b) => !!sim.base[b].structure - !!sim.base[a].structure);
+    html += sellButton();
+    if (!types.length) html += '<small class="hint">Click one of your buildings or ships to see what it can be upgraded to. Upgrades are researched in a Laboratory and apply to every one of that kind.</small>';
+    else if (!sim.slots(G.me)) html += '<small class="hint error">Build a Laboratory to research upgrades.</small>';
+    for (const type of types.slice(0, 4)) {
+      const next = sim.nextResearch(G.me, type);
+      html += `<h3>${esc(sim.def(G.me, type).name)}</h3><div class="tiers">` + DATA.upgrades[type].map((tier, i) => {
+        const text = `${esc(tier.name)}<small>${esc(tier.text)}</small>`;
+        const running = me.projects.find((q) => q.type === type && q.level === i);
+        if (i < next.level) return `<div class="tier done">${text}</div>`;
+        if (running) return `<button class="tier" data-act="unresearch" data-arg="${type}">${text}<u data-project="${type}"></u></button>`;
+        if (i === next.level) return `<button class="tier ${next.reason ? 'poor' : ''}" data-act="research" data-arg="${type}" title="${esc(next.reason)}">${text}<small>${costText(next.cost)}${next.cost.time ? ` · ${next.cost.time}s` : ''}</small></button>`;
+        return `<div class="tier">${text}</div>`;
+      }).join('') + '</div>';
+    }
+  }
   else if (buildMenu.tab === 'powers') {
     const power = myPower(), rest = Math.max(0, Math.ceil(me.abilityReady - sim.time));
     html += `<button data-act="cast" class="wide ${rest || me.flux < power.flux ? 'poor' : ''} ${G.casting ? 'active' : ''}" title="${esc(power.text)}"><b>${power.name}</b><em>R</em><small>${rest ? `Ready in ${rest}s` : `${power.flux} Flux`}</small></button>`;
@@ -232,7 +281,7 @@ function updateBuildPanel() {
         '<button data-act="unqueue" class="wide"><b>Remove last</b><em>Del</em></button>';
     }
     html += `<small class="hint">${G.touch ? 'Tap the ground' : 'Right click'} to set the rally point.</small>` +
-      '<button data-act="deselect" class="wide"><b>Deselect yard</b><em>Esc</em></button>';
+      sellButton() + '<button data-act="deselect" class="wide"><b>Deselect yard</b><em>Esc</em></button>';
   } else {
     html += `<div class="grid">${allUnits().map((u) => {
       const at = yardFor(u);
@@ -246,6 +295,10 @@ function updateBuildPanel() {
   const scrolled = $('build').querySelector('.body')?.scrollTop;
   setHtml('build', `${head}<div class="body">${html}</div>`);
   if (scrolled) $('build').querySelector('.body').scrollTop = scrolled;
+  for (const q of me.projects) {
+    const fill = $('build').querySelector(`[data-project="${q.type}"]`);
+    if (fill) fill.style.width = `${(100 * q.work) / q.time}%`;
+  }
   const bar = $('progress');
   if (bar && yard && yard.queue.length) bar.style.width = `${(100 * yard.work) / sim.def(G.me, yard.queue[0].type).buildTime}%`;
 }
@@ -254,7 +307,7 @@ function updateResearch() {
   const panel = $('research'), sim = G.sim;
   if (panel.hidden || sim.mode !== 'war') { hud.cache.research = ''; return; }
   const me = sim.players[G.me], faction = myFaction();
-  const rows = [faction.doctrine, ...me.roster, ...Object.keys(DATA.structures)];
+  const rows = [...(faction.doctrine ? [faction.doctrine] : []), ...me.roster, ...Object.keys(DATA.structures)];
   const slots = sim.slots(G.me);
   let html = `<button data-act="close" class="x">Close</button><h3>Research &amp; upgrades</h3><small>${slots ? `${me.projects.length} of ${slots} laboratory slots in use. Choose a running project to cancel it.` : 'Build a Laboratory to research. Doctrines only need ' + faction.favor + '.'}</small>`;
   for (const type of rows) {
@@ -394,7 +447,7 @@ function updateTopBar(fps) {
   let html = '';
   if (war) {
     html += chip('Alloy', `${Math.floor(me.alloy)} ${rate(me.alloyRate)}`, 'alloy') + chip('Flux', `${Math.floor(me.flux)} ${rate(me.fluxRate, 1)}`, 'flux') +
-      chip('Data', `${Math.floor(me.data)} ${rate(me.dataRate, 1)}`, 'data') + chip(favorName(), `${Math.floor(me.favor)} ${rate(me.favorRate, 1)}`, 'favor') +
+      chip('Data', `${Math.floor(me.data)} ${rate(me.dataRate, 1)}`, 'data') + (myFaction().favor ? chip(favorName(), `${Math.floor(me.favor)} ${rate(me.favorRate, 1)}`, 'favor') : '') +
       chip('Power', `${Math.round(me.draw)}/${Math.round(me.supply)}`, me.draw > me.supply ? 'low' : 'power');
   }
   if (war && me.draw > me.supply && sim.time - (hud.lowToast ?? -99) > 30) { hud.lowToast = sim.time; toast('Low power: buildings and research slow down. Build a Reactor.', 4); }
@@ -460,7 +513,7 @@ function drawOverlay(ov, overlay) {
     if (s.id === G.inspect) continue;
     const max = def.hull + def.armor, hp = s.hull + s.armor;
     // bars for the selection, and for anything big or hurt enough to matter
-    if (!sel && s.progress >= 1 && !(hp < max * 0.98 && (def.cls >= 1 || s.px_ > 9))) continue;
+    if (!sel && s.progress >= 1 && !s.repairing && !(hp < max * 0.98 && (def.cls >= 1 || s.px_ > 9))) continue;
     if (++drawn > 220) break;
     const p = project(s.rx, s.ry, s.rz);
     if (!p) continue;
@@ -473,6 +526,14 @@ function drawOverlay(ov, overlay) {
     ov.fillRect(x, y, w * clamp(hp / max, 0, 1), 3);
     ov.fillStyle = '#cfe0ff';
     if (def.shield) ov.fillRect(x, y + 3, w * clamp(s.shield / def.shield, 0, 1), 1);
+    // how much of the hull and armour is back while a repair is under way
+    if (s.repairing && s.progress >= 1) {
+      const waiting = sim.time - s.lastHit <= REPAIR.quiet;
+      ov.font = '600 10px system-ui, sans-serif'; ov.textAlign = 'center';
+      ov.fillStyle = 'rgba(0,0,0,.7)'; ov.fillText(`${waiting ? 'Repair waits' : 'Repairing'} ${Math.floor(100 * clamp(hp / max, 0, 1))}%`, x + w / 2 + 1, y - 3);
+      ov.fillStyle = waiting ? '#ffd27a' : '#7dffb0'; ov.fillText(`${waiting ? 'Repair waits' : 'Repairing'} ${Math.floor(100 * clamp(hp / max, 0, 1))}%`, x + w / 2, y - 4);
+      ov.textAlign = 'left';
+    }
   }
   // whatever was clicked on gets a full readout: shield, armour and hull, with numbers
   const foe = G.inspect && sim.byId.get(G.inspect);
@@ -505,23 +566,30 @@ function drawOverlay(ov, overlay) {
   overlay.style.cursor = G.attackArmed || G.placing || G.aiming || G.casting || G.warping ? 'crosshair' : 'default';
 }
 
+// the minimap is turned so that your own base is at the bottom, as the camera starts out
+function miniTurn() {
+  const a = G.sim.facing(G.me);
+  return { c: Math.cos(a), s: Math.sin(a) };
+}
 function drawMini(mini, mc) {
-  const sim = G.sim, size = sim.size, w = mini.width, to = (v) => ((v + size) / (2 * size)) * w;
+  const sim = G.sim, size = sim.size, w = mini.width, { c, s } = miniTurn();
+  const to = (x, z) => [((-x * s + z * c) / size + 1) * 0.5 * w, (1 - (x * c + z * s) / size) * 0.5 * w];
   mc.clearRect(0, 0, w, w);
   for (const n of sim.nodes) {
     mc.fillStyle = n.kind === 'alloy' ? 'rgba(255,170,70,.65)' : 'rgba(180,110,255,.65)';
-    mc.beginPath(); mc.arc(to(n.x), to(n.z), 6, 0, TAU); mc.fill();
+    { const [x, y] = to(n.x, n.z); mc.beginPath(); mc.arc(x, y, 6, 0, TAU); mc.fill(); }
   }
   for (const o of sim.objectives) {
     mc.strokeStyle = o.owner >= 0 ? lookOf(o.owner).css : '#dde6f5';
     mc.lineWidth = 3;
-    mc.strokeRect(to(o.x) - 7, to(o.z) - 7, 14, 14);
+    { const [x, y] = to(o.x, o.z); mc.strokeRect(x - 7, y - 7, 14, 14); }
   }
   for (const s of sim.ships) {
     if (unseen(s)) continue;
     mc.fillStyle = G.selected.has(s.id) ? '#ffffff' : lookOf(s.p).css;
     const d = s.def.structure ? 8 : s.def.cls === 2 ? 6 : s.def.cls === 1 ? 3.5 : 2.5;
-    mc.fillRect(to(s.x) - d / 2, to(s.z) - d / 2, d, d);
+    const [x, y] = to(s.x, s.z);
+    mc.fillRect(x - d / 2, y - d / 2, d, d);
   }
   // camera footprint
   mc.strokeStyle = 'rgba(255,255,255,.55)';
@@ -529,7 +597,7 @@ function drawMini(mini, mc) {
   mc.beginPath();
   [[0, 0], [innerWidth, 0], [innerWidth, view.screenH], [0, view.screenH]].forEach(([x, y], i) => {
     const g = groundAt(x, y) || { x: cam.x + view.f[0] * 900, z: cam.z + view.f[2] * 900 };
-    mc[i ? 'lineTo' : 'moveTo'](to(g.x), to(g.z));
+    mc[i ? 'lineTo' : 'moveTo'](...to(g.x, g.z));
   });
   mc.closePath();
   mc.stroke();

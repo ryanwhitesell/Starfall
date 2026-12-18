@@ -121,7 +121,7 @@ fn overlay(ctx: &egui::Context, m: &Match, input: &HudInput) {
         let max = def.u.hull + def.u.armor;
         let hp = s.hull + s.armor;
         // bars for the selection, and for anything big or hurt enough to matter
-        if !selected && s.progress >= 1.0 && !(hp < max * 0.98 && (def.cls >= 1 || at.px > 9.0)) {
+        if !selected && s.progress >= 1.0 && !s.repairing && !(hp < max * 0.98 && (def.cls >= 1 || at.px > 9.0)) {
             continue;
         }
         drawn += 1;
@@ -140,6 +140,15 @@ fn overlay(ctx: &egui::Context, m: &Match, input: &HudInput) {
         bar(x, y, w * (hp / max).clamp(0.0, 1.0) as f32, 3.0, color32(m.looks[s.p].css));
         if def.u.shield != 0.0 {
             bar(x, y + 3.0, w * (s.shield / def.u.shield).clamp(0.0, 1.0) as f32, 1.0, Color32::from_rgb(207, 224, 255));
+        }
+        // how much of the hull and armour is back while a repair is under way
+        if s.repairing && s.progress >= 1.0 {
+            let waiting = m.sim.time - s.last_hit <= 3.0;
+            let text = format!("{} {}%", if waiting { "Repair waits" } else { "Repairing" }, (100.0 * (hp / max).clamp(0.0, 1.0)).floor());
+            let font = egui::FontId::proportional(10.0);
+            let c = pos2(x + w / 2.0, y - 4.0);
+            painter.text(c + vec2(1.0, 1.0), Align2::CENTER_BOTTOM, &text, font.clone(), Color32::from_black_alpha(180));
+            painter.text(c, Align2::CENTER_BOTTOM, &text, font, if waiting { Color32::from_rgb(255, 210, 122) } else { Color32::from_rgb(125, 255, 176) });
         }
     }
     // whatever was clicked on gets a full readout: shield, armour and hull, with numbers
@@ -208,6 +217,36 @@ fn status(ctx: &egui::Context, m: &Match, input: &HudInput) {
     painter.text(at, Align2::CENTER_CENTER, &text, FontId::proportional(15.0), Color32::from_rgb(255, 210, 122));
 }
 
+/// the three upgrade tiers of one kind of ship or building, as buttons: done, running, next, or out of reach
+fn tier_cells(ui: &mut egui::Ui, m: &mut Match, key: &str, cell: f32, favor: &str) {
+    let me = m.me;
+    let (level, cost, time, reason) = m.sim.next_research(me, key);
+    let tiers = m.sim.data.upgrades.get(key).cloned().unwrap_or_default();
+    for (i, tier) in tiers.iter().enumerate() {
+        let running = m.sim.players[me].projects.iter().find(|q| q.key == key && q.level == i).map(|q| q.work / q.time);
+        let done = i < m.sim.players[me].levels.get(key).copied().unwrap_or(0);
+        let text = format!("{}\n{}", tier.name, tier.text);
+        if done {
+            ui.add_sized([cell, 34.0], egui::Button::new(RichText::new(text).small().color(Color32::from_rgb(201, 255, 228))).fill(Color32::from_rgb(18, 64, 47)));
+        } else if let Some(progress) = running {
+            let b = egui::Button::new(RichText::new(format!("{text}  ({:.0}%)", progress * 100.0)).small()).fill(Color32::from_rgb(15, 69, 96));
+            if ui.add_sized([cell, 34.0], b).clicked() {
+                m.issue(Action::Unresearch { key: key.to_string() });
+            }
+        } else if i == level {
+            let extra = if time > 0.0 { format!(" · {time}s") } else { String::new() };
+            let b = egui::Button::new(RichText::new(format!("{text}\n{}{extra}", cost_text(&cost, favor))).small()).fill(if reason.is_empty() { Color32::from_rgb(15, 69, 96) } else { Color32::from_rgb(22, 34, 52) });
+            let r = ui.add_sized([cell, 34.0], b);
+            let r = if reason.is_empty() { r } else { r.on_hover_text(&reason) };
+            if r.clicked() {
+                m.issue(Action::Research { key: key.to_string() });
+            }
+        } else {
+            ui.add_sized([cell, 34.0], egui::Label::new(RichText::new(text).small().weak()));
+        }
+    }
+}
+
 fn research(ctx: &egui::Context, m: &mut Match, size: f32) {
     if !m.research_open || !m.sim.war {
         return;
@@ -215,7 +254,7 @@ fn research(ctx: &egui::Context, m: &mut Match, size: f32) {
     let me = m.me;
     let faction = m.sim.data.factions[&m.sim.players[me].faction].clone();
     let roster = m.sim.players[me].roster.clone();
-    let mut rows: Vec<String> = vec![faction.doctrine.clone()];
+    let mut rows: Vec<String> = if faction.doctrine.is_empty() { Vec::new() } else { vec![faction.doctrine.clone()] };
     rows.extend(roster.iter().map(|&t| m.sim.base[t].id.clone()));
     rows.extend(m.sim.data.structures.keys().cloned());
     let slots = m.sim.slots(me);
@@ -238,31 +277,7 @@ fn research(ctx: &egui::Context, m: &mut Match, size: f32) {
                     let doctrine = key.starts_with("doctrine_");
                     let label = if doctrine { format!("{} doctrine", faction.favor) } else { m.sim.def(me, m.sim.type_of[&key]).u.name.clone() };
                     ui.add_sized([120.0, 20.0], egui::Label::new(RichText::new(label).strong().size(12.5)));
-                    let (level, cost, time, reason) = m.sim.next_research(me, &key);
-                    let tiers = m.sim.data.upgrades.get(&key).cloned().unwrap_or_default();
-                    for (i, tier) in tiers.iter().enumerate() {
-                        let running = m.sim.players[me].projects.iter().find(|q| q.key == key && q.level == i).map(|q| q.work / q.time);
-                        let done = i < m.sim.players[me].levels.get(&key).copied().unwrap_or(0);
-                        let text = format!("{}\n{}", tier.name, tier.text);
-                        if done {
-                            ui.add_sized([cell, 34.0], egui::Button::new(RichText::new(text).small().color(Color32::from_rgb(201, 255, 228))).fill(Color32::from_rgb(18, 64, 47)));
-                        } else if let Some(progress) = running {
-                            let b = egui::Button::new(RichText::new(format!("{text}  ({:.0}%)", progress * 100.0)).small()).fill(Color32::from_rgb(15, 69, 96));
-                            if ui.add_sized([cell, 34.0], b).clicked() {
-                                m.issue(Action::Unresearch { key: key.clone() });
-                            }
-                        } else if i == level {
-                            let extra = if time > 0.0 { format!(" · {time}s") } else { String::new() };
-                            let b = egui::Button::new(RichText::new(format!("{text}\n{}{extra}", cost_text(&cost, &faction.favor))).small()).fill(if reason.is_empty() { Color32::from_rgb(15, 69, 96) } else { Color32::from_rgb(22, 34, 52) });
-                            let r = ui.add_sized([cell, 34.0], b);
-                            let r = if reason.is_empty() { r } else { r.on_hover_text(&reason) };
-                            if r.clicked() {
-                                m.issue(Action::Research { key: key.clone() });
-                            }
-                        } else {
-                            ui.add_sized([cell, 34.0], egui::Label::new(RichText::new(text).small().weak()));
-                        }
-                    }
+                    tier_cells(ui, m, &key, cell, &faction.favor);
                     ui.end_row();
                 }
             });
@@ -296,7 +311,9 @@ fn top_bar(ctx: &egui::Context, m: &Match, actions: &mut Vec<AppAction>) {
                     chip(ui, "ALLOY", format!("{}", me.alloy.floor()), rate(me.alloy_rate, 0), Color32::from_rgb(255, 180, 87));
                     chip(ui, "FLUX", format!("{}", me.flux.floor()), rate(me.flux_rate, 1), Color32::from_rgb(195, 150, 255));
                     chip(ui, "DATA", format!("{}", me.data.floor()), rate(me.data_rate, 1), Color32::from_rgb(127, 216, 255));
-                    chip(ui, &favor.to_uppercase(), format!("{}", me.favor.floor()), rate(me.favor_rate, 1), Color32::from_rgb(255, 224, 122));
+                    if !favor.is_empty() {
+                        chip(ui, &favor.to_uppercase(), format!("{}", me.favor.floor()), rate(me.favor_rate, 1), Color32::from_rgb(255, 224, 122));
+                    }
                     let low = me.draw > me.supply;
                     // short of power the chip flashes
                     let pulse = 0.65 + 0.35 * ((ctx.input(|i| i.time) * 6.0).sin() * 0.5 + 0.5) as f32;
@@ -499,23 +516,31 @@ fn build_card(ui: &mut egui::Ui, m: &mut Match, width: f32, height: f32, actions
     let strike_wait = (pl.strike_ready - m.sim.time).ceil().max(0.0);
     let yard = m.selected_yard().filter(|&y| m.sim.ships[y].progress >= 1.0);
     let site = m.selected_site();
-    // a newly selected yard shows its ships; letting go of it goes back to where you were
+    // a newly selected yard shows its ships and any other building its upgrades; letting go goes back to where you were
     let yard_id = yard.map(|y| m.sim.ships[y].id);
-    if yard_id != m.tab_yard {
-        if yard_id.is_some() && m.tab_yard.is_none() && m.tab != BuildTab::Ships {
-            m.tab_before = Some(m.tab);
-            m.tab = BuildTab::Ships;
-        } else if yard_id.is_none() {
-            if let Some(before) = m.tab_before.take() {
-                m.tab = before;
+    let upgradable = m.selected_upgradable().map(|i| m.sim.ships[i].id);
+    let (focus_id, target) = if yard_id.is_some() { (yard_id, BuildTab::Ships) } else { (upgradable, BuildTab::Upgrades) };
+    if focus_id != m.tab_yard {
+        match (focus_id, m.tab_yard) {
+            (Some(_), None) => {
+                if m.tab != target {
+                    m.tab_before = Some(m.tab);
+                    m.tab = target;
+                }
+            }
+            (Some(_), Some(_)) => m.tab = target,
+            (None, _) => {
+                if let Some(before) = m.tab_before.take() {
+                    m.tab = before;
+                }
             }
         }
-        m.tab_yard = yard_id;
+        m.tab_yard = focus_id;
     }
     ui.spacing_mut().item_spacing = vec2(3.0, 3.0);
     ui.horizontal(|ui| {
-        let tab_width = (width - 82.0 - 2.0 * 27.0 - 18.0) / 4.0;
-        for (tab, label) in [(BuildTab::Ships, "SHIPS"), (BuildTab::Buildings, "BUILDINGS"), (BuildTab::Defenses, "DEFENSES"), (BuildTab::Powers, "POWERS")] {
+        let tab_width = (width - 82.0 - 2.0 * 27.0 - 22.0) / 5.0;
+        for (tab, label) in [(BuildTab::Ships, "SHIPS"), (BuildTab::Buildings, "BUILDINGS"), (BuildTab::Defenses, "DEFENSES"), (BuildTab::Upgrades, "UPGRADES"), (BuildTab::Powers, "POWERS")] {
             if ui.add_sized([tab_width, 24.0], egui::Button::new(RichText::new(label).size(11.0).strong()).selected(m.tab == tab)).clicked() {
                 m.tab = tab;
                 m.tab_before = None;
@@ -584,6 +609,21 @@ fn build_card(ui: &mut egui::Ui, m: &mut Match, width: f32, height: f32, actions
                     }
                 });
             }
+            BuildTab::Upgrades => {
+                let types = m.selected_types();
+                sell_button(ui, m, full);
+                if types.is_empty() {
+                    ui.label(RichText::new("Click one of your buildings or ships to see what it can be upgraded to. Upgrades are researched in a Laboratory and apply to every one of that kind.").small().color(DIM));
+                } else if m.sim.slots(me) == 0 {
+                    ui.label(RichText::new("Build a Laboratory to research upgrades.").small().color(Color32::from_rgb(255, 154, 154)));
+                }
+                let third = (full - 6.0) / 3.0;
+                for ty in types.into_iter().take(4) {
+                    let key = m.sim.base[ty].id.clone();
+                    ui.label(RichText::new(m.sim.def(me, ty).u.name.clone()).strong().size(12.5));
+                    ui.horizontal(|ui| tier_cells(ui, m, &key, third, &favor));
+                }
+            }
             BuildTab::Powers => {
                 let sub = if rest > 0.0 { format!("Ready in {rest}s") } else { format!("{} Flux", power.flux) };
                 if card_button(ui, &power.name, "R", &sub, rest > 0.0 || flux < power.flux, m.casting, full).on_hover_text(&power.text).clicked() {
@@ -607,6 +647,19 @@ fn build_card(ui: &mut egui::Ui, m: &mut Match, width: f32, height: f32, actions
 }
 
 /// every ship, built at whichever yard is free soonest
+/// the Sell button for whatever buildings are selected
+fn sell_button(ui: &mut egui::Ui, m: &mut Match, full: f32) {
+    let (ids, n, back) = m.sell_list();
+    if ids.is_empty() {
+        return;
+    }
+    let armed = m.sell_armed.as_ref().is_some_and(|(a, until)| *a == ids && m.now < *until);
+    let name = format!("{}{}", if armed { "Confirm: sell" } else { "Sell" }, if n > 1 { format!(" {n} buildings") } else { String::new() });
+    if card_button(ui, &name, "Del", &format!("{} back (50%)", Match::sell_text(back)), false, armed, full).clicked() {
+        m.sell_selected();
+    }
+}
+
 fn all_ships(ui: &mut egui::Ui, m: &mut Match, cell: f32, favor: &str, poor: &dyn Fn(&Cost) -> bool) {
     let me = m.me;
     let units = m.all_units();
@@ -679,6 +732,7 @@ fn yard_panel(ui: &mut egui::Ui, m: &mut Match, yard: usize, cell: f32, full: f3
         }
     }
     ui.label(RichText::new("Right click the ground to set the rally point.").small().color(DIM));
+    sell_button(ui, m, full);
     if card_button(ui, "Deselect yard", "Esc", "", false, false, full).clicked() {
         m.selected.clear();
     }
@@ -777,7 +831,12 @@ fn minimap(ui: &mut egui::Ui, m: &mut Match, cam: &mut Camera, side: f32, view: 
         painter.rect_filled(rect, 6.0, PANEL);
         let painter = painter.with_clip_rect(rect);
         let size = m.sim.size;
-        let to = |x: f64, z: f64| pos2(rect.min.x + ((x + size) / (2.0 * size)) as f32 * side, rect.min.y + ((z + size) / (2.0 * size)) as f32 * side);
+        // turned so that your own base is at the bottom, as the camera starts out
+        let (fs, fc) = m.sim.facing(m.me).sin_cos();
+        let to = |x: f64, z: f64| {
+            let (right, up) = ((-x * fs + z * fc) / size, (x * fc + z * fs) / size);
+            pos2(rect.min.x + ((right + 1.0) * 0.5) as f32 * side, rect.min.y + ((1.0 - up) * 0.5) as f32 * side)
+        };
         let k = side / 200.0;
         for n in &m.sim.nodes {
             painter.circle_filled(to(n.x, n.z), 3.0 * k, if n.gas { Color32::from_rgba_unmultiplied(180, 110, 255, 166) } else { Color32::from_rgba_unmultiplied(255, 170, 70, 166) });
@@ -806,8 +865,9 @@ fn minimap(ui: &mut egui::Ui, m: &mut Match, cam: &mut Camera, side: f32, view: 
             .collect();
         painter.add(egui::Shape::closed_line(corners, Stroke::new(1.0, Color32::from_white_alpha(140))));
         if let Some(p) = response.interact_pointer_pos() {
-            let x = ((p.x - rect.min.x) / side) as f64 * 2.0 * size - size;
-            let z = ((p.y - rect.min.y) / side) as f64 * 2.0 * size - size;
+            let right = (((p.x - rect.min.x) / side) as f64 * 2.0 - 1.0) * size;
+            let up = (1.0 - ((p.y - rect.min.y) / side) as f64 * 2.0) * size;
+            let (x, z) = (up * fc - right * fs, up * fs + right * fc);
             let order = response.clicked_by(egui::PointerButton::Secondary) || (m.attack_armed && response.clicked());
             if m.warping.is_some() {
                 if response.clicked_by(egui::PointerButton::Secondary) {

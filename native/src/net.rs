@@ -38,7 +38,7 @@ enum Msg {
     Hello { name: String, version: String },
     Refuse { why: String },
     Lobby { draft: Draft, map_name: String, you: usize },
-    Pick { faction: String, sub: String },
+    Pick { faction: String, sub: String, color: usize },
     Say { text: String },
     Chat { p: usize, text: String },
     Start { setup: Box<Setup>, you: usize },
@@ -46,6 +46,8 @@ enum Msg {
     Cmd { action: Action },
     Turn { n: u64, cmds: Vec<Command>, time: f64 },
     Ack { turn: u64, time: f64, hash: Option<u32> },
+    /// something the server wants every player to read
+    Notice { text: String },
 }
 
 struct Peer {
@@ -99,6 +101,9 @@ pub struct Session {
     calling: bool,
     /// what the host has typed to let a friend in
     invite: String,
+    /// a dedicated server has no player of its own, and keeps a log of what happens
+    pub dedicated: bool,
+    log: Vec<String>,
     // in-match state
     turn: u64,
     tick_in_turn: u32,
@@ -131,7 +136,7 @@ fn clean_action(mut a: Action) -> Action {
             c(x);
             c(z);
         }
-        Action::Attack { ids, .. } | Action::Stop { ids } | Action::Repair { ids, .. } => ids.truncate(700),
+        Action::Attack { ids, .. } | Action::Stop { ids } | Action::Repair { ids, .. } | Action::Sell { ids } => ids.truncate(700),
         Action::Build { x, z, .. } | Action::Strike { x, z } | Action::Ability { x, z } | Action::Warpin { x, z, .. } => {
             c(x);
             c(z);
@@ -153,6 +158,7 @@ fn clean_draft(data: &Data, mut d: Draft) -> Draft {
         s.team = s.team.clamp(0, 7);
         s.name = crate::editors::clean_text(&s.name).chars().take(18).collect();
     }
+    crate::menu::fix_slots(&mut d.slots);
     d
 }
 
@@ -197,6 +203,32 @@ impl Session {
         Ok(Session { host: true, name: clean_name(name), lobby: Some(d), endpoint: Some(endpoint), born: Some(Instant::now()), ..Session::default() })
     }
 
+    /// a host with no player of its own: it waits for guests, and `Server` decides when to start
+    pub fn host_dedicated(bind: &str, port: u16, name: &str, lobby: Draft) -> Result<Session, String> {
+        let endpoint = Endpoint::host(bind, port)?;
+        Ok(Session { host: true, dedicated: true, name: clean_name(name), lobby: Some(lobby), endpoint: Some(endpoint), born: Some(Instant::now()), ..Session::default() })
+    }
+
+    /// guests that have taken a place
+    pub fn joined(&self) -> usize {
+        self.peers.iter().filter(|p| p.slot.is_some()).count()
+    }
+    pub fn lobby_draft(&self) -> Option<Draft> {
+        self.lobby.clone()
+    }
+    pub fn take_log(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.log)
+    }
+    /// say something to everyone connected
+    pub fn notice(&mut self, text: &str) {
+        for peer in &self.peers {
+            if peer.slot.is_some() {
+                peer.send(&Msg::Notice { text: text.to_string() });
+            }
+        }
+        self.log.push(format!("Server: {text}"));
+    }
+
     pub fn join(name: &str, address: &str) -> Session {
         let base = Session { name: clean_name(name), born: Some(Instant::now()), ..Session::default() };
         match Endpoint::call(address, PORT) {
@@ -210,6 +242,9 @@ impl Session {
     }
 
     fn say(&mut self, who: &str, text: &str, color: Color32) {
+        if self.dedicated {
+            self.log.push(format!("{who}: {text}"));
+        }
         self.chat.push(ChatLine { who: who.into(), text: text.into(), color, at: Instant::now() });
         if self.chat.len() > 8 {
             self.chat.remove(0);
@@ -353,10 +388,20 @@ impl Session {
                 self.say("Game", &format!("{name} joined"), Color32::WHITE);
                 return true;
             }
-            Msg::Pick { faction, sub } if !self.running && data.factions.contains_key(&faction) => {
-                if let Some(s) = slot.and_then(|at| self.lobby.as_mut().and_then(|l| l.slots.get_mut(at))) {
-                    s.sub = data.sub_key(&faction, &sub);
-                    s.faction = faction;
+            Msg::Pick { faction, sub, color } if !self.running && data.factions.contains_key(&faction) => {
+                if let (Some(at), Some(l)) = (slot, self.lobby.as_mut()) {
+                    if let Some(s) = l.slots.get_mut(at) {
+                        s.sub = data.sub_key(&faction, &sub);
+                        s.faction = faction;
+                    }
+                    // a guest chooses their own colour; if someone has it, they trade
+                    if color < 8 && at < l.slots.len() && l.slots[at].color != color {
+                        let old = l.slots[at].color;
+                        if let Some(o) = l.slots.iter().position(|s| s.color == color) {
+                            l.slots[o].color = old;
+                        }
+                        l.slots[at].color = color;
+                    }
                     return true;
                 }
             }
@@ -410,6 +455,7 @@ impl Session {
                 let (name, color) = self.player(p.min(7));
                 self.say(&name, &crate::editors::clean_text(&text), color);
             }
+            Msg::Notice { text } => self.say("Server", &crate::editors::clean_text(&text), Color32::from_rgb(240, 168, 58)),
             Msg::Start { setup, you } => match clean_setup(data, *setup) {
                 Some(setup) if you < setup.players.len() => {
                     self.me = you;
@@ -617,7 +663,7 @@ pub fn screen(ctx: &egui::Context, session: &mut Option<Session>, form: &mut Onl
             });
             ui.label(RichText::new("Type the address the host gives you and press Join. If it does not connect within a few seconds, send the host your address, shown on the next screen, so they can let you in. No router settings are needed.").small().weak());
             ui.separator();
-            ui.strong("Browser players (starfall.html)");
+            crate::menu::section(ui, "Browser players (starfall.html)");
             if form.relay.is_none() {
                 ui.label("A web page cannot accept connections by itself. Start the relay here and browser players can join by your IP address.");
                 if ui.button("Start the browser relay").clicked() {
@@ -754,10 +800,20 @@ pub fn screen(ctx: &egui::Context, session: &mut Option<Session>, form: &mut Onl
             }
         } else if let Some(d) = &s.lobby {
             ui.label(RichText::new(format!("Map: {} · {} units per player", s.map_name, d.cap)).weak());
-            let mut pick = None;
-            egui::Grid::new("lobby").num_columns(4).spacing([12.0, 4.0]).show(ui, |ui| {
+            let mut pick: Option<(String, String, usize)> = None;
+            egui::Grid::new("lobby").num_columns(5).spacing([12.0, 4.0]).show(ui, |ui| {
                 for (i, slot) in d.slots.iter().enumerate() {
-                    ui.colored_label(color32(PLAYER_COLORS[slot.color].css), PLAYER_COLORS[slot.color].name);
+                    if i == s.me {
+                        egui::ComboBox::from_id_salt("pickcolor").selected_text(RichText::new(format!("■ {}", PLAYER_COLORS[slot.color].name)).color(color32(PLAYER_COLORS[slot.color].css))).show_ui(ui, |ui| {
+                            for (k, c) in PLAYER_COLORS.iter().enumerate() {
+                                if ui.selectable_label(slot.color == k, RichText::new(format!("■ {}", c.name)).color(color32(c.css))).clicked() {
+                                    pick = Some((slot.faction.clone(), data.sub_key(&slot.faction, &slot.sub), k));
+                                }
+                            }
+                        });
+                    } else {
+                        ui.colored_label(color32(PLAYER_COLORS[slot.color].css), PLAYER_COLORS[slot.color].name);
+                    }
                     ui.label(match slot.control.as_str() {
                         "net" | "human" => slot.name.clone(),
                         "ai" => format!("AI {}", slot.level),
@@ -769,14 +825,14 @@ pub fn screen(ctx: &egui::Context, session: &mut Option<Session>, form: &mut Onl
                             egui::ComboBox::from_id_salt("pick").selected_text(data.factions[&slot.faction].name.clone()).show_ui(ui, |ui| {
                                 for (id, f) in &data.factions {
                                     if ui.selectable_label(*id == slot.faction, &f.name).clicked() {
-                                        pick = Some((id.clone(), String::new()));
+                                        pick = Some((id.clone(), String::new(), slot.color));
                                     }
                                 }
                             });
                             egui::ComboBox::from_id_salt("picksub").selected_text(data.factions[&slot.faction].subs[&sub].name.clone()).show_ui(ui, |ui| {
                                 for (id, x) in &data.factions[&slot.faction].subs {
                                     if ui.selectable_label(*id == sub, &x.name).clicked() {
-                                        pick = Some((slot.faction.clone(), id.clone()));
+                                        pick = Some((slot.faction.clone(), id.clone(), slot.color));
                                     }
                                 }
                             });
@@ -784,12 +840,13 @@ pub fn screen(ctx: &egui::Context, session: &mut Option<Session>, form: &mut Onl
                     } else {
                         ui.label(format!("{} · {}", data.factions[&slot.faction].name, data.factions[&slot.faction].subs[&sub].name));
                     }
-                    ui.label(format!("Team {}", slot.team + 1));
+                    ui.label(format!("Team {} · Start {}", slot.team + 1, slot.place.unwrap_or(i) + 1));
                     ui.end_row();
                 }
             });
-            if let (Some((faction, sub)), Some(p)) = (pick, s.peers.first()) {
-                p.send(&Msg::Pick { faction, sub });
+            menu.start_chart(ui, d);
+            if let (Some((faction, sub, color)), Some(p)) = (pick, s.peers.first()) {
+                p.send(&Msg::Pick { faction, sub, color });
             }
         }
         if !s.status.is_empty() {

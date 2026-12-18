@@ -22,7 +22,7 @@ for unit_id, unit in units.items():
 for faction_id, faction in data['factions'].items():
     assert all(u in data['ships'] for u in faction['units']), f'{faction_id}: unknown unit'
     assert len(faction['subs']) == 3 and all(x['unit'] in data['ships'] for x in faction['subs'].values()), f'{faction_id}: sub-factions'
-    assert faction['doctrine'] in data['upgrades'], f'{faction_id}: no doctrine'
+    assert not faction['doctrine'] or faction['doctrine'] in data['upgrades'], f'{faction_id}: no doctrine'
 for map_id, m in data['maps'].items():
     assert len(m['starts']) >= 2, f'{map_id}: needs at least two starts'
 

@@ -194,12 +194,18 @@ const farName = (name) => farNames.get(name) || farNames.set(name, `${name}:far`
 const KIT_NEAR = ['', 'kit1', 'kit2', 'kit3'], KIT_FAR = KIT_NEAR.map((k) => `${k}:far`);
 // rings round units and buildings help find things while the view is moving; once it holds still they fade away
 const ringState = { x: 0, z: 0, dist: 0, yaw: 0, pitch: 0, at: 0 };
-let ringK = 1;
+let ringK = 1, ringSel = 0.45;
+// how the rings round things behave: 'auto' fades them when the view holds still, 'always' keeps them, 'selected' only shows them on what is selected, 'off' hides them all
+const ringMode = () => store.get('rings', 'auto');
 function updateRingFade(time) {
   const s = ringState;
   const moved = Math.abs(cam.x - s.x) + Math.abs(cam.z - s.z) + Math.abs(cam.dist - s.dist) * 0.3 + (Math.abs(cam.yaw - s.yaw) + Math.abs(cam.pitch - s.pitch)) * 40 > 0.12;
   if (moved) { s.x = cam.x; s.z = cam.z; s.dist = cam.dist; s.yaw = cam.yaw; s.pitch = cam.pitch; s.at = time; }
   ringK = clamp(1 - (time - s.at - 2.0) / 1.0, 0, 1);
+  const mode = ringMode();
+  if (mode === 'always') ringK = 1;
+  else if (mode === 'selected' || mode === 'off') ringK = 0;
+  ringSel = mode === 'off' ? 0 : Math.max(ringK, 0.45);
 }
 function buildScene(alpha, dt, time) {
   updateRingFade(time);
@@ -252,7 +258,18 @@ function buildScene(alpha, dt, time) {
       writeInstance(mesh, x, y, z, heading, 0, roll, def.scale || 1, hull, damage, accent, thrust);
       if (s.cloak && px > 3) fx.ring(x, y, z, def.radius * (1.1 + 0.15 * Math.sin(time * 4 + s.id)), [0.3, 0.8, 1.0], 0.5, 0.3);
       // a green pulse while a repair is under way
-      if (s.repairing && px > 3 && sim.time - s.lastHit > REPAIR.quiet) fx.ring(x, y, z, def.radius * (0.9 + 0.25 * ((time * 1.5 + s.id * 0.37) % 1)), [0.35, 1.0, 0.6], 0.4, 0.35);
+      if (s.repairing && px > 3 && sim.time - s.lastHit > REPAIR.quiet) {
+        const r = def.radius, g = [0.35, 1.0, 0.6];
+        fx.ring(x, y, z, r * (0.9 + 0.25 * ((time * 1.5 + s.id * 0.37) % 1)), g, 0.7, 0.5);
+        // green motes rise off the hull and a plus sign floats above it
+        for (let i = 0; i < 4; i++) {
+          const k = (time * 0.7 + i / 4 + s.id * 0.13) % 1, a = i * 1.57 + s.id;
+          fx.glow(x + Math.cos(a) * r * 0.6, y + k * r * 1.1, z + Math.sin(a) * r * 0.6, Math.max(1.2, r * 0.16), g, 2.4, 1 - k);
+        }
+        const top = y + r * 1.25 + Math.sin(time * 3 + s.id) * r * 0.08, arm = Math.max(2, r * 0.3), pulse = 0.65 + 0.35 * Math.sin(time * 5 + s.id);
+        fx.line(x - arm, top, z, x + arm, top, z, Math.max(0.8, r * 0.09), g, 2.2, pulse);
+        fx.line(x, top - arm, z, x, top + arm, z, Math.max(0.8, r * 0.09), g, 2.2, pulse);
+      }
       // upgrade tiers bolt parts onto the hull
       if (def.level && px > 8) {
         for (let k = 1; k <= def.level; k++) {
@@ -298,11 +315,11 @@ function buildScene(alpha, dt, time) {
         fx.particle({ x: x + c * off, y: y + 0.6, z: z + sn * off, vx: rand(-2, 2), vy: rand(1, 4), vz: rand(-2, 2), size: def.radius * 0.2, grow: def.radius * 0.26, life: rand(0.3, 0.8), color: [1.0, 0.3, 0.05], k: 1.6, kind: 4 });
       }
       // team markers: always for the selection, otherwise only where they help
-      if (isSel) fx.ring(x, y - 1.2, z, def.radius * 1.55, [0.4, 1.0, 0.6], 0.9, 0.6 * Math.max(ringK, 0.45));
+      if (isSel) fx.ring(x, y - 1.2, z, def.radius * 1.55, [0.4, 1.0, 0.6], 0.9, 0.6 * ringSel);
       else if (ringK > 0.02 && !busy && px > 5 && (!def.fighter || Q.level === 2)) fx.ring(x, y - 1.2, z, def.radius * 1.2, look.mark, 0.4, clamp((cam.dist - 60) / 300, 0.08, 0.5) * 0.55 * ringK);
       if (cam.dist > 250 && px > 3.5) fx.glow(x, y + 0.5, z, depth * (def.fighter ? 0.0032 : 0.005), look.mark, 0.8);
-      if (def.aura && px > 10) fx.ring(x, -3, z, def.aura.radius, def.aura.slow ? GAS : look.mark, 0.6, (isSel ? 0.3 : 0.1) * (isSel ? Math.max(ringK, 0.45) : ringK));
-      if (def.capture && isSel) fx.ring(x, -3, z, def.capture, look.mark, 0.6, 0.25 * Math.max(ringK, 0.45));
+      if (def.aura && px > 10) fx.ring(x, -3, z, def.aura.radius, def.aura.slow ? GAS : look.mark, 0.6, (isSel ? 0.3 : 0.1) * (isSel ? ringSel : ringK));
+      if (def.capture && isSel) fx.ring(x, -3, z, def.capture, look.mark, 0.6, 0.25 * ringSel);
     }
     if (s.shieldFlash > 0 && px > 4 && nShields < Q.shields) {
       const col = look.engine;
@@ -464,7 +481,7 @@ function drawStructure(s, time, dt, look, px) {
   const head = meshes.get(`${def.model}_head_${faction}${lean}`);
   if (head) writeInstance(head, x, y, z, s.heading, 0, 0, rise, tint, damage, look.accent, dark);
   if (def.kind === 'nexus') writeInstance(meshes.get(`nexusring_${faction}${lean}`), x, y + 11, z, time * 0.25, 0, 0, rise, look.hull, damage, look.accent, 1);
-  if (isSel) fx.ring(x, y - 1, z, def.radius * 1.3, [0.4, 1.0, 0.6], 0.9, 0.65 * Math.max(ringK, 0.45));
+  if (isSel) fx.ring(x, y - 1, z, def.radius * 1.3, [0.4, 1.0, 0.6], 0.9, 0.65 * ringSel);
   else if (ringK > 0.02) fx.ring(x, y - 1, z, def.radius * 1.3, look.mark, 0.4, 0.18 * ringK);
   if (!built) {
     // welding sparks and a progress ring
@@ -511,7 +528,7 @@ function drawStructure(s, time, dt, look, px) {
   if (def.aura) {
     // faint until the tower is selected
     const color = def.aura.slow ? GAS : look.mark;
-    const show = isSel ? 0.7 * Math.max(ringK, 0.45) : 0.25 * ringK;
+    const show = isSel ? 0.7 * ringSel : 0.25 * ringK;
     fx.ring(x, -3, z, def.aura.radius, color, 0.7, (0.22 + 0.08 * Math.sin(time * 2 + s.id)) * show);
     const t = (time * 0.35 + s.id * 0.37) % 1;
     fx.ring(x, -3, z, def.aura.radius * (def.aura.slow ? 1 - t : t) + 1, color, 0.8, 0.25 * Math.sin(t * Math.PI) * show);

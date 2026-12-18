@@ -133,6 +133,12 @@ pub fn update_camera(cam: &mut Camera, view: &mut View, renderer: &mut Renderer,
         fx.ring_at = time;
     }
     fx.ring_k = (1.0 - (time - fx.ring_at - 2.0) / 1.0).clamp(0.0, 1.0) as f32;
+    match fx.ring_mode {
+        1 => fx.ring_k = 1.0,
+        2 | 3 => fx.ring_k = 0.0,
+        _ => {}
+    }
+    fx.ring_sel = if fx.ring_mode == 3 { 0.0 } else { fx.ring_k.max(0.45) };
     cam.x = cam.x.clamp(-map_size, map_size);
     cam.z = cam.z.clamp(-map_size, map_size);
     let (s, c) = cam.yaw.sin_cos();
@@ -535,7 +541,21 @@ pub fn build(stage: &mut Stage, scenery: &Scenery, cache: &mut ModelCache, seen:
             }
             // a green pulse while a repair is under way
             if s.repairing && px > 3.0 && stage.sim.time - s.last_hit > 3.0 {
-                fx.ring(&mut renderer.sprites, pos, radius * (0.9 + 0.25 * ((t * 1.5 + s.id as f32 * 0.37) % 1.0)), [0.35, 1.0, 0.6], 0.4, 0.35);
+                let g = [0.35, 1.0, 0.6];
+                let id = s.id as f32;
+                fx.ring(&mut renderer.sprites, pos, radius * (0.9 + 0.25 * ((t * 1.5 + id * 0.37) % 1.0)), g, 0.7, 0.5);
+                // green motes rise off the hull and a plus sign floats above it
+                for i in 0..4 {
+                    let k = (t * 0.7 + i as f32 / 4.0 + id * 0.13) % 1.0;
+                    let a = i as f32 * 1.57 + id;
+                    fx.glow(&mut renderer.sprites, [x as f32 + a.cos() * radius * 0.6, y as f32 + k * radius * 1.1, z as f32 + a.sin() * radius * 0.6], (radius * 0.16).max(1.2), g, 2.4, 1.0 - k);
+                }
+                let top = y as f32 + radius * 1.25 + (t * 3.0 + id).sin() * radius * 0.08;
+                let arm = (radius * 0.3).max(2.0);
+                let pulse = 0.65 + 0.35 * (t * 5.0 + id).sin();
+                let width = (radius * 0.09).max(0.8);
+                fx.line(&mut renderer.sprites, [x as f32 - arm, top, z as f32], [x as f32 + arm, top, z as f32], width, g, 2.2, pulse);
+                fx.line(&mut renderer.sprites, [x as f32, top - arm, z as f32], [x as f32, top + arm, z as f32], width, g, 2.2, pulse);
             }
             // upgrade tiers bolt parts onto the hull
             if def.level > 0 && px > 8.0 {
@@ -591,8 +611,9 @@ pub fn build(stage: &mut Stage, scenery: &Scenery, cache: &mut ModelCache, seen:
             // team markers: always for the selection, otherwise only where they help
             let out = &mut renderer.sprites;
             let ring_k = fx.ring_k;
+    let ring_sel = fx.ring_sel;
             if selected {
-                fx.ring(out, v(x, y - 1.2, z), radius * 1.55, [0.4, 1.0, 0.6], 0.9, 0.6 * ring_k.max(0.45));
+                fx.ring(out, v(x, y - 1.2, z), radius * 1.55, [0.4, 1.0, 0.6], 0.9, 0.6 * ring_sel);
             } else if ring_k > 0.02 && !busy && px > 5.0 && (!def.u.fighter || quality.level == 2) {
                 fx.ring(out, v(x, y - 1.2, z), radius * 1.2, look.mark, 0.4, (((cam_dist - 60.0) / 300.0) as f32).clamp(0.08, 0.5) * 0.55 * ring_k);
             }
@@ -601,12 +622,12 @@ pub fn build(stage: &mut Stage, scenery: &Scenery, cache: &mut ModelCache, seen:
             }
             if let Some(aura) = def.u.aura {
                 if px > 10.0 {
-                    fx.ring(out, v(x, -3.0, z), aura.radius as f32, if aura.slow != 0.0 { GAS } else { look.mark }, 0.6, if selected { 0.3 * ring_k.max(0.45) } else { 0.1 * ring_k });
+                    fx.ring(out, v(x, -3.0, z), aura.radius as f32, if aura.slow != 0.0 { GAS } else { look.mark }, 0.6, if selected { 0.3 * ring_sel } else { 0.1 * ring_k });
                 }
             }
             if let Some(capture) = def.u.capture {
                 if selected {
-                    fx.ring(out, v(x, -3.0, z), capture as f32, look.mark, 0.6, 0.25 * ring_k.max(0.45));
+                    fx.ring(out, v(x, -3.0, z), capture as f32, look.mark, 0.6, 0.25 * ring_sel);
                 }
             }
         }
@@ -677,8 +698,9 @@ fn draw_structure(stage: &Stage, n: usize, cache: &mut ModelCache, view: &View, 
     }
     let out = &mut renderer.sprites;
     let ring_k = fx.ring_k;
+    let ring_sel = fx.ring_sel;
     if selected {
-        fx.ring(out, v(x, y - 1.0, z), radius * 1.3, [0.4, 1.0, 0.6], 0.9, 0.65 * ring_k.max(0.45));
+        fx.ring(out, v(x, y - 1.0, z), radius * 1.3, [0.4, 1.0, 0.6], 0.9, 0.65 * ring_sel);
     } else if ring_k > 0.02 {
         fx.ring(out, v(x, y - 1.0, z), radius * 1.3, look.mark, 0.4, 0.18 * ring_k);
     }
@@ -743,7 +765,7 @@ fn draw_structure(stage: &Stage, n: usize, cache: &mut ModelCache, view: &View, 
     if let Some(aura) = def.u.aura {
         // faint until the tower is selected
         let color = if aura.slow != 0.0 { GAS } else { look.mark };
-        let show = if selected { 0.7 * ring_k.max(0.45) } else { 0.25 * ring_k };
+        let show = if selected { 0.7 * ring_sel } else { 0.25 * ring_k };
         fx.ring(out, v(x, -3.0, z), aura.radius as f32, color, 0.7, (0.22 + 0.08 * (t * 2.0 + s.id as f32).sin()) * show);
         let k = (time * 0.35 + s.id as f64 * 0.37) % 1.0;
         fx.ring(out, v(x, -3.0, z), (aura.radius * if aura.slow != 0.0 { 1.0 - k } else { k } + 1.0) as f32, color, 0.8, 0.25 * (k as f32 * PI).sin() * show);

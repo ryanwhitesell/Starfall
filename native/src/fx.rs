@@ -115,6 +115,10 @@ pub struct Fx {
     pub shake: f32,
     /// how visible the rings round units and buildings are: they fade once the view holds still
     pub ring_k: f32,
+    /// how bright the rings round selected things are
+    pub ring_sel: f32,
+    /// 0 fade when the view holds still, 1 always, 2 only on what is selected, 3 none
+    pub ring_mode: u8,
     pub ring_seen: [f64; 5],
     pub ring_at: f64,
     /// the area worth simulating: x, z, radius
@@ -132,7 +136,7 @@ fn scaled(c: Color, k: f32, a: f32) -> [f32; 4] {
 
 impl Fx {
     pub fn new() -> Fx {
-        Fx { particles: Vec::new(), rings: Vec::new(), debris: Vec::new(), flashes: Vec::new(), booms: Vec::new(), hulks: Vec::new(), shake: 0.0, ring_k: 1.0, ring_seen: [0.0; 5], ring_at: 0.0, focus: (0.0, 0.0, 500.0), amount: 1.0, max_particles: 9000, max_debris: 500, max_sprites: 70000, rand: Jitter::new(12345.0) }
+        Fx { particles: Vec::new(), rings: Vec::new(), debris: Vec::new(), flashes: Vec::new(), booms: Vec::new(), hulks: Vec::new(), shake: 0.0, ring_k: 1.0, ring_sel: 0.45, ring_mode: 0, ring_seen: [0.0; 5], ring_at: 0.0, focus: (0.0, 0.0, 500.0), amount: 1.0, max_particles: 9000, max_debris: 500, max_sprites: 70000, rand: Jitter::new(12345.0) }
     }
     pub fn set_quality(&mut self, renderer: &Renderer) {
         self.amount = renderer.quality.particles;

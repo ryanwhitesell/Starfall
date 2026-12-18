@@ -65,14 +65,31 @@ const allMaps = () => ({ ...DATA.maps, ...store.get('maps', {}) });
 const customContent = () => store.get('custom', { ships: {}, weapons: {} });
 
 function defaultSlots(map, old) {
-  return map.starts.map((_, i) => old?.[i] || { control: i === 0 ? 'human' : 'ai', level: 'normal', faction: FACTION_IDS()[i % 3], team: i, color: i });
+  const slots = map.starts.map((_, i) => old?.[i] || { control: i === 0 ? 'human' : 'ai', level: 'normal', faction: FACTION_IDS()[i % 3], team: i, color: i });
+  // every player has their own start spot and colour; anything that does not fit the map goes back to the default
+  const n = slots.length;
+  if (new Set(slots.map((s) => s.place)).size !== n || slots.some((s) => !(s.place >= 0 && s.place < n))) slots.forEach((s, i) => { s.place = i; });
+  if (new Set(slots.map((s) => s.color)).size !== n || slots.some((s) => !PLAYER_COLORS[s.color])) slots.forEach((s, i) => { s.color = i; });
+  return slots;
+}
+
+// a small chart of where each player starts
+function startChart(d) {
+  const map = allMaps()[d.map], size = map.size || 1000;
+  const dots = d.slots.map((s, i) => {
+    const at = map.starts[s.place ?? i];
+    if (!at || s.control === 'closed') return '';
+    const x = 50 + (at.x / size) * 44, y = 50 + (at.z / size) * 44;
+    return `<circle cx="${x}" cy="${y}" r="5.5" fill="${PLAYER_COLORS[s.color].css}" stroke="#0b1020" stroke-width="1"/><text x="${x}" y="${y + 2.2}" font-size="6.5" text-anchor="middle" fill="#0b1020" font-weight="700">${i + 1}</text>`;
+  }).join('');
+  return `<svg class="startChart" viewBox="0 0 100 100" width="150" height="150"><rect x="1" y="1" width="98" height="98" rx="6" fill="#0d1424" stroke="#273247"/>${dots}</svg>`;
 }
 // the match rules offered on the setup screen: [setting, label, choices, what follows the number]
 const RULE_ROWS = [
   ['alloy', 'Starting Alloy', [0, 300, 600, 1000, 2000, 5000, 10000], ''], ['flux', 'Starting Flux', [0, 150, 500, 1000, 2500, 5000], ''], ['data', 'Starting Data', [0, 100, 500, 1000, 2500], ''],
   ['income', 'Income', [50, 75, 100, 150, 200, 300, 400], '%'], ['richness', 'Resource fields hold', [50, 100, 150, 200, 300, 400], '%'],
   ['build', 'Build speed', [50, 100, 150, 200, 300, 400], '%'], ['research', 'Research speed', [50, 100, 150, 200, 300, 400], '%'],
-  ['squads', 'Starting squads', [1, 2, 3, 4, 5, 6], ''], ['tier', 'Starting upgrades', [0, 1, 2, 3], 'tier'], ['allies', 'Build off allies', [1, 0], 'toggle'],
+  ['squads', 'Starting squads', [1, 2, 3, 4, 5, 6], ''], ['tier', 'Starting upgrades', [0, 1, 2, 3], 'tier'], ['allies', 'Build off allies', [1, 0], 'toggle'], ['short', 'Short game: destroying the headquarters wins', [0, 1], 'toggle'],
 ];
 // ways to order the lists: [mode, label]; the first is the one used until a player chooses
 const SORT_MODES = {
@@ -109,7 +126,7 @@ function sortEntries(kind, entries) {
     return name(a).localeCompare(name(b));
   });
 }
-const STANDARD_RULES = { alloy: 600, flux: 150, data: 0, income: 100, richness: 100, build: 100, research: 100, squads: 1, tier: 0, allies: 1 };
+const STANDARD_RULES = { alloy: 600, flux: 150, data: 0, income: 100, richness: 100, build: 100, research: 100, squads: 1, tier: 0, allies: 1, short: 0 };
 const BONUSES = [50, 75, 100, 125, 150, 200];
 const draft = (mode) => {
   const saved = store.get(`setup.${mode}`, null);
@@ -133,7 +150,8 @@ function slotRows(d, online) {
     const who = s.control === 'human' || s.control === 'net'
       ? `<b>${esc(s.name || (i === 0 ? 'You' : 'Player'))}</b>`
       : `<select data-slot="${i}" data-field="control">${controls.map(([v, l]) => option(v, l, value)).join('')}</select>`;
-    return `<tr><td style="color:${PLAYER_COLORS[s.color].css}">■ ${PLAYER_COLORS[s.color].name}</td><td>${who}</td>
+    return `<tr><td><select data-slot="${i}" data-field="color" style="color:${PLAYER_COLORS[s.color].css}" title="Colour">${PLAYER_COLORS.map((c, k) => option(k, `■ ${c.name}`, s.color)).join('')}</select></td><td>${who}</td>
+      <td><select data-slot="${i}" data-field="place" title="Where on the map this player starts">${d.slots.map((_, k) => option(k, `Start ${k + 1}`, s.place ?? i)).join('')}</select></td>
       <td><select data-slot="${i}" data-field="faction">${FACTION_IDS().map((f) => option(f, DATA.factions[f].name, s.faction)).join('')}</select></td>
       <td><select data-slot="${i}" data-field="sub">${subOptions(s.faction, s.sub)}</select></td>
       <td><select data-slot="${i}" data-field="team">${d.slots.map((_, t) => option(t, `Team ${t + 1}`, s.team)).join('')}</select></td>
@@ -149,7 +167,7 @@ function setupForm(d, online) {
       ${sortSelect('pickmaps', 'Order maps by')}
       <label>Unit cap per player <select data-field="cap">${CAPS.map(([v, l]) => option(v, l, d.cap)).join('')}</select></label>
     </div>
-    <table class="slots">${slotRows(d, online)}</table>${d.mode === 'fleet' ? '' : rulesForm(d)}`;
+    <div class="slotsRow"><table class="slots">${slotRows(d, online)}</table>${startChart(d)}</div>${d.mode === 'fleet' ? '' : rulesForm(d)}`;
 }
 
 // starting resources, speeds and so on; the details tag keeps its place while the screen redraws
@@ -177,6 +195,11 @@ function wireSetup(root, d, redraw, online) {
       const slot = d.slots[+el.dataset.slot];
       if (field === 'control') {
         if (el.value.startsWith('ai-')) { slot.control = 'ai'; slot.level = el.value.slice(3); } else slot.control = el.value;
+      } else if (field === 'color' || field === 'place') {
+        // colours and start spots are never shared: choosing one that is taken swaps with whoever has it
+        const other = d.slots.find((s) => s !== slot && s[field] === +el.value);
+        if (other) other[field] = slot[field];
+        slot[field] = +el.value;
       } else slot[field] = field === 'team' || field === 'bonus' ? +el.value : el.value;
     } else if (field === 'map') {
       const map = allMaps()[el.value], guests = online ? d.slots.map((s, i) => ({ ...s, at: i })).filter((s) => s.control === 'net') : [];
@@ -277,7 +300,7 @@ function makeSetup(d) {
   const custom = cleanCustom(customContent());
   d.mapName = map.name;
   return {
-    mode: d.mode === 'fleet' ? 'fleet' : 'war', map, cap: d.cap, fleetSize: d.cap,
+    mode: d.mode === 'fleet' ? 'fleet' : 'war', map: { ...map, starts: map.starts.map((_, i) => map.starts[d.slots[i].place ?? i]) }, cap: d.cap, fleetSize: d.cap,
     seed: (Math.random() * 1e9) | 0, custom, balance: cleanBalance(store.get('balance', null)), tier: d.mode === 'fleet' ? d.tier || 0 : 0,
     ...(d.mode === 'fleet' ? {} : { rules: { ...STANDARD_RULES, ...d.rules, bonus: map.starts.map((_, i) => d.slots[i].bonus || 100) } }),
     players: map.starts.map((_, i) => {
@@ -323,12 +346,32 @@ screens.skirmish = setupScreen('skirmish', 'Skirmish', 'Build a base, take objec
 screens.fleet = setupScreen('fleet', 'Fleet battle', 'No building: each side starts with a full fleet of the chosen size.');
 
 // ---------------------------------------------------------------- settings and pause
+// the mouse scheme and edge scrolling, shared by the settings and pause screens
+function mouseControls() {
+  const now = { scheme: 'classic', edge: false, ...store.get('mouse', {}) };
+  return `<div class="row"><label>Mouse controls <select id="mouseScheme">${MOUSE_SCHEMES.map(([v, l]) => option(v, l, now.scheme)).join('')}</select></label></div>
+    <p class="dim" id="mouseNote">${esc((MOUSE_SCHEMES.find((s) => s[0] === now.scheme) || MOUSE_SCHEMES[0])[2])}</p>
+    <div class="row"><label>Rings round ships and buildings <select id="ringMode">${RING_MODES.map(([v, l]) => option(v, l, store.get('rings', 'auto'))).join('')}</select></label></div>
+    <div class="row"><label><input type="checkbox" id="mouseEdge" ${now.edge ? 'checked' : ''}> Scroll the view when the mouse is at the edge of the screen</label></div>`;
+}
+const RING_MODES = [['auto', 'Fade when the view is still'], ['always', 'Always shown'], ['selected', 'Only on what is selected'], ['off', 'Hidden']];
+function wireMouse(root) {
+  root.querySelector('#ringMode').onchange = (e) => store.set('rings', e.target.value);
+  const save = (change) => store.set('mouse', { scheme: 'classic', edge: false, ...store.get('mouse', {}), ...change });
+  root.querySelector('#mouseScheme').onchange = (e) => {
+    save({ scheme: e.target.value });
+    root.querySelector('#mouseNote').textContent = MOUSE_SCHEMES.find((s) => s[0] === e.target.value)[2];
+  };
+  root.querySelector('#mouseEdge').onchange = (e) => save({ edge: e.target.checked });
+}
+
 screens.settings = {
   html: () => `
     <h2>Settings</h2>
     <div class="row"><label>Graphics <select id="quality">${[['auto', `Automatic (now: ${detectQuality()})`], ['low', 'Low: tablets and older machines'], ['medium', 'Medium'], ['high', 'High']]
       .map(([v, l]) => option(v, l, qualitySetting())).join('')}</select></label></div>
     <div class="volumes">${soundSliders()}</div>
+    ${mouseControls()}
     <div class="row"><label><input type="checkbox" id="showFps" ${store.get('fps', true) ? 'checked' : ''}> Show frame rate and unit count</label></div>
     <p class="dim">Changing graphics reloads the game.</p>
     <div class="row"><label>Balance file <input type="file" id="balanceFile" accept=".json,application/json"></label>
@@ -349,6 +392,7 @@ screens.settings = {
     };
     clear.onclick = () => { store.set('balance', null); clear.disabled = true; note.textContent = 'Balance file removed: standard values.'; };
     wireSliders(root);
+    wireMouse(root);
   },
 };
 
@@ -361,9 +405,11 @@ screens.pause = {
       <button id="resign">${G.net ? 'Leave the match' : 'Quit to main menu'}</button>
     </div>
     <div class="volumes">${soundSliders()}</div>
+    ${mouseControls()}
     <div class="row"><span class="dim">Now playing: ${esc(SOUND.playing() || 'a short rest')}</span><button id="nextTrack">Next track</button></div>`,
   wire(root) {
     wireSliders(root);
+    wireMouse(root);
     root.querySelector('#nextTrack').onclick = () => { SOUND.unlock(); SOUND.skip(); setTimeout(() => { if (currentScreen === 'pause') showScreen('pause'); }, 120); };
     root.querySelector('#resume').onclick = togglePause;
     const restart = root.querySelector('#restart');

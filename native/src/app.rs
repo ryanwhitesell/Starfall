@@ -33,6 +33,8 @@ struct Finger {
 #[derive(Default)]
 struct Pointer {
     pos: (f64, f64),
+    /// the mouse is over the window, which has the keyboard
+    inside: bool,
     /// left-button drag that may become a selection box
     drag: Option<(f64, f64)>,
     rotating: Option<(f64, f64)>,
@@ -53,6 +55,7 @@ struct Shell {
     /// where the command windows are and how they look
     layout: hud::HudLayout,
     layout_saved: hud::HudLayout,
+    mouse: menu::MouseSettings,
     egui_paint: egui_wgpu::Renderer,
     data: Rc<Data>,
     menu: Menu,
@@ -132,6 +135,7 @@ impl Shell {
         let mut renderer = Renderer::new(&gpu, quality);
         scene::load_meshes(&mut renderer, &data);
         let mut fx = Fx::new();
+        fx.ring_mode = menu::ring_mode(&store);
         fx.set_quality(&renderer);
         let mut rand = Rng::new(Instant::now().elapsed().as_nanos() as f64 + std::process::id() as f64);
         let game = Match::new(data.clone(), menu_setup(&data, &mut rand), Some(0), false);
@@ -140,7 +144,7 @@ impl Shell {
         let layout = store.get::<hud::HudLayout>("hudLayout").unwrap_or_else(|| hud::HudLayout { scale: store.get_or("menuSize", 1.0f32), ..Default::default() });
         let mut shell = Shell {
             menu: Menu { data: data.clone(), store: store.clone(), drafts: [None, None], warning: String::new() },
-            editors: Editors::new(data.clone(), store),
+            editors: Editors::new(data.clone(), store.clone()),
             updater: Updater::new(),
             times: Vec::new(),
             window,
@@ -148,6 +152,7 @@ impl Shell {
             renderer,
             egui,
             egui_input,
+            mouse: store.get_or("mouse", menu::MouseSettings::default()),
             layout: layout.clone(),
             layout_saved: layout,
             egui_paint,
@@ -474,7 +479,9 @@ impl Shell {
             if button == MouseButton::Middle {
                 self.pointer.rotating = None;
             }
-            if button != MouseButton::Left {
+            // the button that selects: the left, or the right when the buttons are swapped
+            let selecting = if self.mouse.scheme == "swapped" { MouseButton::Right } else { MouseButton::Left };
+            if button != selecting {
                 return;
             }
             let Some((ax, ay)) = self.pointer.drag.take() else { return };
@@ -490,6 +497,10 @@ impl Shell {
                     Some(i) => {
                         let id = self.game.sim.ships[i].id;
                         self.game.select(&[id], add);
+                    }
+                    // one button: a click that lands on the ground or an enemy orders what is selected
+                    None if self.mouse.scheme == "smart" && !add && !self.game.selected.is_empty() => {
+                        self.game.order_at(&self.view, &self.seen, self.touch, x, y, false);
                     }
                     // clicking an enemy looks at it (its health shows) and keeps what you have selected
                     None => {
@@ -519,7 +530,11 @@ impl Shell {
                     self.game.order_at(&self.view, &self.seen, self.touch, x, y, true);
                     return;
                 }
-                self.pointer.drag = Some((x, y));
+                if self.mouse.scheme == "swapped" {
+                    self.game.order_at(&self.view, &self.seen, self.touch, x, y, false);
+                } else {
+                    self.pointer.drag = Some((x, y));
+                }
             }
             MouseButton::Right => {
                 if self.game.targeting() {
@@ -527,7 +542,11 @@ impl Shell {
                     return;
                 }
                 self.game.attack_armed = false;
-                self.game.order_at(&self.view, &self.seen, self.touch, x, y, false);
+                if self.mouse.scheme == "swapped" {
+                    self.pointer.drag = Some((x, y));
+                } else {
+                    self.game.order_at(&self.view, &self.seen, self.touch, x, y, false);
+                }
             }
             _ => {}
         }
@@ -709,6 +728,11 @@ impl Shell {
                 if let Some(site) = self.game.selected_site() {
                     let id = self.game.sim.ships[site].id;
                     self.game.issue(Action::Cancel { id });
+                } else if let Some(yard) = yard.filter(|&y| self.game.sim.ships[y].queue.as_ref().is_some_and(|q| !q.is_empty())) {
+                    let id = self.game.sim.ships[yard].id;
+                    self.game.issue(Action::Unqueue { id });
+                } else if self.game.sell_list().1 > 0 {
+                    self.game.sell_selected();
                 } else if let Some(yard) = yard {
                     let id = self.game.sim.ships[yard].id;
                     self.game.issue(Action::Unqueue { id });
@@ -767,6 +791,23 @@ impl Shell {
         }
         if held(KeyCode::KeyE) {
             self.cam.yaw += dt * 1.4;
+        }
+        // at the edge of the screen the view slides that way, if that is how the player likes it
+        if self.mouse.edge && self.pointer.inside && !self.egui.is_pointer_over_egui() {
+            let size = self.window.inner_size();
+            let scale = self.window.scale_factor() * f64::from(self.egui.zoom_factor());
+            let (w, h) = (size.width as f64 / scale, size.height as f64 / scale);
+            let (x, y) = self.pointer.pos;
+            if x < 6.0 {
+                mx -= 1.0;
+            } else if x > w - 6.0 {
+                mx += 1.0;
+            }
+            if y < 4.0 {
+                mz += 1.0;
+            } else if y > h - 6.0 {
+                mz -= 1.0;
+            }
         }
         let pan = self.cam.dist * 0.9 * dt;
         let (s, c) = self.cam.yaw.sin_cos();
@@ -1072,6 +1113,11 @@ impl Shell {
                 Screen::Update => self.updater.screen(&ctx, &mut screen, &mut actions),
             }
             self.screen = screen;
+            // the mouse settings can change on these screens
+            if matches!(self.screen, Screen::Settings | Screen::Pause) {
+                self.mouse = self.menu.store.get_or("mouse", menu::MouseSettings::default());
+                self.fx.ring_mode = menu::ring_mode(&self.menu.store);
+            }
         });
         // the editors' live previews are battles of their own behind the panel
         if !self.game.started {
@@ -1214,8 +1260,38 @@ fn save_picture(gpu: &Gpu, texture: &wgpu::Texture, path: &str) {
     let _ = std::fs::write(path, out);
 }
 
+/// Segoe UI for text and Bahnschrift for headings, as the browser game uses, where the machine has them
+fn install_fonts(ctx: &egui::Context) {
+    use egui::{FontData, FontDefinitions, FontFamily};
+    let mut fonts = FontDefinitions::default();
+    let dir = std::path::PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into())).join("Fonts");
+    let mut load = |name: &str, file: &str| -> bool {
+        match std::fs::read(dir.join(file)) {
+            Ok(bytes) => {
+                fonts.font_data.insert(name.to_string(), std::sync::Arc::new(FontData::from_owned(bytes)));
+                true
+            }
+            Err(_) => false,
+        }
+    };
+    let body = cfg!(windows) && load("segoeui", "segoeui.ttf");
+    let heads = cfg!(windows) && load("bahnschrift", "bahnschrift.ttf");
+    let mut proportional = fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+    if body {
+        proportional.insert(0, "segoeui".into());
+    }
+    let mut head = proportional.clone();
+    if heads {
+        head.insert(0, "bahnschrift".into());
+    }
+    fonts.families.insert(FontFamily::Proportional, proportional);
+    fonts.families.insert(FontFamily::Name("head".into()), head);
+    ctx.set_fonts(fonts);
+}
+
 fn style(ctx: &egui::Context) {
     use egui::{Color32, Stroke};
+    install_fonts(ctx);
     let (line, edge, cyan) = (Color32::from_rgb(39, 50, 71), Color32::from_rgb(59, 74, 102), Color32::from_rgb(63, 208, 240));
     let mut visuals = egui::Visuals::dark();
     visuals.window_fill = Color32::from_rgba_premultiplied(9, 12, 19, 244);
@@ -1296,6 +1372,7 @@ impl ApplicationHandler for App {
             }
             WindowEvent::Resized(size) => s.gpu.resize(size.width, size.height),
             WindowEvent::Focused(false) => {
+                s.pointer.inside = false;
                 s.keys.clear();
                 s.pointer.drag = None;
                 s.pointer.rotating = None;
@@ -1303,9 +1380,11 @@ impl ApplicationHandler for App {
                 s.pointer.pinch = None;
             }
             WindowEvent::ModifiersChanged(m) => s.mods = m.state(),
+            WindowEvent::CursorLeft { .. } => s.pointer.inside = false,
             WindowEvent::CursorMoved { position, .. } => {
                 let pos = (position.x / scale, position.y / scale);
                 s.pointer.pos = pos;
+                s.pointer.inside = true;
                 if let Some(from) = s.pointer.rotating {
                     s.cam.yaw += (pos.0 - from.0) * 0.005;
                     s.cam.pitch = (s.cam.pitch + (pos.1 - from.1) * 0.004).clamp(0.3, 1.45);

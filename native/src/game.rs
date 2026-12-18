@@ -11,6 +11,7 @@ pub enum BuildTab {
     Ships,
     Buildings,
     Defenses,
+    Upgrades,
     Powers,
 }
 
@@ -44,6 +45,8 @@ pub struct Match {
     pub tab: BuildTab,
     pub tab_yard: Option<u32>,
     pub tab_before: Option<BuildTab>,
+    /// the buildings a first press of Sell asked about, and when that question lapses
+    pub sell_armed: Option<(Vec<u32>, f64)>,
     pub accumulator: f64,
     pub alert_at: Option<(f64, f64)>,
     pub alert_until: f64,
@@ -87,6 +90,7 @@ impl Match {
             tab: BuildTab::Buildings,
             tab_yard: None,
             tab_before: None,
+            sell_armed: None,
             research_open: false,
             accumulator: 0.0,
             alert_at: None,
@@ -239,6 +243,54 @@ impl Match {
     }
     pub fn selected_yard(&self) -> Option<usize> {
         self.selected_own(|s| s.queue.is_some())
+    }
+    /// a finished building of ours that is selected and is not a yard: its upgrades are shown
+    pub fn selected_upgradable(&self) -> Option<usize> {
+        self.selected_own(|s| s.def.structure && s.progress >= 1.0 && s.queue.is_none())
+    }
+    /// the kinds of thing selected (buildings first), for the upgrades view
+    pub fn selected_types(&self) -> Vec<usize> {
+        let mut types: Vec<usize> = Vec::new();
+        let mut ids: Vec<u32> = self.selected.iter().copied().collect();
+        ids.sort_unstable();
+        for id in ids {
+            if let Some(&i) = self.sim.index.get(&id) {
+                let s = &self.sim.ships[i];
+                if s.p == self.me && !types.contains(&s.ty) {
+                    types.push(s.ty);
+                }
+            }
+        }
+        types.sort_by_key(|&t| !self.sim.base[t].structure);
+        types
+    }
+    /// the selected buildings that could be sold, and what they return
+    pub fn sell_list(&self) -> (Vec<u32>, usize, [f64; 3]) {
+        let mut ids: Vec<u32> = self.selected.iter().copied().collect();
+        ids.sort_unstable();
+        let (n, back) = self.sim.sell_quote(&ids, self.me);
+        ids.retain(|&id| self.sim.sell_quote(&[id], self.me).0 == 1);
+        (ids, n, back)
+    }
+    pub fn sell_text(back: [f64; 3]) -> String {
+        [(back[0], "Alloy"), (back[1], "Flux"), (back[2], "Data")].iter().filter(|p| p.0 > 0.0).map(|p| format!("{} {}", p.0, p.1)).collect::<Vec<_>>().join(" · ")
+    }
+    /// the first press asks, the second (within a few seconds) sells
+    pub fn sell_selected(&mut self) {
+        let (ids, n, back) = self.sell_list();
+        if ids.is_empty() {
+            self.toast("Select one of your buildings to sell it (the Command Nexus cannot be sold)", 2.5);
+            return;
+        }
+        if self.sell_armed.as_ref().is_some_and(|(a, until)| *a == ids && self.now < *until) {
+            self.issue(Action::Sell { ids });
+            self.sell_armed = None;
+            self.selected.clear();
+        } else {
+            self.sell_armed = Some((ids, self.now + 4.0));
+            let s = if n > 1 { "s" } else { "" };
+            self.toast(format!("Press again to sell {n} building{s} for {}", Self::sell_text(back)), 4.0);
+        }
     }
     pub fn selected_site(&self) -> Option<usize> {
         self.selected_own(|s| s.def.structure && s.progress < 1.0)

@@ -18,8 +18,8 @@ def dump(name, obj):
 FACTIONS = {
     'concord': {
         'name': 'Lumen Concord', 'tech': 'Lasers', 'hull': [0.115, 0.135, 0.18], 'color': 0,
-        'favor': 'Accord', 'source': 'relay', 'doctrine': 'doctrine_concord',
-        'blurb': 'Laser weapons and strong shields. Earns Accord by holding Relays.',
+        'favor': '', 'source': 'none', 'doctrine': '',
+        'blurb': 'Laser weapons and strong shields. Its specialist ships are paid for in plain Alloy and Flux.',
         'units': ['sparrow', 'halberd', 'sentinel', 'resolve', 'dawnbringer', 'warden'],
         'weaponColor': [0.15, 0.85, 1.0],
     },
@@ -184,7 +184,12 @@ for fac, info in FACTIONS.items():
             squad, hp = 9, 0.88
         cost = {'alloy': round(t['alloy'] * m['cost'] / 10) * 10, 'flux': round(t['flux'] * m['cost'] / 10) * 10}
         if 'favor' in t:
-            cost['favor'] = t['favor']
+            if fac == 'concord':
+                # no Accord any more: the same ship is paid for in Alloy and Flux
+                cost['alloy'] += t['favor'] * 5
+                cost['flux'] += t['favor'] * 3
+            else:
+                cost['favor'] = t['favor']
         ship = {
             'name': NAMES[uid], 'role': role, 'faction': fac, 'model': uid, 'size': t['size'], 'fighter': t['fighter'], 'squad': squad,
             'hull': round(t['hull'] * m['hull'] * hp), 'armor': round(t['armor'] * m['armor'] * hp), 'shield': round(t['shield'] * m['shield'] * hp),
@@ -203,7 +208,10 @@ SHIPS['magpie']['speed'] = 19
 def specialist(uid, name, faction, base, guns, favor, per=None, **stats):
     ship = json.loads(json.dumps(SHIPS[base]))
     ship.update(name=name, model=uid, faction=faction, role='special', **stats)
-    ship['cost'] = {'alloy': ship['cost']['alloy'], 'flux': ship['cost']['flux'], 'favor': favor}
+    if faction == 'concord':
+        ship['cost'] = {'alloy': ship['cost']['alloy'] + favor * 5, 'flux': ship['cost']['flux'] + favor * 3}
+    else:
+        ship['cost'] = {'alloy': ship['cost']['alloy'], 'flux': ship['cost']['flux'], 'favor': favor}
     if per:
         ship['per'] = per
     r = ship['radius']
@@ -366,7 +374,6 @@ U['bastion'] = [up('Range', '+20% range', weapon={'range': 1.2}, stats={'sight':
 U['pylon'] = [up('Radius', '+35% field radius', aura={'radius': 1.35}), up('Recharge', '+70% recharge rate', aura={'recharge': 1.7}), up('Barrier link', 'Nearby pylons form a wall against fire', flags=['wall'])]
 U['disruptor'] = [up('Stronger slow', 'Slows much more', aura={'slow': 1.6}), up('Shield drain', 'Also drains enemy shields', flags=['drain']), up('EMP pulse', 'Periodically silences enemy guns', flags=['emp'])]
 # faction doctrines, bought with what the faction's objective earns
-U['doctrine_concord'] = [up('Accord of Shields', '+8% ship shields'), up('Accord of Light', '+16% shields, +5% damage'), up('Grand Accord', '+25% shields, +10% damage')]
 U['doctrine_dominion'] = [up('First Tithe', '+6% weapon damage'), up('Second Tithe', '+12% damage, +5% hull'), up('Final Tithe', '+18% damage, +10% hull')]
 U['doctrine_corsairs'] = [up('Black Flag', '+6% ship speed'), up('Blood Money', '+12% speed, +5% damage'), up('Pirate Kings', '+18% speed, +10% damage')]
 

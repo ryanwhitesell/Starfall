@@ -26,6 +26,8 @@ const DAMAGE_TABLE = {
   ion: [1.75, 0.7, 0.7],
 };
 // repairs, ordered by the player: a share of a thing's health comes back each second, for alloy
+// selling a finished building returns this share of what it cost; headquarters cannot be sold
+const SELL = 0.5;
 const REPAIR = { rate: 0.035, share: 0.3, base: 0.05, quiet: 3 };
 const STRIKE = { flux: 200, cooldown: 90, delay: 2.5, radius: 34, damage: 900, damageType: 'thermal', vs: [1, 1, 1, 0.8] };
 // large ships are not launched by the yard: they wait in hyperspace until their owner drops them in
@@ -36,7 +38,7 @@ const DETECT = 30;       // how close an enemy must be to see through a cloak
 const RAM = { damageType: 'kinetic' };
 
 // match rules chosen on the setup screen: [least, most, standard]. `bonus` is one percentage per player.
-const RULES = { alloy: [0, 20000, 600], flux: [0, 10000, 150], data: [0, 5000, 0], income: [25, 400, 100], richness: [25, 400, 100], build: [50, 400, 100], research: [50, 400, 100], squads: [1, 6, 1], tier: [0, 3, 0], allies: [0, 1, 1] };
+const RULES = { alloy: [0, 20000, 600], flux: [0, 10000, 150], data: [0, 5000, 0], income: [25, 400, 100], richness: [25, 400, 100], build: [50, 400, 100], research: [50, 400, 100], squads: [1, 6, 1], tier: [0, 3, 0], allies: [0, 1, 1], short: [0, 1, 0] };
 function cleanRules(raw) {
   const out = {};
   for (const [key, [lo, hi, def]] of Object.entries(RULES)) {
@@ -73,7 +75,7 @@ function createSim(data, setup) {
     })),
   };
   const P = sim.players;
-  const buildK = rules.build / 100, researchK = rules.research / 100, allyBuild = rules.allies === 1;
+  const buildK = rules.build / 100, researchK = rules.research / 100, allyBuild = rules.allies === 1, shortGame = rules.short === 1;
   const rnd = makeRng(setup.seed ?? map.seed ?? 1);
   let nextId = 1, nextSquad = 1, fxLeft = FX_BUDGET;
 
@@ -540,7 +542,8 @@ function createSim(data, setup) {
     const has = P.map(() => ({})), supply = P.map(() => 0), draw = P.map(() => 0), alive = P.map(() => false);
     for (const s of sim.ships) {
       if (!s.def.structure) continue;
-      if (s.def.kind === 'nexus') alive[s.p] = true;
+      // a short game ends with the headquarters; otherwise every building that is not a defence must fall
+      if (shortGame ? s.def.kind === 'nexus' : s.def.kind !== 'defence') alive[s.p] = true;
       if (s.progress < 1) continue;
       has[s.p][s.type] = true;
       for (const f in s.def.flags) has[s.p][f] = true;
@@ -674,6 +677,17 @@ function createSim(data, setup) {
     return alloy ? (alloy * REPAIR.share) / (def.hull + def.armor) : REPAIR.base;
   }
   // what mending these would cost in all, and how many of them need it
+  const sellable = (s, p) => s && s.alive && s.p === p && s.def.structure && s.progress >= 1 && s.def.kind !== 'nexus';
+  sim.sellQuote = (ids, p) => {
+    const q = { n: 0, alloy: 0, flux: 0, data: 0 };
+    for (const id of ids) {
+      const s = sim.byId.get(id);
+      if (!sellable(s, p)) continue;
+      q.n++;
+      for (const k of ['alloy', 'flux', 'data']) q[k] += Math.floor((s.def.cost[k] || 0) * SELL);
+    }
+    return q;
+  };
   sim.repairQuote = (ids, p) => {
     let alloy = 0, hurt = 0, going = 0;
     for (const id of ids) {
@@ -698,6 +712,17 @@ function createSim(data, setup) {
       case 'warpin': return warpin(p, cmd.type, cmd.x, cmd.z);
       case 'ability': return war ? castPower(sim, kit, p, cmd.x, cmd.z) : undefined;
       case 'resign': return eliminate(p);
+      case 'sell': {
+        if (!war) return;
+        for (const id of Array.isArray(cmd.ids) ? cmd.ids.slice(0, 100) : []) {
+          const s = get(id);
+          if (!sellable(s, p)) continue;
+          if (s.queue) for (const item of s.queue) pay(p, item.cost, 1);
+          pay(p, s.def.cost, SELL);
+          kill(s, -1);
+        }
+        return;
+      }
       case 'repair': {
         for (const id of Array.isArray(cmd.ids) ? cmd.ids.slice(0, 700) : []) {
           const s = get(id);

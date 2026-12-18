@@ -1,7 +1,15 @@
 // ============================================================================
 // Mouse, keyboard and touch.
 // ============================================================================
-const mouse = { x: 0, y: 0, box: null, rotating: null, pan: null };
+const mouse = { x: 0, y: 0, box: null, rotating: null, pan: null, inside: false };
+
+// which button does what: 'classic', 'swapped' (left orders, right selects) or 'smart' (one button does both)
+const MOUSE_SCHEMES = [
+  ['classic', 'Classic', 'Left click selects, left drag draws a box, right click gives orders.'],
+  ['swapped', 'Left click orders', 'Left click gives orders; right click selects, and right drag draws a box.'],
+  ['smart', 'One button', 'Left click selects your ships, or orders them when it lands on the ground or an enemy. Right click orders as well. Esc lets go.'],
+];
+const mouseSettings = () => ({ scheme: 'classic', edge: false, ...store.get('mouse', {}) });
 const keys = new Set();
 const touches = new Map();
 let pinch = null, lastTap = { time: 0, x: 0, y: 0 }, lastGroup = { n: 0, time: 0 };
@@ -118,14 +126,17 @@ function bindInput(overlay, mini) {
     if (G.warping) { if (e.button === 0) { const g = groundAt(e.clientX, e.clientY); if (g) warpAt(g.x, g.z, e.shiftKey); } else G.warping = null; return; }
     if (G.casting) { if (e.button === 0) castAt(e.clientX, e.clientY); else G.casting = false; return; }
     if (G.placing) { if (e.button === 0) placeAt(e.clientX, e.clientY, e.shiftKey); else G.placing = null; return; }
-    if (e.button === 0) {
-      if (G.attackArmed) { G.attackArmed = false; orderAt(e.clientX, e.clientY, true); return; }
-      mouse.box = { x: e.clientX, y: e.clientY };
-    } else if (e.button === 2) { G.attackArmed = false; orderAt(e.clientX, e.clientY, false); }
+    const swapped = mouseSettings().scheme === 'swapped';
+    const selecting = swapped ? 2 : 0;
+    if (e.button === 0 && G.attackArmed) { G.attackArmed = false; orderAt(e.clientX, e.clientY, true); return; }
+    if (e.button === selecting) mouse.box = { x: e.clientX, y: e.clientY, button: selecting };
+    else if (e.button === 0 || e.button === 2) { G.attackArmed = false; orderAt(e.clientX, e.clientY, false); }
   });
 
+  overlay.addEventListener('pointerleave', () => { mouse.inside = false; });
   overlay.addEventListener('pointermove', (e) => {
     mouse.x = e.clientX; mouse.y = e.clientY;
+    mouse.inside = e.pointerType !== 'touch';
     if (e.pointerType === 'touch') {
       const t = touches.get(e.pointerId);
       if (!t) return;
@@ -166,12 +177,13 @@ function bindInput(overlay, mini) {
       return;
     }
     if (e.button === 1) mouse.rotating = null;
-    if (e.button !== 0 || !mouse.box) return;
+    if (!mouse.box || e.button !== mouse.box.button) return;
     const a = mouse.box;
     mouse.box = null;
     if (Math.hypot(e.clientX - a.x, e.clientY - a.y) < 6) {
       const s = shipAt(e.clientX, e.clientY, mine);
       if (s) select([s.id], e.shiftKey);
+      else if (mouseSettings().scheme === 'smart' && G.selected.size && !e.shiftKey) orderAt(e.clientX, e.clientY, false);
       else {
         // clicking an enemy looks at it (its health shows) and keeps what you have selected
         const foe = shipAt(e.clientX, e.clientY, hostile);
@@ -226,7 +238,10 @@ function bindInput(overlay, mini) {
 
   const miniPoint = (e) => {
     const b = mini.getBoundingClientRect(), size = G.sim.size;
-    return { x: ((e.clientX - b.left) / b.width) * 2 * size - size, z: ((e.clientY - b.top) / b.height) * 2 * size - size };
+    // the minimap is turned so that your base is at the bottom
+    const a = G.sim.facing(G.me), c = Math.cos(a), s = Math.sin(a);
+    const right = (((e.clientX - b.left) / b.width) * 2 - 1) * size, up = (1 - ((e.clientY - b.top) / b.height) * 2) * size;
+    return { x: up * c - right * s, z: up * s + right * c };
   };
   let dragging = false;
   mini.addEventListener('pointerdown', (e) => {
@@ -251,6 +266,11 @@ function panKeys(dt) {
   if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
   if (keys.has('KeyQ')) cam.yaw -= dt * 1.4;
   if (keys.has('KeyE')) cam.yaw += dt * 1.4;
+  // at the edge of the screen the view slides that way, if that is how the player likes it
+  if (mouse.inside && !G.touch && mouseSettings().edge) {
+    if (mouse.x < 6) mx -= 1; else if (mouse.x > innerWidth - 6) mx += 1;
+    if (mouse.y < 4) mz += 1; else if (mouse.y > innerHeight - 6) mz -= 1;
+  }
   const pan = cam.dist * 0.9 * dt, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw);
   cam.x += (c * mz - s * mx) * pan;
   cam.z += (s * mz + c * mx) * pan;

@@ -103,7 +103,7 @@ const tutorial = { active: false, index: 0, mark: null, shown: '' };
 function tutorialSetup() {
   const map = DATA.maps.duel;
   return {
-    mode: 'war', map, cap: 100, seed: 41, tutorial: true,
+    mode: 'war', map, cap: 100, seed: 41, tutorial: true, rules: { short: 1 },
     players: [
       { faction: 'concord', sub: 'aegis', team: 0, color: 0, control: 'human', name: 'You' },
       { faction: 'dominion', sub: 'blight', team: 1, color: 1, control: 'none', name: 'Training target' },

@@ -975,7 +975,7 @@ impl Editors {
                     ui.selectable_value(&mut w.vs, vs, label);
                 }
             });
-            ui.strong("Effects");
+            crate::menu::section(ui, "Effects");
             let flag = |ui: &mut egui::Ui, value: &mut f64, on: f64, label: &str| {
                 let mut b = *value != 0.0;
                 if ui.checkbox(&mut b, label).changed() {
@@ -991,7 +991,7 @@ impl Editors {
             if !beam {
                 ui.checkbox(&mut w.through, "Shots pass through targets");
             }
-            ui.strong("Appearance");
+            crate::menu::section(ui, "Appearance");
             ui.horizontal(|ui| {
                 ui.color_edit_button_rgb(&mut w.visual.color);
                 ui.label("Colour");
@@ -1014,7 +1014,7 @@ impl Editors {
                     *screen = Screen::Editors;
                 }
             });
-            ui.strong("Your weapons");
+            crate::menu::section(ui, "Your weapons");
             let rows = arrange(&self.store, "weapons", lib.weapons.iter().map(|(k, v)| SortRow { item: k, name: v.name.clone(), key: -weapon_points(v), text: String::new() }).collect());
             if rows.len() > 1 {
                 sort_bar(ui, &self.store, "weapons", "Sort");
@@ -1094,7 +1094,7 @@ impl Editors {
             if old != (spec.faction.clone(), spec.role.clone()) {
                 spec.guns.clear();
             }
-            ui.strong("Shape");
+            crate::menu::section(ui, "Shape");
             let d = &mut spec.design;
             ui.horizontal(|ui| {
                 if ui.add_enabled(!locked, egui::Button::new("Random shape")).on_hover_text(if locked { "Unlock the shape first" } else { "A random design; Undo takes it back" }).clicked() {
@@ -1133,7 +1133,7 @@ impl Editors {
                 }
             });
             for group in GROUPS {
-                ui.strong(group);
+                crate::menu::section(ui, group);
                 match group {
                     "Wings" => choose(ui, "Wings", &mut d.wings, &WINGS),
                     "Second wings" => choose(ui, "Second wings", &mut d.wings2, &WINGS2),
@@ -1162,19 +1162,19 @@ impl Editors {
                     ui.label(RichText::new(format!("Measures {length:.1} long, {width:.1} wide, {height:.1} tall. Overall size also changes toughness, speed and price; the rest is looks only.")).small().weak());
                 }
             }
-            ui.strong("Details");
+            crate::menu::section(ui, "Details");
             ui.add(egui::Slider::new(&mut d.spikes, 0..=3).text("Spines"));
             ui.add(egui::Slider::new(&mut d.plates, 0..=3).text("Armour plating"));
             ui.add(egui::Slider::new(&mut d.trim, 0..=1).text("Running lights"));
             ui.add(egui::Slider::new(&mut d.turrets, 0..=3).text("Turret fittings"));
             ui.add(egui::Slider::new(&mut d.detail, 0..=3).text("Surface detail"));
-            ui.strong("Performance");
+            crate::menu::section(ui, "Performance");
             ui.add(egui::Slider::new(&mut spec.tune.armor, 0.7..=1.4).step_by(0.05).text("Armour"));
             ui.add(egui::Slider::new(&mut spec.tune.shield, 0.7..=1.4).step_by(0.05).text("Shields"));
             ui.add(egui::Slider::new(&mut spec.tune.speed, 0.7..=1.4).step_by(0.05).text("Speed"));
             ui.add(egui::Slider::new(&mut spec.tune.agility, 0.7..=1.4).step_by(0.05).text("Agility"));
             ui.add(egui::Slider::new(&mut spec.tune.sensors, 0.7..=1.4).step_by(0.05).text("Sensor range"));
-            ui.strong(format!("Systems (up to {MAX_SYSTEMS})"));
+            crate::menu::section(ui, &format!("Systems (up to {MAX_SYSTEMS})"));
             for (id, label, _) in SYSTEMS {
                 let mut on = spec.systems.iter().any(|x| x == id);
                 let room = on || spec.systems.len() < MAX_SYSTEMS;
@@ -1186,7 +1186,7 @@ impl Editors {
                     spec.systems = clean_systems(&spec.systems);
                 }
             }
-            ui.strong("Weapons");
+            crate::menu::section(ui, "Weapons");
             ui.add(egui::Slider::new(&mut spec.hardpoints, 0..=2).text("Extra gun mounts"));
             let ship = make_ship(&data, &spec, &lib.weapons);
             sort_bar(ui, &self.store, "mounts", "Order weapons by");
@@ -1223,7 +1223,7 @@ impl Editors {
                     *screen = Screen::Editors;
                 }
             });
-            ui.strong("Your ships");
+            crate::menu::section(ui, "Your ships");
             let mode = sort_mode(&self.store, "ships");
             let rows = arrange(&self.store, "ships", lib.ships.iter().map(|(k, v)| {
                 let (key, text) = match mode {
@@ -1441,7 +1441,7 @@ impl Editors {
                             *screen = Screen::Editors;
                         }
                     });
-                    ui.strong("Your maps");
+                    crate::menu::section(ui, "Your maps");
                     let mode = sort_mode(&self.store, "maps");
                     let rows = arrange(&self.store, "maps", saved.iter().map(|(k, v)| SortRow { item: k, name: v.name.clone(), key: match mode { "size" => -v.size, "players" => -(v.starts.len() as f64), _ => 0.0 }, text: String::new() }).collect());
                     if rows.len() > 1 {
@@ -1694,7 +1694,7 @@ impl Editors {
                     });
                     ui.label(RichText::new("“Link” joins the selected system to the next one you click (again to unlink).").small().weak());
                     if let Some(s) = g.systems.get_mut(self.galaxy_pick) {
-                        ui.strong("Selected system");
+                        crate::menu::section(ui, "Selected system");
                         ui.horizontal(|ui| {
                             ui.label("Name");
                             ui.add(egui::TextEdit::singleline(&mut s.name).char_limit(24));
@@ -1724,7 +1724,7 @@ impl Editors {
                             *screen = Screen::Editors;
                         }
                     });
-                    ui.strong("Your galaxies");
+                    crate::menu::section(ui, "Your galaxies");
                     let mode = sort_mode(&self.store, "galaxies");
                     let rows = arrange(&self.store, "galaxies", saved.iter().map(|(k, v)| SortRow { item: k, name: v.name.clone(), key: if mode == "systems" { -(v.systems.len() as f64) } else { 0.0 }, text: String::new() }).collect());
                     if rows.len() > 1 {

@@ -190,7 +190,7 @@ function createCommander(sim, p, level) {
 
   function study() {
     const doctrine = faction.doctrine;
-    if (!sim.nextResearch(p, doctrine).reason && (me.levels[doctrine] || 0) < skill.research) sim.command({ kind: 'research', p, type: doctrine });
+    if (doctrine && !sim.nextResearch(p, doctrine).reason && (me.levels[doctrine] || 0) < skill.research) sim.command({ kind: 'research', p, type: doctrine });
     const types = new Set(mine.map((s) => s.type));
     for (let tier = 0; tier < skill.research; tier++) {
       for (const type of research) {

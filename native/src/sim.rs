@@ -19,6 +19,8 @@ pub const STRIKE_DELAY: f64 = 2.5;
 pub const WARP_DELAY: f64 = 2.5;
 pub const WARP_KEEP_OUT: f64 = 150.0;
 /// repairs, ordered by the player: a share of a thing's health comes back each second, for alloy
+/// selling a finished building returns this share of what it cost; headquarters cannot be sold
+pub const SELL: f64 = 0.5;
 const REPAIR_RATE: f64 = 0.035;
 const REPAIR_SHARE: f64 = 0.3;
 const REPAIR_BASE: f64 = 0.05;
@@ -85,16 +87,18 @@ pub struct Rules {
     pub tier: f64,
     /// 1 lets players build off their allies' buildings, 0 does not
     pub allies: f64,
+    /// 1 ends the game when the headquarters falls; 0 needs every building that is not a defence destroyed
+    pub short: f64,
     pub bonus: Vec<f64>,
 }
 impl Default for Rules {
     fn default() -> Rules {
-        Rules { alloy: 600.0, flux: 150.0, data: 0.0, income: 100.0, richness: 100.0, build: 100.0, research: 100.0, squads: 1.0, tier: 0.0, allies: 1.0, bonus: vec![100.0; 8] }
+        Rules { alloy: 600.0, flux: 150.0, data: 0.0, income: 100.0, richness: 100.0, build: 100.0, research: 100.0, squads: 1.0, tier: 0.0, allies: 1.0, short: 0.0, bonus: vec![100.0; 8] }
     }
 }
 impl Rules {
     /// least, most and standard value of each setting, in the order of the fields above
-    pub const LIMITS: [(f64, f64); 10] = [(0.0, 20000.0), (0.0, 10000.0), (0.0, 5000.0), (25.0, 400.0), (25.0, 400.0), (50.0, 400.0), (50.0, 400.0), (1.0, 6.0), (0.0, 3.0), (0.0, 1.0)];
+    pub const LIMITS: [(f64, f64); 11] = [(0.0, 20000.0), (0.0, 10000.0), (0.0, 5000.0), (25.0, 400.0), (25.0, 400.0), (50.0, 400.0), (50.0, 400.0), (1.0, 6.0), (0.0, 3.0), (0.0, 1.0), (0.0, 1.0)];
     pub fn clean(&self) -> Rules {
         let standard = Rules::default();
         let one = |v: f64, d: f64, (lo, hi): (f64, f64)| (if v.is_finite() { v } else { d }).floor().clamp(lo, hi);
@@ -110,6 +114,7 @@ impl Rules {
             squads: one(self.squads, standard.squads, l[7]),
             tier: one(self.tier, standard.tier, l[8]),
             allies: one(self.allies, standard.allies, l[9]),
+            short: one(self.short, standard.short, l[10]),
             bonus: (0..8).map(|i| self.bonus.get(i).filter(|v| v.is_finite()).map_or(100.0, |v| v.round().clamp(50.0, 200.0))).collect(),
         }
     }
@@ -168,6 +173,7 @@ pub enum Action {
     Produce { id: u32, unit: String },
     Unqueue { id: u32 },
     Cancel { id: u32 },
+    Sell { ids: Vec<u32> },
     Research { key: String },
     Unresearch { key: String },
     Strike { x: f64, z: f64 },
@@ -544,6 +550,7 @@ pub struct Sim {
     build_k: f64,
     research_k: f64,
     ally_build: bool,
+    short_game: bool,
     commanders: Vec<Commander>,
 }
 
@@ -655,6 +662,7 @@ impl Sim {
             scavengers,
             build_k: rules.build / 100.0,
             ally_build: rules.allies >= 1.0,
+            short_game: rules.short >= 1.0,
             research_k: rules.research / 100.0,
             commanders: Vec::new(),
             setup,
@@ -1574,7 +1582,8 @@ impl Sim {
             if !s.def.structure {
                 continue;
             }
-            if s.def.u.kind == "nexus" {
+            // a short game ends with the headquarters; otherwise every building that is not a defence must fall
+            if if self.short_game { s.def.u.kind == "nexus" } else { s.def.u.kind != "defence" } {
                 alive[s.p] = true;
             }
             if s.progress < 1.0 {
@@ -1864,6 +1873,25 @@ impl Sim {
                 return;
             }
             Action::Resign => return self.eliminate(p),
+            Action::Sell { ids } => {
+                if !self.war {
+                    return;
+                }
+                for &id in ids.iter().take(100) {
+                    let Some(i) = self.get(id) else { continue };
+                    if !self.sellable(i, p) {
+                        continue;
+                    }
+                    let def = self.ships[i].def.clone();
+                    let queue: Vec<Cost> = self.ships[i].queue.as_ref().map_or_else(Vec::new, |q| q.iter().map(|q| q.cost.clone()).collect());
+                    for c in queue {
+                        self.pay(p, &c, 1.0);
+                    }
+                    self.pay(p, &Self::cost_of(&def), SELL);
+                    self.kill(i, -1);
+                }
+                return;
+            }
             Action::Repair { ids, on } => {
                 for &id in ids.iter().take(700) {
                     if let Some(i) = self.get(id) {
@@ -2011,6 +2039,27 @@ impl Sim {
             }
             back += row.iter().fold(0.0f64, |a, g| a.max(g.depth));
         }
+    }
+    /// a finished building of ours that is not the headquarters
+    fn sellable(&self, i: usize, p: usize) -> bool {
+        let s = &self.ships[i];
+        s.alive && s.p == p && s.def.structure && s.progress >= 1.0 && s.def.u.kind != "nexus"
+    }
+    /// how many of these buildings could be sold, and the refund: alloy, flux, data
+    pub fn sell_quote(&self, ids: &[u32], p: usize) -> (usize, [f64; 3]) {
+        let (mut n, mut back) = (0, [0.0; 3]);
+        for &id in ids {
+            let Some(i) = self.get(id) else { continue };
+            if !self.sellable(i, p) {
+                continue;
+            }
+            n += 1;
+            let c = Self::cost_of(&self.ships[i].def);
+            back[0] += (c.alloy * SELL).floor();
+            back[1] += (c.flux * SELL).floor();
+            back[2] += (c.data * SELL).floor();
+        }
+        (n, back)
     }
     fn own_structure(&self, p: usize, id: u32) -> Option<usize> {
         self.get(id).filter(|&i| self.ships[i].p == p && self.ships[i].def.structure)

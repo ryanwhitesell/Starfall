@@ -17,7 +17,7 @@ There is also a native Windows version written in Rust: **`Starfall Reach.exe`**
 
 | Faction | Weapons | Earns its special currency by | Doctrines |
 |---|---|---|---|
-| Lumen Concord | Lasers | Holding **Relays** (Accord) | Shields |
+| Lumen Concord | Lasers | Plain Alloy and Flux | Shields |
 | Hollow Dominion | Plasma | **Destroying** the enemy (Tithe) | Damage |
 | Rustfang Corsairs | Autocannon and bombs | Holding **Derelicts** (Plunder) | Speed |
 
@@ -80,6 +80,21 @@ bash scripts/install-server.sh game.example.com
 ```
 
 The script builds the program, runs it as a service on `127.0.0.1:7777` and prints the three lines to add to Caddy, which provides HTTPS. Players open the site, choose Online multiplayer, then host a match or join one from the list. There are no accounts or passwords: anyone who can open the site can see and join an open match. The game needs a browser with WebGPU.
+
+## A dedicated server
+
+The same program can run as a server with no window and no player of its own, on a spare computer or a Linux box:
+
+```
+"Starfall Reach.exe" --server            (Windows)
+./starfall --server                      (Linux)
+```
+
+It opens a lobby on UDP port 7777, waits for players, starts the match by itself and runs it. When the match is over, or everyone has left, it opens a fresh lobby. Players join it from **Multiplayer**, typing the server's address, exactly as they would join a friend. Forward UDP port 7777 on the router if the server is at home. The server and its players must run the same version.
+
+The first run writes `server.json` beside the program. Edit it to choose the server's name, the map (`duel`, `rings`, `crossfire`, `maelstrom`, `pit`, `expanse`, `dust`, `bounty`, `diagonal`, `trident`, `quarters`, `pentagon`, `hexgate`, `arena`, `ringfort`, or one of your own), how many places there are, the unit cap, the match rules, and how long it waits for more players once the minimum has joined. With `"teams": "coop"` the players are one team against computer players that fill the empty places (`"fill": "ai"`, at `ai_level` easy, normal or hard); with `"ffa"` everyone plays for themselves. `--port`, `--name`, `--map`, `--players`, `--cap` and `--bind` override the file. What happens is printed and kept in `server.log`.
+
+`starfall --probe ADDRESS [seconds]` joins a server as a player with no window and plays along, printing a fingerprint of the game now and then. Run it to check that a server works and that its matches stay in step.
 
 ## Sharing and updates
 

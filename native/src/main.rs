@@ -17,6 +17,7 @@ mod relay;
 mod render;
 mod scene;
 mod selftest;
+mod server;
 mod sim;
 mod sound;
 mod store;
@@ -42,6 +43,9 @@ fn main() {
             return;
         }
         Some("--selftest") => return selftest::run(),
+        // an online host with no window and no player of its own
+        Some("--server") => return server::run(&args),
+        Some("--probe") => return server::probe(&args),
         Some("--update") => return update::command_line(),
         // a web server for the browser game, for a machine with no screen
         Some("--web") => {

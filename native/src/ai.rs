@@ -409,7 +409,7 @@ impl Commander {
     fn study(&mut self, sim: &mut Sim) -> f64 {
         let p = self.p;
         let doctrine = sim.data.factions[&sim.players[p].faction].doctrine.clone();
-        if sim.next_research(p, &doctrine).3.is_empty() && sim.players[p].levels.get(&doctrine).copied().unwrap_or(0) < self.skill.research {
+        if !doctrine.is_empty() && sim.next_research(p, &doctrine).3.is_empty() && sim.players[p].levels.get(&doctrine).copied().unwrap_or(0) < self.skill.research {
             sim.command(p, Action::Research { key: doctrine });
         }
         let types: HashSet<&str> = self.mine.iter().map(|&i| sim.base[sim.ships[i].ty].id.as_str()).collect();

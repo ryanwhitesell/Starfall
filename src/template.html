@@ -148,6 +148,10 @@ body.unlocked .grip { display: block; }
 #build .body button { display: grid; grid-template-columns: 1fr auto; align-content: start; width: 100%; margin: 0; padding: 3px 7px; text-align: left; font-size: 12px; line-height: 1.25; background: var(--raise); }
 #build .body button:hover { background: var(--raise2); }
 #build .body button.active { background: #3a2b12; }
+.slotsRow { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.startChart { flex: none; }
+#build .tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-bottom: 4px; }
+#build .tiers .tier { margin: 0; min-height: 52px; }
 #build .body .wide { grid-column: 1 / -1; margin-bottom: 3px; }
 #build button em { font-style: normal; font-family: var(--head); color: var(--amber); }
 #build button small { grid-column: 1 / -1; color: var(--dim); font-size: 10.5px; }
