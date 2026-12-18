@@ -167,4 +167,3 @@ python build.py
 | `src/hud.js`, `input.js`, `menu.js` | Interface |
 | `src/net.js`, `editors.js` | Online play and editors |
 
-Earlier stages are kept in `releases/`. The original design is in [PLAN.md](PLAN.md).
