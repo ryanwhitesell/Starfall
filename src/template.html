@@ -107,6 +107,8 @@ details.fleet td.count button { padding: 1px 0; width: 30px; }
 
 /* the command bar: minimap, selection, build card. Its height never depends on what is in it */
 #bar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--bar); display: flex; gap: 8px; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); box-sizing: border-box; border-width: 2px 0 0; border-top-color: var(--line2); z-index: 2; }
+#top.panel { background: rgba(10, 13, 20, var(--barAlpha, .94)); }
+#top.floating { right: auto; width: max-content; max-width: calc(100vw - 8px); border-width: 1px; }
 #bar.panel { background: rgba(10, 13, 20, var(--barAlpha, .94)); }
 #barTools { position: fixed; left: 8px; z-index: 3; display: flex; align-items: center; gap: 6px; padding: 2px 6px; font-size: 11px; color: var(--dim); background: rgba(10, 13, 20, .85); border: 1px solid var(--line); }
 #barTools input { width: 70px; padding: 0; } #barTools button { padding: 1px 8px; font-size: 11px; }
@@ -248,8 +250,8 @@ button.tier { font-size: 11.5px; background: #10283a; color: var(--ink); border-
     <div id="cards"></div>
     <div id="side"><div id="build"></div></div>
   </div>
-  <div id="barTools" title="Locked windows stay where they are"><span>Opacity</span><input type="range" id="barAlpha" min="0.15" max="1" step="0.05"><button id="lockBar">Unlock</button><button id="dockBar" hidden>Dock</button><i id="growBar" title="Unlock, then drag up or down to make the windows larger or smaller"></i></div>
-  <div class="grip" data-i="0" title="Drag to move"><b></b></div><div class="grip" data-i="1" title="Drag to move"><b></b></div><div class="grip" data-i="2" title="Drag to move"><b></b></div>
+  <div id="barTools" title="Locked windows stay where they are"><span>Transparency</span><input type="range" id="barAlpha" min="0" max="0.85" step="0.05"><span>Top bar size</span><input type="range" id="topScale" min="0.6" max="1.6" step="0.05"><button id="lockBar">Unlock</button><button id="dockBar" hidden>Dock</button><i id="growBar" title="Unlock, then drag up or down to make the windows larger or smaller"></i></div>
+  <div class="grip" data-i="0" title="Drag to move"><b></b></div><div class="grip" data-i="1" title="Drag to move"><b></b></div><div class="grip" data-i="2" title="Drag to move"><b></b></div><div class="grip" data-i="3" title="Drag the resource bar"><b></b></div>
   <div id="research" class="panel" hidden></div>
   <button id="alert" data-act="jump" hidden>Under attack: go there</button>
   <div id="chat" hidden>

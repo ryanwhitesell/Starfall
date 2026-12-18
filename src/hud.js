@@ -364,7 +364,7 @@ function updateCards() {
 
 // ---------------------------------------------------------------- the command windows
 // minimap, selection and build menu: docked along the bottom, or (unlocked) dragged anywhere
-const hudLayout = { alpha: 0.94, locked: true, floating: false, pos: [null, null, null], ...store.get('hudLayout', {}) };
+const hudLayout = { alpha: 0.94, locked: true, floating: false, pos: [null, null, null], topPos: null, topScale: 1, ...store.get('hudLayout', {}) };
 const BAR_PANELS = ['mini', 'cards', 'side'], BAR_TITLES = ['Map', 'Selection', 'Build'];
 const saveLayout = () => store.set('hudLayout', hudLayout);
 function setMenuSize(v) { store.set('menuSize', Math.round(clamp(v, 0.6, 1.8) * 100) / 100); hud.timer = 0; }
@@ -383,13 +383,25 @@ function applyLayout() {
       el.style.top = `${clamp(p.y, 40, innerHeight - 24) / z}px`;
     } else el.style.left = el.style.top = '';
   });
+  // the resource bar along the top: drag it anywhere, make it bigger or smaller, see through it like the rest
+  const top = $('top'), tz = hudLayout.topScale || 1, tp = hudLayout.topPos;
+  top.style.setProperty('--barAlpha', hudLayout.alpha);
+  top.style.zoom = tz;
+  top.classList.toggle('floating', !!tp);
+  if (tp) {
+    top.style.left = `${clamp(tp.x, 0, Math.max(0, innerWidth - top.getBoundingClientRect().width)) / tz}px`;
+    top.style.top = `${clamp(tp.y, 0, innerHeight - 24) / tz}px`;
+  } else top.style.left = top.style.top = '';
+  const topGrip = document.querySelector('.grip[data-i="3"]'), tr = top.getBoundingClientRect();
+  topGrip.style.left = `${tr.left + 4}px`; topGrip.style.top = `${tr.bottom + 2}px`;
   const tools = $('barTools');
+  tools.querySelector('#topScale').value = tz;
   tools.querySelector('#lockBar').textContent = hudLayout.locked ? 'Unlock' : 'Lock';
-  tools.querySelector('#dockBar').hidden = !hudLayout.floating;
-  tools.querySelector('#barAlpha').value = hudLayout.alpha;
+  tools.querySelector('#dockBar').hidden = !hudLayout.floating && !hudLayout.topPos;
+  tools.querySelector('#barAlpha').value = Math.round((1 - hudLayout.alpha) * 100) / 100;
   // the little toolbar rides on the top edge of the bar, or sits low on the left when the windows float
-  const top = hudLayout.floating ? innerHeight - 30 : $('bar').getBoundingClientRect().top - 24;
-  tools.style.top = `${Math.max(40, top)}px`;
+  const toolsTop = hudLayout.floating ? innerHeight - 30 : $('bar').getBoundingClientRect().top - 24;
+  tools.style.top = `${Math.max(40, toolsTop)}px`;
   BAR_PANELS.forEach((id, i) => {
     const grip = document.querySelector(`.grip[data-i="${i}"]`), r = $(id).getBoundingClientRect();
     grip.style.left = `${r.left + 4}px`; grip.style.top = `${r.top + 4}px`;
@@ -398,8 +410,9 @@ function applyLayout() {
 function wireLayout() {
   const tools = $('barTools');
   tools.querySelector('#lockBar').onclick = () => { hudLayout.locked = !hudLayout.locked; saveLayout(); };
-  tools.querySelector('#dockBar').onclick = () => { hudLayout.floating = false; hudLayout.pos = [null, null, null]; saveLayout(); };
-  tools.querySelector('#barAlpha').oninput = (e) => { hudLayout.alpha = +e.target.value; saveLayout(); };
+  tools.querySelector('#dockBar').onclick = () => { hudLayout.floating = false; hudLayout.pos = [null, null, null]; hudLayout.topPos = null; saveLayout(); };
+  tools.querySelector('#topScale').oninput = (e) => { hudLayout.topScale = +e.target.value; saveLayout(); };
+  tools.querySelector('#barAlpha').oninput = (e) => { hudLayout.alpha = Math.round((1 - +e.target.value) * 100) / 100; saveLayout(); };
   // dragging the corner up or down makes every window larger or smaller
   const grow = tools.querySelector('#growBar');
   grow.onpointerdown = (e) => {
@@ -414,6 +427,17 @@ function wireLayout() {
       if (hudLayout.locked) return;
       e.preventDefault(); grip.setPointerCapture(e.pointerId);
       const i = +grip.dataset.i;
+      if (i === 3) {
+        // the resource bar leaves the top edge on its first drag
+        if (!hudLayout.topPos) { const r = $('top').getBoundingClientRect(); hudLayout.topPos = { x: r.left, y: r.top }; applyLayout(); }
+        let from = { x: e.clientX, y: e.clientY };
+        grip.onpointermove = (m) => {
+          hudLayout.topPos.x += m.clientX - from.x; hudLayout.topPos.y += m.clientY - from.y; from = { x: m.clientX, y: m.clientY };
+          applyLayout();
+        };
+        grip.onpointerup = () => { grip.onpointermove = grip.onpointerup = null; saveLayout(); };
+        return;
+      }
       // the first drag lifts every window off the bar, each from where it stood
       if (!hudLayout.floating) {
         hudLayout.pos = BAR_PANELS.map((id) => { const r = $(id).getBoundingClientRect(); return { x: r.left, y: r.top }; });
@@ -530,8 +554,8 @@ function drawOverlay(ov, overlay) {
     if (s.repairing && s.progress >= 1) {
       const waiting = sim.time - s.lastHit <= REPAIR.quiet;
       ov.font = '600 10px system-ui, sans-serif'; ov.textAlign = 'center';
-      ov.fillStyle = 'rgba(0,0,0,.7)'; ov.fillText(`${waiting ? 'Repair waits' : 'Repairing'} ${Math.floor(100 * clamp(hp / max, 0, 1))}%`, x + w / 2 + 1, y - 3);
-      ov.fillStyle = waiting ? '#ffd27a' : '#7dffb0'; ov.fillText(`${waiting ? 'Repair waits' : 'Repairing'} ${Math.floor(100 * clamp(hp / max, 0, 1))}%`, x + w / 2, y - 4);
+      ov.fillStyle = 'rgba(0,0,0,.7)'; ov.fillText(`${Math.floor(100 * clamp(hp / max, 0, 1))}%`, x + w / 2 + 1, y - 3);
+      ov.fillStyle = waiting ? '#ffd27a' : '#7dffb0'; ov.fillText(`${Math.floor(100 * clamp(hp / max, 0, 1))}%`, x + w / 2, y - 4);
       ov.textAlign = 'left';
     }
   }

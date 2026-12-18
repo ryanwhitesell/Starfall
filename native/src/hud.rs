@@ -76,7 +76,7 @@ pub const MENU_SIZES: [f32; 7] = [0.8, 0.9, 1.0, 1.15, 1.3, 1.45, 1.6];
 
 pub fn draw(ctx: &egui::Context, m: &mut Match, cam: &mut Camera, input: &HudInput, layout: &mut HudLayout, actions: &mut Vec<AppAction>) {
     overlay(ctx, m, input);
-    top_bar(ctx, m, actions);
+    top_bar(ctx, m, layout, actions);
     status(ctx, m, input);
     if m.sim.war {
         let me = &m.sim.players[m.me];
@@ -144,7 +144,7 @@ fn overlay(ctx: &egui::Context, m: &Match, input: &HudInput) {
         // how much of the hull and armour is back while a repair is under way
         if s.repairing && s.progress >= 1.0 {
             let waiting = m.sim.time - s.last_hit <= 3.0;
-            let text = format!("{} {}%", if waiting { "Repair waits" } else { "Repairing" }, (100.0 * (hp / max).clamp(0.0, 1.0)).floor());
+            let text = format!("{}%", (100.0 * (hp / max).clamp(0.0, 1.0)).floor());
             let font = egui::FontId::proportional(10.0);
             let c = pos2(x + w / 2.0, y - 4.0);
             painter.text(c + vec2(1.0, 1.0), Align2::CENTER_BOTTOM, &text, font.clone(), Color32::from_black_alpha(180));
@@ -292,15 +292,37 @@ const TOP: f32 = 36.0;
 const CARD: f32 = 520.0;
 
 /// the resource bar across the top
-fn top_bar(ctx: &egui::Context, m: &Match, actions: &mut Vec<AppAction>) {
+fn top_bar(ctx: &egui::Context, m: &Match, layout: &mut HudLayout, actions: &mut Vec<AppAction>) {
     let sim = &m.sim;
     let me = &sim.players[m.me];
-    let width = ctx.content_rect().width();
-    egui::Area::new(egui::Id::new("top")).fixed_pos(pos2(0.0, 0.0)).show(ctx, |ui| {
-        frame().show(ui, |ui| {
-            ui.set_width(width - 14.0);
+    let screen = ctx.content_rect();
+    let k = layout.top_scale.clamp(0.6, 1.6);
+    layout.top_scale = k;
+    // docked it spans the top edge; floating it keeps a width of its own
+    let width = if layout.top.is_some() { if sim.war { 560.0 } else { 360.0 } } else { screen.width() / k - 14.0 };
+    let at = layout.top.map_or(pos2(0.0, 0.0), |p| pos2(p[0].clamp(0.0, (screen.right() - width * k).max(0.0)), p[1].clamp(0.0, screen.bottom() - 24.0)));
+    let id = egui::Id::new("top");
+    ctx.set_transform_layer(egui::LayerId::new(egui::Order::Middle, id), egui::emath::TSTransform::new(at.to_vec2(), k));
+    let mut moved = egui::Vec2::ZERO;
+    let mut rescale = 0.0f32;
+    egui::Area::new(id).fixed_pos(pos2(0.0, 0.0)).constrain(false).show(ctx, |ui| {
+        window_frame(layout.alpha).show(ui, |ui| {
+            ui.set_width(width);
             ui.set_height(TOP - 14.0);
             ui.horizontal(|ui| {
+                if !layout.locked {
+                    // grip to move the bar by; unlock the windows below to use it
+                    let (grip, response) = ui.allocate_exact_size(vec2(22.0, TOP - 16.0), Sense::click_and_drag());
+                    let color = if response.hovered() || response.dragged() { Color32::from_rgb(240, 168, 58) } else { DIM };
+                    for row in 0..3 {
+                        let y = grip.center().y - 5.0 + row as f32 * 4.0;
+                        ui.painter().line_segment([pos2(grip.left() + 2.0, y), pos2(grip.right() - 2.0, y)], Stroke::new(1.5, color));
+                    }
+                    let response = response.on_hover_cursor(egui::CursorIcon::Grab).on_hover_text("Drag to move the resource bar");
+                    if response.dragged() {
+                        moved = ctx.input(|i| i.pointer.delta());
+                    }
+                }
                 if ui.button(RichText::new("MENU").size(11.5).strong()).clicked() {
                     actions.push(AppAction::Pause);
                 }
@@ -326,10 +348,26 @@ fn top_bar(ctx: &egui::Context, m: &Match, actions: &mut Vec<AppAction>) {
                     let units = if sim.war { format!("{}/{}", me.units, sim.cap) } else { format!("{}", me.units) };
                     ui.label(RichText::new(units).strong().size(15.0));
                     ui.label(RichText::new("UNITS").size(10.0).color(DIM));
+                    if !layout.locked {
+                        let (handle, response) = ui.allocate_exact_size(vec2(16.0, TOP - 16.0), Sense::click_and_drag());
+                        let color = if response.hovered() || response.dragged() { Color32::from_rgb(240, 168, 58) } else { DIM };
+                        ui.painter().add(egui::Shape::convex_polygon(vec![handle.right_bottom(), pos2(handle.right() - 11.0, handle.bottom()), pos2(handle.right(), handle.bottom() - 11.0)], color, Stroke::NONE));
+                        let response = response.on_hover_cursor(egui::CursorIcon::ResizeVertical).on_hover_text("Drag up or down to make the resource bar larger or smaller");
+                        if response.dragged() {
+                            rescale = -ctx.input(|i| i.pointer.delta().y) / 220.0;
+                        }
+                    }
                 });
             });
         });
     });
+    if moved != egui::Vec2::ZERO {
+        let from = layout.top.unwrap_or([0.0, 0.0]);
+        layout.top = Some([from[0] + moved.x, from[1] + moved.y]);
+    }
+    if rescale != 0.0 {
+        layout.top_scale = (layout.top_scale + rescale).clamp(0.6, 1.6);
+    }
 }
 
 /// where the three command windows are and how they look; kept between games
@@ -344,10 +382,14 @@ pub struct HudLayout {
     pub scale: f32,
     /// top left corner of the minimap, selection and build windows on the screen; none means docked along the bottom
     pub pos: [Option<[f32; 2]>; 3],
+    /// top left corner of the resource bar; none means along the top edge
+    pub top: Option<[f32; 2]>,
+    /// how large the resource bar is drawn
+    pub top_scale: f32,
 }
 impl Default for HudLayout {
     fn default() -> HudLayout {
-        HudLayout { alpha: 0.94, locked: true, scale: 1.0, pos: [None; 3] }
+        HudLayout { alpha: 0.94, locked: true, scale: 1.0, pos: [None; 3], top: None, top_scale: 1.0 }
     }
 }
 impl HudLayout {
@@ -435,13 +477,17 @@ fn command_bar(ctx: &egui::Context, m: &mut Match, cam: &mut Camera, input: &Hud
                     ui.label(RichText::new(["MAP", "SELECTION", "BUILD"][i]).size(10.0).strong().color(DIM));
                     if i == 1 {
                         ui.add_space(8.0);
-                        ui.label(RichText::new("Opacity").size(10.0).color(DIM));
-                        ui.add_sized([70.0, 12.0], egui::Slider::new(&mut layout.alpha, 0.15..=1.0).show_value(false));
+                        ui.label(RichText::new("Transparency").size(10.0).color(DIM));
+                        // stored as opacity, shown as how see-through the windows are
+                        let mut clear = 1.0 - layout.alpha;
+                        if ui.add_sized([70.0, 12.0], egui::Slider::new(&mut clear, 0.0..=0.85).show_value(false)).changed() {
+                            layout.alpha = 1.0 - clear;
+                        }
                         let label = if layout.locked { "Unlock" } else { "Lock" };
                         if ui.add(egui::Button::new(RichText::new(label).size(10.0)).small()).on_hover_text("Locked windows stay where they are and keep their size").clicked() {
                             layout.locked = !layout.locked;
                         }
-                        if !layout.docked() && ui.add(egui::Button::new(RichText::new("Dock").size(10.0)).small()).on_hover_text("Put the windows back along the bottom").clicked() {
+                        if (!layout.docked() || layout.top.is_some()) && ui.add(egui::Button::new(RichText::new("Dock").size(10.0)).small()).on_hover_text("Put the windows back along the bottom").clicked() {
                             dock_all = true;
                         }
                     }
@@ -499,6 +545,7 @@ fn command_bar(ctx: &egui::Context, m: &mut Match, cam: &mut Camera, input: &Hud
         layout.scale = (layout.scale + rescale).clamp(0.6, 1.8);
     }
     if dock_all {
+        layout.top = None;
         layout.pos = [None; 3];
     }
 }
