@@ -59,6 +59,35 @@ test('private invites, listings, build checks and last slot over real sockets',{
   assert.deepEqual(await list(),[]);
 });
 
+test('guests can edit shared settings and stale writes cannot overwrite them',()=>{
+  const r=roomWith(3), [host,guest,other]=r.members;
+  const revision=r.revision, lobby=structuredClone(r.d);
+  lobby.mode='waves';
+  lobby.mapScale=175;
+  lobby.rules={income:150};
+  lobby.slots[0].fleet={invalid:1};
+  lobby.slots[2].bonus=150;
+  lobby.slots[3].control='ai';
+  r.message(guest,{t:'settings',revision,lobby});
+  for(const p of [host,other]) r.message(p,{t:'settings',revision,lobby:{...lobby,mode:'fleet'}});
+  assert.equal(r.d.mode,'waves');
+  assert.equal(r.d.mapScale,175);
+  assert.equal(r.d.rules.income,150);
+  assert.equal(r.d.slots[0].fleet,undefined);
+  assert.equal(r.d.slots[2].bonus,150);
+  assert.equal(r.d.slots[3].control,'ai');
+});
+
+test('guest custom maps survive host transfer',()=>{
+  const r=roomWith(2), [host,guest]=r.members;
+  const layout={size:420,starts:[{x:120,z:30},{x:-180,z:-20}],env:'city',seed:1,
+    nodes:[{kind:'alloy',amount:500,x:10,z:0}]};
+  r.message(guest,{t:'settings',revision:r.revision,lobby:{...r.d,map:'custom',layout}});
+  r.remove(host);
+  assert.deepEqual(r.d.layout,layout);
+  assert.equal(r.d.map,'custom');
+});
+
 test('creator transfer, restricted settings and valid fleet choices',()=>{
   const r=roomWith(3,'fleet');
   const [a,b,c]=r.members;
@@ -431,4 +460,29 @@ test('host map scale is validated and shared with every client',()=>{
     r.start({map:DATA.maps.duel});
     for(const member of r.members) assert.equal(member.ws.messages.at(-1).setup.mapScale,expected);
   }
+});
+
+test('construction zones match spatial placement rules for friendly, allied and hostile structures',()=>{
+  const sim=waveMatch('production');
+  const player=sim.players[0];
+  player.alloy=player.flux=5000;
+  const base=sim.ships.find(s=>s.type==='nexus' && s.p===0);
+  const ally=sim.players[1];
+  ally.side=player.side;
+  const allied=sim.byId.get(sim.spawn(1,'reactor',-130,0,0).members[0]);
+  allied.progress=0.5;
+  assert.equal(sim.buildZones(0,'reactor').supply.length,1);
+  allied.progress=1;
+  assert.equal(sim.buildZones(0,'reactor').supply.length,2);
+  for(const type of ['reactor','pdturret','bastion']){
+    const {supply,blocked}=sim.buildZones(0,type);
+    assert.equal(supply[0].r,base.def.buildRange);
+    assert.equal(blocked[0].r,base.def.radius+sim.def(0,type).radius+4);
+    for(let x=-400;x<=400;x+=17) for(let z=-160;z<=160;z+=13){
+      const inside=c=>Math.hypot(x-c.x,z-c.z)<c.r;
+      assert.equal(sim.placement(0,type,x,z).ok,supply.some(inside)&&!blocked.some(inside),type+' '+x+','+z);
+    }
+  }
+  assert.equal(sim.buildZones(0,'extractor').fields.length,2);
+  assert.equal(sim.buildZones(0,'siphon').fields.length,1);
 });

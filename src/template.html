@@ -157,8 +157,6 @@ details.fleet td.count button { padding: 1px 0; width: 30px; }
 #top button, #bar button, #barTools button { text-shadow: inherit; transition-property: border-color; }
 #top button:hover, #bar button:hover, #barTools button:hover { background: rgba(39,50,74,var(--barAlpha)); }
 #bar button.active, #build .body button.active { background: rgba(58,43,18,var(--barAlpha)); }
-#bar .tier { background: rgba(12,17,27,var(--raisedAlpha)); }
-#bar .tier.done { background: rgba(16,48,31,var(--raisedAlpha)); }
 #top.floating { right: auto; width: max-content; max-width: calc(100vw - 8px); border-width: 1px; }
 #barTools label { display: inline-flex; align-items: center; gap: 6px; }
 #barTools { max-width: calc(100vw - 16px); box-sizing: border-box; flex-wrap: wrap; position: fixed; left: 8px; z-index: 3; display: flex; align-items: center; gap: 6px; padding: 2px 6px; font-size: 11px; color: var(--dim); background: var(--barSurface); border: 1px solid var(--line); }
@@ -202,8 +200,6 @@ body.unlocked .grip { display: block; }
 #build .body button:hover { background: var(--raise2); }
 .slotsRow { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
 .startChart { flex: none; }
-#build .tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; margin-bottom: 4px; }
-#build .tiers .tier { margin: 0; min-height: 52px; }
 #build .body .wide { grid-column: 1 / -1; margin-bottom: 3px; }
 #build button em { font-style: normal; font-family: var(--head); color: var(--amber); }
 #build button small { grid-column: 1 / -1; color: var(--dim); font-size: 10.5px; }

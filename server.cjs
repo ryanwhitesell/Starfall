@@ -28,11 +28,11 @@ function cleanStyle(value) {
   const seed=integer(value?.seed,0xffffffff) ? value.seed : 0;
   return value?.catalog===2 ? {paint,seed,catalog:2} : {paint,seed};
 }
-function settings(d, members) {
+function settings(d, members, editor = members[0]) {
   const slots = d.slots;
   check(Array.isArray(slots) && slots.length >= 2 && slots.length <= 8);
   check(typeof d.map === 'string' && /^[\w-]{1,80}$/.test(d.map));
-  check(!DATA.maps[d.map] || DATA.maps[d.map].starts.length === slots.length);
+  check(!Object.hasOwn(DATA.maps,d.map) || DATA.maps[d.map].starts.length === slots.length);
   check(integer(d.cap,500) && d.cap >= 20 && ['skirmish','fleet','waves'].includes(d.mode));
   for (const key of ['color','place']) check(new Set(slots.map(s=>s[key])).size === slots.length);
   const guests = new Map(members.slice(1).map(p=>[p.id,p]));
@@ -49,19 +49,21 @@ function settings(d, members) {
       check(guest);
       guests.delete(s.member);
       const old = guest.room.d.slots[guest.slot];
-      Object.assign(slot,{member:guest.id,name:guest.name,faction:old.faction,sub:old.sub,fleet:old.fleet});
+      Object.assign(slot,{member:guest.id,name:guest.name});
+      if (slot.faction===old.faction && slot.sub===old.sub) slot.fleet=old.fleet;
     } else {
       if (!i) Object.assign(slot,{name:members[0].name,member:members[0].id});
-      if (s.fleet) slot.fleet = Object.fromEntries(Object.entries(s.fleet).slice(0,40).filter(([k,v])=>/^[\w-]+$/.test(k)&&integer(v,500)));
+      if (!i && editor !== members[0]) {
+        const old = editor.room.d.slots[0];
+        if (slot.faction===old.faction && slot.sub===old.sub) slot.fleet=old.fleet;
+      } else if (s.fleet) slot.fleet = Object.fromEntries(Object.entries(s.fleet).slice(0,40).filter(([k,v])=>/^[\w-]+$/.test(k)&&integer(v,500)));
     }
     return slot;
   });
   check(!guests.size);
-  for (const p of members) p.slot = next.findIndex(s=>s.member===p.id);
   const rules = Object.fromEntries(Object.entries(d.rules || {}).filter(([k,v])=>
     ['alloy','flux','data','income','richness','build','research','squads','tier','allies','short'].includes(k) && integer(v,100000)));
-  // Guests may not have a local copy of a host-created map. Only forward
-  // the validated geometry needed for the lobby's start-position chart.
+  // Share only validated custom map data so any browser can host the selected map.
   const layout = d.layout;
   let preview;
   if (!Object.hasOwn(DATA.maps,d.map) && layout) {
@@ -70,7 +72,20 @@ function settings(d, members) {
       check(Number.isFinite(pos?.x) && Number.isFinite(pos.z) && Math.max(Math.abs(pos.x),Math.abs(pos.z))<=layout.size);
       return {x:pos.x,z:pos.z};
     })};
+    if (layout.nodes !== undefined) {
+      check(layout.size>=250 && layout.size<=850 && Array.isArray(layout.nodes) && layout.nodes.length<=90);
+      check(['azure','city','siege','ringed','ember','void'].includes(layout.env) && integer(layout.seed,1e9));
+      preview.env=layout.env;
+      preview.seed=layout.seed;
+      preview.nodes=layout.nodes.map(({x,z,kind,amount})=>{
+        check(Number.isFinite(x) && Number.isFinite(z) && Math.max(Math.abs(x),Math.abs(z))<=layout.size);
+        check(['alloy','flux'].includes(kind) && Number.isFinite(amount) && amount>=500 && amount<=30000);
+        return {x,z,kind,amount};
+      });
+    }
   }
+  if (editor !== members[0]) check(Object.hasOwn(DATA.maps,d.map) || preview?.nodes);
+  for (const p of members) p.slot = next.findIndex(s=>s.member===p.id);
   return {...matchOptions(d),layout:preview,slots:next, rules, rulesOpen:!!d.rulesOpen, mode:d.mode,map:d.map,mapName:cleanText(d.mapName),
     cap:d.cap,points:integer(d.points,50000)?d.points:4000,tier:integer(d.tier,3)?d.tier:0};
 }
@@ -161,7 +176,7 @@ class Room {
       [slots[0],slots[owner.slot]] = [slots[owner.slot],slots[0]];
       slots[0].control = 'human';
       owner.slot = 0;
-      if (!Object.hasOwn(DATA.maps,this.d.map)) {
+      if (!Object.hasOwn(DATA.maps,this.d.map) && !this.d.layout?.nodes) {
         const map = Object.keys(DATA.maps).find(k=>DATA.maps[k].starts.length===slots.length);
         if (!map) return this.end('Custom map unavailable.');
         this.d.map = map;
@@ -222,10 +237,10 @@ class Room {
           s.color=m.color;
         }
       } else if (m.t==='fleet') s.fleet=fleetFor(s,m.fleet);
-      else if (!p.slot && ['settings','start'].includes(m.t)) {
+      else if (m.t==='settings' || (!p.slot && m.t==='start')) {
         if (m.revision!==this.revision) return this.snapshot(p,'Lobby changed. Check settings and retry.');
         if (m.t==='start') return this.start(m.setup);
-        this.d=settings(m.lobby,this.members);
+        this.d=settings(m.lobby,this.members,p);
       } else return;
       return this.share();
     }

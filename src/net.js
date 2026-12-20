@@ -27,9 +27,13 @@ function addChatLine(log, who, text, color) {
     if (log.id === 'log') setTimeout(() => line.remove(), 20000);
 }
 function describeLobbyMap(d) {
-  const {name,size,starts} = allMaps()[d.map];
-  d.mapName = name;
-  d.layout = Object.hasOwn(DATA.maps,d.map) ? undefined : {size,starts};
+  const map = lobbyMaps(d)[d.map];
+  d.mapName = map.name;
+  if (Object.hasOwn(DATA.maps,d.map)) delete d.layout;
+  else {
+    const {size,starts,env,seed,nodes} = cleanMap(map);
+    d.layout = {size,starts,env,seed,nodes};
+  }
 }
 function createSession(name, room) {
   const net = {name:cleanName(name), room, status:'Connecting…', me:0, phase:0, ping:0};
@@ -135,7 +139,7 @@ function createSession(name, room) {
         net.room=m.room;
         net.me=m.you;
         m.lobby.open=net.lobby?.open;
-        if (m.you && net.lobby) m.lobby.rulesOpen=net.lobby.rulesOpen;
+        if (net.lobby) m.lobby.rulesOpen=net.lobby.rulesOpen;
         net.lobby=m.lobby;
         const {faction,sub,color}=net.lobby.slots[net.me];
         store.set('online.player',{faction,sub,color});
@@ -312,7 +316,7 @@ screens.host = screens.join = {
     const free = d.slots.filter((s) => s.control === 'open').length;
     return `<h2>Multiplayer lobby</h2><p class="dim">${esc(lobby.room.name)} &middot; Host: ${esc(d.slots[0].name)}</p>
       <div class="row"><label>Game type <select data-field="mode">${option('waves','Waves',d.mode)}${option('skirmish', 'Skirmish: build a base', d.mode)}${option('fleet', 'Fleet battle: spend points on ships', d.mode)}</select></label></div>
-      ${setupForm(d, true, guest)}
+      ${setupForm(d, true)}
       ${appearancePanel(d.slots[lobby.me])}
       ${d.mode === 'fleet' ? fleetBuilder(d, true, lobby.me) : ''}
       <p>${free ? free+' open · '+(lobby.room.secret?'Invite only':'Public') : 'Match full'}</p>
@@ -338,19 +342,17 @@ screens.host = screens.join = {
     const faction = own('faction'), sub = own('sub'), color = own('color');
     faction.id='pick'; sub.id='pickSub'; color.id='pickColor';
     if (me) {
-      for (const el of box.querySelectorAll('[data-field], [data-rule], #rulesReset')) {
-        el.disabled = el !== faction && el !== sub && el !== color;
-      }
-      faction.onchange = () => lobby.pick(faction.value, undefined, +color.value);
-      sub.onchange = color.onchange = () => lobby.pick(faction.value, sub.value, +color.value);
-      const rules = box.querySelector('#rules');
-      if (rules) rules.ontoggle = () => { d.rulesOpen = rules.open; };
-      if (d.mode === 'fleet') wireFleetBuilder(root,d,redraw,slot=>lobby.sendFleet(slot.fleet || null));
-    } else {
-      const share = () => { lobby.shareLobby(); redraw(); };
-      wireSetup(box,d,share,true);
-      if (d.mode === 'fleet') wireFleetBuilder(root,d,share);
+      for (const el of [faction,sub,color]) el.onchange = e => {
+        e.stopPropagation();
+        lobby.pick(faction.value, el === faction ? undefined : sub.value, +color.value);
+      };
     }
+    // Wait for the authoritative snapshot, since changing maps can move our slot.
+    wireSetup(box,d,lobby.shareLobby,true);
+    if (d.mode === 'fleet') wireFleetBuilder(root,d,redraw,slot=>{
+      if (me && slot === d.slots[me]) lobby.sendFleet(slot.fleet || null);
+      else lobby.shareLobby();
+    });
     wireLobbyColors(box);
     if (me) return;
     root.querySelector('#go').onclick = () => {

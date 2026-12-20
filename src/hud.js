@@ -7,7 +7,7 @@ const BUILD_MENU = [
   ['pdturret', 'KeyC'], ['bastion', 'KeyB'], ['battery', 'KeyN'], ['pylon', 'Comma'], ['disruptor', 'Period'], ['market', 'Equal'],
 ];
 const UNIT_KEYS = ['KeyI', 'KeyO', 'KeyP', 'BracketLeft', 'BracketRight', 'Semicolon'];
-const MENU_TABS = [['ships', 'Ships'], ['buildings', 'Buildings'], ['defenses', 'Defenses'], ['upgrades', 'Upgrades'], ['powers', 'Powers']];
+const MENU_TABS = [['ships', 'Ships'], ['buildings', 'Buildings'], ['defenses', 'Defenses'], ['powers', 'Powers']];
 const MENU_SIZES = [0.8, 0.9, 1, 1.15, 1.3, 1.45, 1.6];
 // which part of the build menu is showing; selecting a yard switches to its ships and back again
 const buildMenu = { tab: 'buildings', yard: 0, before: null };
@@ -64,6 +64,7 @@ function yardUnits(yard) {
 }
 
 function resetHud() {
+  hud.outline = null;
   hud.hoverBuilding = null;
   Object.assign(buildMenu, { tab: 'buildings', yard: 0, before: null });
   G.placing = null; G.aiming = false; G.casting = false; G.attackArmed = false; G.warping = null;
@@ -216,17 +217,19 @@ function updateBuildPanel() {
   const poor = (c) => me.alloy < (c.alloy || 0) || me.flux < (c.flux || 0);
   const button = (act, arg, name, key, sub, off, title, active) =>
     `<button data-act="${act}" data-arg="${arg}" class="${off ? 'poor' : ''} ${active ? 'active' : ''}" title="${esc(title || '')}"><b>${esc(name)}</b><em>${key}</em><small>${sub}</small></button>`;
-  // a newly selected yard shows its ships and any other building its upgrades; letting go goes back to where you were
+  // Only production yards temporarily switch the active tab.
   const yardId = yard && yard.progress >= 1 ? yard.id : 0;
-  const upgradable = [...G.selected].map((id) => sim.byId.get(id)).find((s) => s && s.p === G.me && s.def.structure && s.progress >= 1 && !s.queue);
-  const focusId = yardId || upgradable?.id || 0, focusTab = yardId ? 'ships' : 'upgrades';
-  if (focusId !== buildMenu.yard) {
-    if (focusId && !buildMenu.yard) { if (buildMenu.tab !== focusTab) { buildMenu.before = buildMenu.tab; buildMenu.tab = focusTab; } }
-    else if (focusId) buildMenu.tab = focusTab;
-    else if (buildMenu.before) { buildMenu.tab = buildMenu.before; buildMenu.before = null; }
-    buildMenu.yard = focusId;
+  if (yardId !== buildMenu.yard) {
+    if (yardId) {
+      if (!buildMenu.yard && buildMenu.tab !== 'ships') buildMenu.before = buildMenu.tab;
+      buildMenu.tab = 'ships';
+    } else if (buildMenu.before) {
+      buildMenu.tab = buildMenu.before;
+      buildMenu.before = null;
+    }
+    buildMenu.yard = yardId;
   }
-  let html = '';
+  let html = sellButton();
   const waiting = new Map();
   for (const r of me.reserve) waiting.set(r.type, (waiting.get(r.type) || 0) + 1);
   if (G.warping && G.warping !== 'wave' && !waiting.has(G.warping)) G.warping = null;
@@ -253,26 +256,6 @@ function updateBuildPanel() {
 
   if (buildMenu.tab === 'buildings') html += structures(false);
   else if (buildMenu.tab === 'defenses') html += structures(true);
-  else if (buildMenu.tab === 'upgrades') {
-    // what the selection could become: three tiers for each kind of thing selected
-    const types = [];
-    for (const id of G.selected) { const s = sim.byId.get(id); if (s && s.p === G.me && !types.includes(s.type)) types.push(s.type); }
-    types.sort((a, b) => !!sim.base[b].structure - !!sim.base[a].structure);
-    html += sellButton();
-    if (!types.length) html += '<small class="hint">Click one of your buildings or ships to see what it can be upgraded to. Upgrades are researched in a Laboratory and apply to every one of that kind.</small>';
-    else if (!sim.slots(G.me)) html += '<small class="hint error">Build a Laboratory to research upgrades.</small>';
-    for (const type of types.slice(0, 4)) {
-      const next = sim.nextResearch(G.me, type);
-      html += `<h3>${esc(sim.def(G.me, type).name)}</h3><div class="tiers">` + DATA.upgrades[type].map((tier, i) => {
-        const text = `${esc(tier.name)}<small>${esc(tier.text)}</small>`;
-        const running = me.projects.find((q) => q.type === type && q.level === i);
-        if (i < next.level) return `<div class="tier done">${text}</div>`;
-        if (running) return `<button class="tier" data-act="unresearch" data-arg="${type}">${text}<u data-project="${type}"></u></button>`;
-        if (i === next.level) return `<button class="tier ${next.reason ? 'poor' : ''}" data-act="research" data-arg="${type}" title="${esc(next.reason)}">${text}<small>${costText(next.cost)}${next.cost.time ? ` · ${next.cost.time}s` : ''}</small></button>`;
-        return `<div class="tier">${text}</div>`;
-      }).join('') + '</div>';
-    }
-  }
   else if (buildMenu.tab === 'powers') {
     const power = myPower(), rest = Math.max(0, Math.ceil(me.abilityReady - sim.time));
     html += `<button data-act="cast" class="wide ${rest || me.flux < power.flux ? 'poor' : ''} ${G.casting ? 'active' : ''}" title="${esc(power.text)}"><b>${power.name}</b><em>R</em><small>${rest ? `Ready in ${rest}s` : `${power.flux} Flux`}</small></button>`;
@@ -287,7 +270,7 @@ function updateBuildPanel() {
         '<button data-act="unqueue" class="wide"><b>Remove last</b><em>Del</em></button>';
     }
     html += `<small class="hint">${G.touch ? 'Tap the ground' : 'Right click'} to set the rally point.</small>` +
-      sellButton() + '<button data-act="deselect" class="wide"><b>Deselect yard</b><em>Esc</em></button>';
+      '<button data-act="deselect" class="wide"><b>Deselect yard</b><em>Esc</em></button>';
   } else {
     html += `<div class="grid">${allUnits().map((u) => {
       const at = yardFor(u);
@@ -301,10 +284,6 @@ function updateBuildPanel() {
   const scrolled = $('build').querySelector('.body')?.scrollTop;
   setHtml('build', `${head}<div class="body">${html}</div>`);
   if (scrolled) $('build').querySelector('.body').scrollTop = scrolled;
-  for (const q of me.projects) {
-    const fill = $('build').querySelector(`[data-project="${q.type}"]`);
-    if (fill) fill.style.width = `${(100 * q.work) / q.time}%`;
-  }
   const bar = $('progress');
   if (bar && yard && yard.queue.length) bar.style.width = `${(100 * yard.work) / sim.def(G.me, yard.queue[0].type).buildTime}%`;
 }
@@ -500,7 +479,12 @@ function updateHud(dt, fps) {
   else if (G.warping === 'wave') status = 'Choose a drop zone on the map or minimap';
   else if (G.warping) status = `Warp in ${sim.def(G.me, G.warping).name}: ${G.touch ? 'tap' : 'click'} where it should arrive (map or minimap)`;
   else if (G.casting) status = `${myPower().name}: ${G.touch ? 'tap' : 'click'} where to use it`;
-  else if (G.placing) status = `Place ${sim.def(G.me, G.placing).name}: ${G.touch ? 'tap a spot' : 'click (Shift for more), right click to cancel'}`;
+  else if (G.placing) {
+    const def = sim.def(G.me,G.placing);
+    const hint = def.extracts ? 'Cyan marks available fields' : 'Cyan boundary, red exclusions';
+    status = `${def.name} | ${hint} | ${G.touch ? 'Tap to place' : 'Shift for more, right click to cancel'}`;
+    if (mouse.inside && !G.touch && hud.placementReason) status = `${def.name} | ${hint} | ${hud.placementReason}`;
+  }
   else if (G.attackArmed) status = 'Attack-move: choose a destination';
   if (now < hud.toastUntil) status = hud.toast;
   if ($('status').textContent !== status) $('status').textContent = status;
@@ -535,6 +519,102 @@ function updateHud(dt, fps) {
 }
 
 // ---------------------------------------------------------------- overlay and minimap
+// Split at circle intersections and map edges. The midpoint of each arc
+// tells us whether it borders open ground or is buried inside another zone.
+function buildOutline({supply,blocked,fields}, size) {
+  const outer = [], holes = [], circles = [...supply,...blocked];
+  const sources = new Set(supply);
+  const inside = (c,x,z) => (x-c.x)**2 + (z-c.z)**2 < c.r*c.r;
+  const arcs = (c,isHole) => {
+    const cuts = [0,TAU];
+    const add = a => cuts.push((a+TAU)%TAU);
+    const nearby = [];
+    for (const other of circles) {
+      if (c === other) continue;
+      const dx = other.x-c.x, dz = other.z-c.z, d = Math.hypot(dx,dz);
+      if (d >= c.r+other.r) continue;
+      nearby.push(other);
+      if (d <= Math.abs(c.r-other.r)) continue;
+      const a = Math.atan2(dz,dx), span = Math.acos(clamp((d*d+c.r*c.r-other.r*other.r)/(2*d*c.r),-1,1));
+      add(a-span); add(a+span);
+    }
+    for (const edge of [-size,size]) {
+      const x = (edge-c.x)/c.r, z = (edge-c.z)/c.r;
+      if (Math.abs(x)<1) { add(Math.acos(x)); add(-Math.acos(x)); }
+      if (Math.abs(z)<1) { add(Math.asin(z)); add(Math.PI-Math.asin(z)); }
+    }
+    const localSupply = nearby.filter(o=>sources.has(o));
+    const localBlocks = nearby.filter(o=>!sources.has(o));
+    cuts.sort((a,b)=>a-b);
+    for (let i=1;i<cuts.length;i++) {
+      const from=cuts[i-1], to=cuts[i], mid=(from+to)/2;
+      const x=c.x+c.r*Math.cos(mid), z=c.z+c.r*Math.sin(mid);
+      if (to-from<1e-6 || Math.max(Math.abs(x),Math.abs(z))>size) continue;
+      if (localBlocks.some(o=>inside(o,x,z))) continue;
+      if (localSupply.some(o=>inside(o,x,z)) !== isHole) continue;
+      (isHole ? holes : outer).push({c,from,to});
+    }
+  };
+  for (const c of supply) arcs(c,false);
+  for (const c of blocked) if (supply.some(o=>Math.hypot(o.x-c.x,o.z-c.z)<o.r+c.r)) arcs(c,true);
+  for (const c of fields) outer.push({c,from:0,to:TAU});
+
+  // Close the outline where the build area runs up against a map boundary.
+  for (const edge of [-size,size]) for (const vertical of [true,false]) {
+    const cuts=[-size,size];
+    for (const c of circles) {
+      const d=edge-(vertical?c.x:c.z), center=vertical?c.z:c.x;
+      if (Math.abs(d)>=c.r) continue;
+      const span=Math.sqrt(c.r*c.r-d*d);
+      cuts.push(clamp(center-span,-size,size),clamp(center+span,-size,size));
+    }
+    cuts.sort((a,b)=>a-b);
+    const point=t=>vertical?[edge,t]:[t,edge];
+    for (let i=1;i<cuts.length;i++) {
+      const a=cuts[i-1], b=cuts[i], [x,z]=point((a+b)/2);
+      if (b>a && supply.some(o=>inside(o,x,z)) && !blocked.some(o=>inside(o,x,z)))
+        outer.push({line:[point(a),point(b)]});
+    }
+  }
+  return {outer,holes};
+}
+
+function drawBuildOutline(ctx,sim) {
+  if (!G.placing) { hud.outline=null; return; }
+  const cached=hud.outline;
+  if (!cached || cached.type!==G.placing || cached.sim!==sim || sim.tick-cached.tick>=6) {
+    hud.outline={type:G.placing,sim,tick:sim.tick,...buildOutline(sim.buildZones(G.me,G.placing),sim.size)};
+  }
+  ctx.save();
+  ctx.lineJoin='round';
+  ctx.lineCap='round';
+  const stroke=(parts,color,dash)=>{
+    ctx.beginPath();
+    for (const {c,from,to,line} of parts) {
+      let drawing=false;
+      const vertex=(x,z)=>{
+        const p=project(x,0,z);
+        if (!p) { drawing=false; return; }
+        if (drawing) ctx.lineTo(p.x,p.y);
+        else ctx.moveTo(p.x,p.y);
+        drawing=true;
+      };
+      if (line) { vertex(...line[0]); vertex(...line[1]); continue; }
+      const count=Math.ceil((to-from)*24);
+      for (let i=0;i<=count;i++) {
+        const a=from+(to-from)*i/count;
+        vertex(c.x+c.r*Math.cos(a),c.z+c.r*Math.sin(a));
+      }
+    }
+    ctx.setLineDash(dash);
+    ctx.strokeStyle='rgba(3,10,20,.8)'; ctx.lineWidth=4; ctx.stroke();
+    ctx.strokeStyle=color; ctx.lineWidth=2; ctx.stroke();
+  };
+  stroke(hud.outline.outer,'#54edff',[]);
+  stroke(hud.outline.holes,'#ff8066',[6,5]);
+  ctx.restore();
+}
+
 function drawOverlay(ov, overlay) {
   const dpr = Math.min(devicePixelRatio || 1, 2);
   if (overlay.width !== Math.round(innerWidth * dpr) || overlay.height !== Math.round(view.screenH * dpr)) {
@@ -543,6 +623,7 @@ function drawOverlay(ov, overlay) {
   ov.setTransform(dpr, 0, 0, dpr, 0, 0);
   ov.clearRect(0, 0, innerWidth, view.screenH);
   const sim = G.sim;
+  drawBuildOutline(ov,sim);
   let drawn = 0;
   for (const s of sim.ships) {
     if (s.px_ === HIDDEN || s.px_ === undefined) continue;

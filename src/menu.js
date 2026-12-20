@@ -166,8 +166,14 @@ function slotRows(d, online) {
   }).join('');
 }
 
-function setupForm(d, online, guest = false) {
-  const maps = guest ? { [d.map]: {name:d.mapName || d.map, ...(d.layout || DATA.maps[d.map])} } : allMaps();
+// Keep the selected custom map available even on browsers without a local copy.
+function lobbyMaps(d) {
+  const maps = allMaps();
+  if (d.layout) maps[d.map] = {...d.layout, id:d.map, name:d.mapName || d.map};
+  return maps;
+}
+function setupForm(d, online) {
+  const maps = online ? lobbyMaps(d) : allMaps();
   return `
     <div class="row">
       ${matchFields(d)}
@@ -220,13 +226,14 @@ function wireSetup(root, d, redraw, online) {
         // another faction has other ships, so a chosen fleet no longer fits
         if (field === 'faction' || field === 'sub') {
           delete slot.fleet;
-          if (online && slot.control === 'human') slot.fleet = lastFleet(slot);
+          if (online && !lobby.me && slot.control === 'human') slot.fleet = lastFleet(slot);
         }
       }
     } else if (field === 'map') {
       const map = allMaps()[el.value], guests = online ? d.slots.map((s, i) => ({ ...s, at: i })).filter((s) => s.control === 'net') : [];
-      if (guests.length + 1 > map.starts.length) { lobby.status = `That map has too few places for the ${guests.length + 1} players here.`; redraw(); return; }
+      if (guests.length + 1 > map.starts.length) { lobby.status = `That map has too few places for the ${guests.length + 1} players here.`; showScreen(lobby.me ? "join" : "host"); return; }
       d.map = el.value;
+      delete d.layout;
       d.slots = defaultSlots(map, d.slots);
       if (online) d.slots.forEach((s, i) => { if (i && s.control === 'human') s.control = 'open'; });
       for (const guest of guests.filter((g) => g.at >= map.starts.length)) {
@@ -250,7 +257,7 @@ const TIER_NAMES = ['None', 'Tier I', 'Tier II', 'Tier III'];
 // every ship this player could bring: the faction's, the sub-faction's and your own designs
 function fleetChoices(slot) {
   // a guest's own designs are not part of the host's match
-  const custom = slot.control === 'net' ? {} : cleanCustom(customContent()).ships;
+  const custom = slot.control === 'net' || lobby?.me ? {} : cleanCustom(customContent()).ships;
   const own = Object.keys(custom).filter((id) => custom[id].faction === slot.faction).sort();
   const ids = [...rosterOf(DATA, slot.faction, subKey(DATA, slot.faction, slot.sub)), ...own];
   return ids.map((id) => ({ id, def: custom[id] || DATA.ships[id] }));
@@ -311,7 +318,7 @@ function fleetBuilder(d, online = false, me = 0) {
   const slots = d.slots.map((s, i) => ({ s, i })).filter(({ s }) => s.control !== 'closed' && s.control !== 'open');
   return `<div class="row"><label>Starting upgrades <select data-field="tier">${TIER_NAMES.map((n, i) => option(i, n, d.tier || 0)).join('')}</select></label>${sortSelect('fleet', 'Order ships by')}</div>
     <p class="dim">Every side spends its points on squads of ships. Each ship type has a points price per squad; the unit cap still applies.${online ? ' Players choose their own ships in the lobby.' : ''}</p>` +
-    slots.map(({ s, i }) => fleetPanel(d, i, !online || i === me || (me === 0 && s.control === 'ai'), online && i === me)).join('');
+    slots.map(({ s, i }) => fleetPanel(d, i, !online || i === me || s.control === 'ai', online && i === me)).join('');
 }
 // `after(slot)` runs once a side's fleet has changed
 function wireFleetBuilder(root, d, redraw, after = () => {}) {
@@ -342,7 +349,7 @@ function wireFleetBuilder(root, d, redraw, after = () => {}) {
 }
 
 function makeSetup(d, online = false) {
-  const source = allMaps()[d.map];
+  const source = (online ? lobbyMaps(d) : allMaps())[d.map];
   // The server distributes the source map. Both network peers scale it on receipt.
   const map = online ? source : scaleBattleMap(source,d.mapScale);
   const custom = cleanCustom(customContent());

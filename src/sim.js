@@ -391,6 +391,31 @@ function createSim(data, setup) {
   };
   sim.affords = affords;
 
+  // Shared by the placement check and the construction overlay.
+  const supplyRadius = (p,s) => s.progress >= 1 && (s.p === p || (allyBuild && s.side === P[p].side)) ? s.def.buildRange : 0;
+  const clearance = (def,s) => s.def.radius + def.radius + 4;
+  const fieldClearance = def => def.radius + 16;
+  const enemyBuffer = 90, snapRadius = 34;
+  sim.buildZones = (p,type) => {
+    const def = defOf(p,type), supply = [], blocked = [], fields = [];
+    if (def.extracts) {
+      for (const n of sim.nodes) {
+        if (n.kind !== def.extracts || n.owner) continue;
+        const at = sim.placement(p,type,n.x,n.z);
+        if (at.ok || at.reason === 'Not enough resources') fields.push({x:n.x,z:n.z,r:snapRadius});
+      }
+    } else {
+      for (const s of sim.ships) {
+        if (!s.alive || !s.def.structure) continue;
+        const r = supplyRadius(p,s);
+        if (r) supply.push({x:s.x,z:s.z,r});
+        blocked.push({x:s.x,z:s.z,r:Math.max(clearance(def,s),s.side === P[p].side ? 0 : enemyBuffer)});
+      }
+      for (const n of sim.nodes) blocked.push({x:n.x,z:n.z,r:fieldClearance(def)});
+    }
+    return {supply,blocked,fields};
+  };
+
   // where may this structure go? extractors snap to a free resource field
   sim.placement = (p, type, x, z) => {
     let node = null;
@@ -398,7 +423,7 @@ function createSim(data, setup) {
     if (!BASE[type] || !BASE[type].structure || type === 'nexus') return no('Cannot be built');
     const def = defOf(p, type), side = P[p].side;
     if (def.extracts) {
-      let best = 34;
+      let best = snapRadius;
       for (const n of sim.nodes) {
         const d = dlen(n.x - x, n.z - z);
         if (n.kind === def.extracts && d < best) { best = d; node = n; }
@@ -415,16 +440,17 @@ function createSim(data, setup) {
       if (s.p === p && s.type === def.requires && s.progress >= 1) needs = true;
       if (!s.def.structure && !def.extracts) continue;
       const d = dlen(s.x - x, s.z - z);
-      if (s.p === p) {
-        if (s.def.structure && s.progress >= 1 && d < s.def.buildRange) supplied = true;
-        else if (def.extracts && !s.def.structure && d < 45) supplied = true;
-      } else if (allyBuild && s.side === side && s.def.structure && s.progress >= 1 && d < s.def.buildRange) supplied = true;
-      else if (s.def.structure && s.side !== side && d < 90) return no('Too close to the enemy');
-      if (s.def.structure && d < s.def.radius + def.radius + 4) return no('Blocked');
+      if (!s.def.structure) {
+        if (s.p === p && d < 45) supplied = true;
+        continue;
+      }
+      if (d < supplyRadius(p,s)) supplied = true;
+      if (s.side !== side && d < enemyBuffer) return no('Too close to the enemy');
+      if (d < clearance(def,s)) return no('Blocked');
     }
     if (!needs) return no(`Needs a ${BASE[def.requires].name}`);
     if (!supplied) return no(def.extracts ? 'Too far: send ships to the field' : 'Too far from your base');
-    if (!def.extracts && sim.nodes.some((n) => dlen(n.x - x, n.z - z) < def.radius + 16)) return no('Blocked by a resource field');
+    if (!def.extracts && sim.nodes.some((n) => dlen(n.x - x, n.z - z) < fieldClearance(def))) return no('Blocked by a resource field');
     if (!affords(p, def.cost)) return { ok: false, reason: 'Not enough resources', x, z, node };
     return { ok: true, reason: '', x, z, node };
   };

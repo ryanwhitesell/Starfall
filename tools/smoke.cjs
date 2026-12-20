@@ -124,12 +124,39 @@ const server=require('../server.cjs').createServer();
       await a.click('[data-act=build][data-arg=bastion]');
       await a.mouse.move(base.x,base.y);
       await a.waitForFunction(()=>ranges.some(r=>r.placing==='bastion'));
+      await a.evaluate(()=>{
+        game.cam.dist=game.cam.wantDist=500;
+        window.outlineColors=()=>{
+          const c=document.querySelector('#overlay');
+          const pixels=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+          let cyan=0,red=0;
+          for(let i=0;i<pixels.length;i+=4){
+            if(pixels[i+3]<200) continue;
+            if(pixels[i]===84 && pixels[i+1]===237 && pixels[i+2]===255) cyan++;
+            if(pixels[i]===255 && pixels[i+1]===128 && pixels[i+2]===102) red++;
+          }
+          return {cyan,red};
+        };
+      });
+      await a.waitForFunction(()=>outlineColors().cyan>20 && outlineColors().red>20);
+      await a.keyboard.press('Escape');
+      await a.waitForFunction(()=>outlineColors().cyan===0 && outlineColors().red===0);
+      await a.keyboard.press('k');
+      await a.waitForFunction(()=>game.G.placing==='reactor' && outlineColors().cyan>20 && outlineColors().red>20);
+      await a.keyboard.press('Escape');
+      await a.keyboard.press('x');
+      await a.waitForFunction(()=>game.G.placing==='extractor' && outlineColors().cyan>20 && outlineColors().red===0);
+      await a.evaluate(()=>{game.cam.dist=game.cam.wantDist=210;});
+      console.log('Defense, building and resource outlines passed');
       await a.keyboard.press('Escape');
       await a.mouse.move(tower.x,tower.y);
       await a.waitForFunction(x=>ranges.some(r=>!r.placing && !r.selected && r.x===x),tower.wx);
       await a.mouse.click(tower.x,tower.y);
       await a.mouse.move(5,100);
       await a.waitForFunction(()=>ranges.some(r=>r.selected) && document.querySelector('#buildingTip').hidden);
+      await a.waitForSelector('#build [data-act=sell]');
+      if(await a.locator('#build [data-arg=upgrades]').count() || !await a.locator('#build .tab.active[data-arg=defenses]').count())
+        throw Error('Selecting a tower should keep the Defenses tab open');
       console.log('Upgraded Bastion range shown on placement, hover and selection');
       for(const close of ['button','escape','outside']){
         await a.click('#build [data-act=open]');
@@ -176,7 +203,7 @@ const server=require('../server.cjs').createServer();
     console.log('joined');
     for (const p of [a,b]) {
       await p.waitForSelector('.startChart');
-      if (await p.locator('[data-field=mode]').isDisabled() !== (p===b)) throw Error('Lobby permissions');
+      if (await p.locator('[data-field]:disabled,[data-rule]:disabled').count() || await p.isDisabled('#go') !== (p===b)) throw Error('Lobby permissions');
       await p.click('#pickColor + .colorChoice');
       const colors=await p.locator('.colorPalette:popover-open span').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).backgroundColor));
       if (new Set(colors).size!==8) throw Error('Missing distinct swatches');
@@ -188,10 +215,14 @@ const server=require('../server.cjs').createServer();
     if (await lobbyState(a)!==await lobbyState(b)) throw Error('Lobby settings mismatch');
     console.log('Shared lobby, color swatches and permissions passed');
     if(process.argv.includes('waves')){
-      await a.selectOption('[data-field=mapScale]','175');
-      await b.waitForFunction(()=>game.lobby.lobby.mapScale===175);
-      if (!await b.isDisabled('[data-field=mapScale]')) throw Error('Guest can edit map size');
-      await a.selectOption('[data-field=mode]','waves');
+      await b.selectOption('[data-field=map]','maelstrom');
+      await a.waitForFunction(()=>game.lobby.lobby.map==='maelstrom');
+      await b.selectOption('[data-field=map]','duel');
+      await a.waitForFunction(()=>game.lobby.lobby.map==='duel');
+      await b.selectOption('[data-field=mapScale]','175');
+      await a.waitForFunction(()=>game.lobby.lobby.mapScale===175);
+      await b.selectOption('[data-field=mode]','waves');
+      await a.waitForFunction(()=>game.lobby.lobby.mode==='waves');
       await a.selectOption('[data-field=variant]','assembly');
       await a.selectOption('[data-field=seconds]','30');
       await a.selectOption('[data-field=planet]','siege');

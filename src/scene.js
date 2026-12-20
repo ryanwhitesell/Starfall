@@ -588,14 +588,13 @@ function drawBuildAids(time) {
     const g = groundAt(mouse.x, mouse.y);
     if (g) fx.ring(g.x, 0, g.z, STRIKE.radius, [1.0, 0.5, 0.2], 2, 0.9);
   }
+  hud.placementReason = '';
   if (!G.placing) return;
   const def = sim.def(G.me, G.placing), faction = G.setup.players[G.me].faction;
-  for (const s of sim.ships) {
-    if (s.p === G.me && s.def.structure && s.progress >= 1) fx.ring(s.x, -3, s.z, s.def.buildRange, [0.2, 0.7, 1.0], 0.5, 0.5 * hudLayout.lineBrightness);
-  }
   const g = groundAt(mouse.x, mouse.y);
   if (!g) return;
   const at = sim.placement(G.me, G.placing, g.x, g.z);
+  hud.placementReason = at.reason;
   const tint = at.ok ? [0.15, 0.9, 0.4] : [1.0, 0.15, 0.1];
   const yaw = sim.facing(G.me);
   writeInstance(G.renderer.meshes.get(`${def.model}_${faction}`), at.x, -5, at.z, yaw, 0, 0, 1, tint, 0, tint, 1);
