@@ -71,6 +71,7 @@ function createSim(data, setup) {
       id: i, faction: p.faction, sub: subKey(content, p.faction, p.sub), roster: rosterOf(content, p.faction, p.sub), abilityReady: 40, side: p.team, control: p.control, level: p.level || 'normal', alive: p.control !== 'closed',
       alloy: war ? Math.round((rules.alloy * rules.bonus[i]) / 100) : 0, flux: war ? Math.round((rules.flux * rules.bonus[i]) / 100) : 0, data: war ? Math.round((rules.data * rules.bonus[i]) / 100) : 0, favor: 0, alloyRate: 0, fluxRate: 0, dataRate: 0, favorRate: 0,
       supply: 0, draw: 0, power: 1, boost: 0, boostReady: 0, strikeReady: 0, income: 1, econ: (rules.income * rules.bonus[i]) / 10000, lastAlert: -9,
+      points: setup.mode === 'fleet' && Number.isFinite(p.points) ? clamp(Math.floor(p.points), POINTS_RANGE[0], POINTS_RANGE[1]) : null,
       units: 0, queued: 0, kills: 0, lost: 0, levels: tier ? Object.fromEntries(Object.keys(content.ships).map((id) => [id, tier])) : {}, projects: [], has: {}, defs: {}, reserve: [],
     })),
   };
@@ -177,19 +178,26 @@ function createSim(data, setup) {
   // a mixed battle group of about `size` ships, for fleet battles
   // the ships the player chose, as [type, squads, most ships of that type]; null for the standard mix
   function chosenFleet(p) {
-    const pick = setup.players[p].fleet;
-    if (!pick) return null;
+    // in a points battle the side may spend its points and no more; a side that chose nothing gets the standard mix for them
+    const budget = P[p].points;
     const own = Object.keys(content.ships).filter((id) => content.ships[id].custom && content.ships[id].faction === P[p].faction).sort();
     const all = [...P[p].roster, ...own];
     const capital = (id) => content.ships[id].role === 'capital';
-    const plan = [];
-    for (const id of [...all.filter(capital), ...all.filter((id) => !capital(id))]) {
-      const squads = Object.hasOwn(pick, id) && Number.isFinite(pick[id]) ? Math.min(500, Math.floor(pick[id])) : 0;
-      if (squads < 1) continue;
-      const def = defOf(p, id), per = def.role === 'capital' ? 80 : def.per;
-      plan.push([id, squads, per ? Math.max(1, Math.floor(cap / per)) : Infinity]);
-    }
-    return plan.length ? plan : null;
+    const build = (pick) => {
+      const plan = [];
+      let left = budget;
+      for (const id of [...all.filter(capital), ...all.filter((id) => !capital(id))]) {
+        let squads = Object.hasOwn(pick, id) && Number.isFinite(pick[id]) ? Math.min(500, Math.floor(pick[id])) : 0;
+        if (budget !== null) { const each = squadPoints(BASE[id]); squads = Math.min(squads, Math.floor(left / each)); left -= Math.max(0, squads) * each; }
+        if (squads < 1) continue;
+        const def = defOf(p, id), per = def.role === 'capital' ? 80 : def.per;
+        plan.push([id, squads, per ? Math.max(1, Math.floor(cap / per)) : Infinity]);
+      }
+      return plan.length ? plan : null;
+    };
+    const pick = setup.players[p].fleet;
+    if (budget === null) return pick ? build(pick) : null;
+    return (pick && build(pick)) || build(pointsFleet(P[p].roster, BASE, budget));
   }
   function fleet(p, size) {
     const ids = P[p].roster;

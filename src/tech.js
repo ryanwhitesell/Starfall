@@ -23,6 +23,24 @@ function baseDefs(data) {
   return defs;
 }
 
+// ------------------------------------------------------------ fleet points
+// what a squad of a ship costs in a points battle, from its resource cost (balance files do not change it)
+const POINTS_RANGE = [500, 50000];
+function squadPoints(def) {
+  const c = (def && def.cost) || {};
+  return Math.max(1, Math.round(((c.alloy || 0) + (c.flux || 0) + 2 * (c.favor || 0)) / 5));
+}
+// the fleet an unchosen side gets: a share of its points for each class, as squads of each type
+function pointsFleet(ids, defs, points) {
+  const share = [0.18, 0.14, 0.2, 0.23, 0.25];
+  const out = {};
+  for (let i = 0; i < 5; i++) {
+    const squads = Math.floor((points * share[i]) / squadPoints(defs[ids[i]]));
+    if (squads > 0) out[ids[i]] = squads;
+  }
+  return out;
+}
+
 // ------------------------------------------------------------ balance files
 // percentages from a balance file (100 = unchanged): for everyone, per faction, per unit
 const BALANCE_STATS = ['hull', 'armor', 'shield', 'damage', 'range', 'speed', 'cost', 'buildTime'];

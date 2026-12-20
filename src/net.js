@@ -1,10 +1,10 @@
 // ============================================================================
-// Online play without a game server.
+// Online play through a WebSocket relay.
 //
 // A web page cannot accept connections, so a relay passes messages between the
 // browsers (WebSocket). Either the page comes from a Starfall web server, which
 // lists the open matches, or it was opened from a file and players join the
-// host's IP address, where the desktop program runs the relay. Everyone runs the
+// host's IP address, where a compatible relay is running. Everyone runs the
 // same simulation; only commands travel, in turns of 3 steps that the host puts
 // in order ("lockstep").
 // ============================================================================
@@ -163,7 +163,7 @@ function createSession(isHost, name, address, room = null) {
         spare = null;
         if (running || closed) return;
         net.listening = false;
-        net.status = room ? 'Lost the game server. Trying again…' : 'No relay found. Start Starfall Reach.exe, choose Online multiplayer and start the browser relay.';
+        net.status = room ? 'Lost the game server. Trying again…' : 'No relay found. Hosting requires a Starfall relay on this computer at port 7777.';
         net.onChange();
         clearTimeout(retry);
         retry = setTimeout(net.listen, 2500);
@@ -177,7 +177,7 @@ function createSession(isHost, name, address, room = null) {
         pending.push({ kind: 'resign', p: peer.slot });
         chatLine('Game', `${nameOf(peer.slot)} disconnected`);
       } else {
-        Object.assign(net.lobby.slots[peer.slot], { control: 'open', name: undefined });
+        Object.assign(net.lobby.slots[peer.slot], { control: 'open', name: undefined, fleet: undefined });
         shareLobby();
       }
     };
@@ -193,18 +193,31 @@ function createSession(isHost, name, address, room = null) {
         const at = slots.findIndex((s) => s.control === 'open');
         if (at < 0 || running) { refuse('There is no free place in this match.'); return; }
         peer.slot = at;
-        Object.assign(slots[at], { control: 'net', name: cleanName(m.name) });
+        Object.assign(slots[at], { control: 'net', name: cleanName(m.name), fleet: undefined });
         chatLine('Game', `${slots[at].name} joined`);
         shareLobby();
       } else if (peer.slot === null) return;
       else if (m.t === 'pick' && !running && Object.hasOwn(DATA.factions, m.faction)) {
         const slots = net.lobby.slots, mine = slots[peer.slot];
+        const before = `${mine.faction}/${mine.sub}`;
         Object.assign(mine, { faction: m.faction, sub: subKey(DATA, m.faction, m.sub) });
+        if (before !== `${mine.faction}/${mine.sub}`) delete mine.fleet;
         // a guest chooses their own colour; if someone has it, they trade
         if (Number.isInteger(m.color) && PLAYER_COLORS[m.color] && m.color !== mine.color) {
           const other = slots.find((s) => s !== mine && s.color === m.color);
           if (other) other.color = mine.color;
           mine.color = m.color;
+        }
+        shareLobby();
+      }
+      else if (m.t === 'fleet' && !running) {
+        // a guest's ships: only their faction's, whole squads, within reason; the battle holds them to their points
+        const mine = net.lobby.slots[peer.slot];
+        if (m.fleet === null) delete mine.fleet;
+        else if (m.fleet && typeof m.fleet === 'object') {
+          const own = rosterOf(DATA, mine.faction, mine.sub), fleet = {};
+          for (const id of own) if (Object.hasOwn(m.fleet, id) && Number.isFinite(m.fleet[id]) && m.fleet[id] >= 1) fleet[id] = Math.min(500, Math.floor(m.fleet[id]));
+          mine.fleet = fleet;
         }
         shareLobby();
       }
@@ -272,11 +285,13 @@ function createSession(isHost, name, address, room = null) {
         setup.cap = num(setup.cap, 20, 500, 100);
         setup.mode = setup.mode === 'fleet' ? 'fleet' : 'war';
         setup.fleetSize = setup.cap;
+        setup.players.forEach((p) => { p.points = num(p.points, POINTS_RANGE[0], POINTS_RANGE[1], 4000) | 0; });
         startMatch(setup, 'online', net).then(() => sendJson(channel, { t: 'ready' }));
       } else if (m.t === 'turn') turns.set(m.n, m);
     });
   };
 
+  net.sendFleet = (fleet) => { if (net.peers[0]?.channel) sendJson(net.peers[0].channel, { t: 'fleet', fleet }); };
   net.pick = (faction, sub, color) => { if (net.peers[0]?.channel) sendJson(net.peers[0].channel, { t: 'pick', faction, sub, color }); };
 
   // ------------------------------------------------ both, during a match
@@ -410,7 +425,7 @@ screens.online = {
     closeLobby();
     const body = root.querySelector('#onlineBody'), name = () => root.querySelector('#playerName').value;
     const byAddress = () => {
-      body.innerHTML = `<p class="dim">Friends join by the host’s IP address. The host runs <b>Starfall Reach.exe</b> and starts its browser relay (under Online multiplayer), which passes messages between the browsers.</p>
+      body.innerHTML = `<p class="dim">Hosting requires a separate Starfall WebSocket relay running on this computer on port 7777. Friends join using the host’s IP address.</p>
         <div class="row"><button id="hostGame">Host a match</button><span class="dim">with the relay running on this computer</span></div>
         <div class="row"><label>Host’s IP address <input id="hostAddress" maxlength="80" placeholder="192.168.1.20" value="${esc(store.get('address', ''))}"></label><button id="joinGame">Join</button></div>`;
       body.querySelector('#hostGame').onclick = () => enterSession(true, name(), 'localhost');
@@ -465,8 +480,10 @@ screens.host = {
     const d = lobby.lobby;
     const free = d.slots.filter((s) => s.control === 'open').length;
     return `<h2>Host a match</h2>
+      <div class="row"><label>Game type <select data-field="mode">${option('skirmish', 'Skirmish: build a base', d.mode)}${option('fleet', 'Fleet battle: spend points on ships', d.mode)}</select></label></div>
       ${setupForm(d, true)}
-      <p class="${lobby.listening ? '' : 'dim'}">${!free ? 'The match is full.' : !lobby.listening ? (lobby.room ? 'Reaching the game server…' : 'Looking for the relay on this computer…') : `Ready: friends choose <b>Join</b> ${lobby.room ? `beside “${esc(lobby.room.name)}” under Online multiplayer` : 'and type the IP address shown by Starfall Reach.exe'}. ${free} open place${free === 1 ? '' : 's'}.`}</p>
+      ${d.mode === 'fleet' ? fleetBuilder(d, true) : ''}
+      <p class="${lobby.listening ? '' : 'dim'}">${!free ? 'The match is full.' : !lobby.listening ? (lobby.room ? 'Reaching the game server…' : 'Looking for the relay on this computer…') : `Ready: friends choose <b>Join</b> ${lobby.room ? `beside “${esc(lobby.room.name)}” under Online multiplayer` : 'and type the host’s IP address'}. ${free} open place${free === 1 ? '' : 's'}.`}</p>
       <p id="warn" class="error">${esc(lobby.status)}</p>
       ${lobbyChat()}
       <p class="dim">Open places nobody joins are left empty.</p>
@@ -477,6 +494,7 @@ screens.host = {
     const redraw = () => { if (currentScreen === 'host') showScreen('host'); };
     lobby.onChange = redraw;
     wireSetup(box, lobby.lobby, () => { lobby.shareLobby(); redraw(); }, true);
+    if (lobby.lobby.mode === 'fleet') wireFleetBuilder(root, lobby.lobby, () => { lobby.shareLobby(); redraw(); });
     wireLobbyChat(root);
     root.querySelector('#go').onclick = () => {
       const setup = makeSetup(lobby.lobby);
@@ -486,6 +504,7 @@ screens.host = {
   },
 };
 
+let guestOpen = null;   // which side's fleet is open on the join screen
 screens.join = {
   wide: true,
   html() {
@@ -497,10 +516,13 @@ screens.join = {
         <button data-go="online">Back</button>`;
     }
     const map = l.mapName || allMaps()[l.map]?.name || l.map;
+    const fleet = l.mode === 'fleet';
+    l.open = guestOpen;
     return `<h2>Lobby</h2><p>${esc(lobby.status)}</p>
-      <p class="dim">Map: ${esc(map)} · ${esc(l.cap)} units per player</p>
+      <p class="dim">${fleet ? 'Fleet battle' : 'Skirmish'} · Map: ${esc(map)} · ${esc(l.cap)} units per player${fleet ? ` · ${Number(l.points).toLocaleString('en-US')} points${TIER_NAMES[l.tier] && l.tier ? ` · ships start at ${TIER_NAMES[l.tier]}` : ''}` : ''}</p>
       <table class="slots">${l.slots.map((s, i) => `<tr><td style="color:${PLAYER_COLORS[s.color]?.css}">${i === lobby.me ? `<select id="pickColor" style="color:${PLAYER_COLORS[s.color]?.css}">${PLAYER_COLORS.map((c, k) => option(k, `■ ${c.name}`, s.color)).join('')}</select>` : '■'}</td><td>${esc(s.control === 'net' || s.control === 'human' ? s.name : s.control === 'ai' ? `AI ${s.level}` : s.control)}</td>
         <td>${i === lobby.me ? `<select id="pick">${FACTION_IDS().map((f) => option(f, DATA.factions[f].name, s.faction)).join('')}</select> <select id="pickSub">${subOptions(s.faction, s.sub)}</select>` : DATA.factions[s.faction] ? `${DATA.factions[s.faction].name}<br><small>${esc(subOf(DATA, s.faction, s.sub).name)}</small>` : ''}</td><td>Team ${Number(s.team) + 1}</td><td class="dim">Start ${(s.place ?? i) + 1}</td></tr>`).join('')}</table>
+      ${fleet && l.slots[lobby.me] ? fleetPanel(l, lobby.me, true) : ''}
       ${lobbyChat()}
       <button data-go="online">Leave</button>`;
   },
@@ -514,5 +536,10 @@ screens.join = {
     const pickColor = root.querySelector('#pickColor');
     if (pickColor) pickColor.onchange = () => lobby.pick(pick.value, pickSub.value, color());
     if (root.querySelector('#lobbyForm')) wireLobbyChat(root);
+    const l = lobby.lobby;
+    if (l && l.mode === 'fleet' && l.slots[lobby.me]) {
+      root.querySelectorAll('details.fleet').forEach((el) => el.addEventListener('toggle', () => { guestOpen = el.open ? +el.dataset.fleet : null; }));
+      wireFleetBuilder(root, l, () => showScreen('join'), (slot) => { guestOpen = l.open; lobby.sendFleet(slot.fleet || null); });
+    }
   },
 };

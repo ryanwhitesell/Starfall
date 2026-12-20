@@ -59,6 +59,7 @@ screens.main = {
 };
 
 // ---------------------------------------------------------------- match setup
+const POINT_CHOICES = [1000, 2000, 3000, 4000, 6000, 8000, 12000, 20000];
 const CAPS = [[100, '100 (standard)'], [200, '200'], [300, '300'], [500, '500 (maximum)']];
 const FACTION_IDS = () => Object.keys(DATA.factions);
 const allMaps = () => ({ ...DATA.maps, ...store.get('maps', {}) });
@@ -131,7 +132,7 @@ const BONUSES = [50, 75, 100, 125, 150, 200];
 const draft = (mode) => {
   const saved = store.get(`setup.${mode}`, null);
   const map = saved && allMaps()[saved.map] ? saved.map : 'duel';
-  return { mode, map, cap: saved?.cap || 100, slots: defaultSlots(allMaps()[map], saved?.slots), rules: { ...STANDARD_RULES, ...saved?.rules }, rulesOpen: true };
+  return { mode, map, cap: saved?.cap || 100, points: saved?.points || 4000, slots: defaultSlots(allMaps()[map], saved?.slots), rules: { ...STANDARD_RULES, ...saved?.rules }, rulesOpen: true };
 };
 
 function factionCard(id) {
@@ -155,7 +156,7 @@ function slotRows(d, online) {
       <td><select data-slot="${i}" data-field="faction">${FACTION_IDS().map((f) => option(f, DATA.factions[f].name, s.faction)).join('')}</select></td>
       <td><select data-slot="${i}" data-field="sub">${subOptions(s.faction, s.sub)}</select></td>
       <td><select data-slot="${i}" data-field="team">${d.slots.map((_, t) => option(t, `Team ${t + 1}`, s.team)).join('')}</select></td>
-      ${d.mode === 'fleet' ? '' : `<td><select data-slot="${i}" data-field="bonus" title="Handicap: scales this player's starting resources and income">${BONUSES.map((v) => option(v, `${v}% resources`, s.bonus || 100)).join('')}</select></td>`}</tr>`;
+      <td><select data-slot="${i}" data-field="bonus" title="${d.mode === 'fleet' ? 'Handicap: scales this player\'s points' : 'Handicap: scales this player\'s starting resources and income'}">${BONUSES.map((v) => option(v, `${v}% ${d.mode === 'fleet' ? 'points' : 'resources'}`, s.bonus || 100)).join('')}</select></td></tr>`;
   }).join('');
 }
 
@@ -166,6 +167,7 @@ function setupForm(d, online) {
       <label>Map <select data-field="map">${sortEntries('pickmaps', Object.entries(maps)).map(([id, m]) => option(id, esc(m.name), d.map)).join('')}</select></label>
       ${sortSelect('pickmaps', 'Order maps by')}
       <label>Unit cap per player <select data-field="cap">${CAPS.map(([v, l]) => option(v, l, d.cap)).join('')}</select></label>
+      ${d.mode === 'fleet' ? `<label>Points per player <select data-field="points">${(POINT_CHOICES.includes(d.points) ? POINT_CHOICES : [...POINT_CHOICES, d.points].sort((a, b) => a - b)).map((v) => option(v, v.toLocaleString('en-US'), d.points)).join('')}</select></label>` : ''}
     </div>
     <div class="slotsRow"><table class="slots">${slotRows(d, online)}</table>${startChart(d)}</div>${d.mode === 'fleet' ? '' : rulesForm(d)}`;
 }
@@ -200,7 +202,11 @@ function wireSetup(root, d, redraw, online) {
         const other = d.slots.find((s) => s !== slot && s[field] === +el.value);
         if (other) other[field] = slot[field];
         slot[field] = +el.value;
-      } else slot[field] = field === 'team' || field === 'bonus' ? +el.value : el.value;
+      } else {
+        slot[field] = field === 'team' || field === 'bonus' ? +el.value : el.value;
+        // another faction has other ships, so a chosen fleet no longer fits
+        if (field === 'faction' || field === 'sub') delete slot.fleet;
+      }
     } else if (field === 'map') {
       const map = allMaps()[el.value], guests = online ? d.slots.map((s, i) => ({ ...s, at: i })).filter((s) => s.control === 'net') : [];
       if (guests.length + 1 > map.starts.length) { lobby.status = `That map has too few places for the ${guests.length + 1} players here.`; redraw(); return; }
@@ -213,6 +219,8 @@ function wireSetup(root, d, redraw, online) {
         for (const peer of lobby.peers) if (peer.slot === guest.at) peer.slot = at;
       }
     } else if (field === 'cap') d.cap = +el.value;
+    else if (field === 'points') d.points = +el.value;
+    else if (field === 'mode') d.mode = el.value === 'fleet' ? 'fleet' : 'skirmish';
     else if (field === 'tier') d.tier = +el.value;
     redraw();
   });
@@ -223,7 +231,8 @@ function wireSetup(root, d, redraw, online) {
 const TIER_NAMES = ['None', 'Tier I', 'Tier II', 'Tier III'];
 // every ship this player could bring: the faction's, the sub-faction's and your own designs
 function fleetChoices(slot) {
-  const custom = cleanCustom(customContent()).ships;
+  // a guest's own designs are not part of the host's match
+  const custom = slot.control === 'net' ? {} : cleanCustom(customContent()).ships;
   const own = Object.keys(custom).filter((id) => custom[id].faction === slot.faction).sort();
   const ids = [...rosterOf(DATA, slot.faction, subKey(DATA, slot.faction, slot.sub)), ...own];
   return ids.map((id) => ({ id, def: custom[id] || DATA.ships[id] }));
@@ -232,50 +241,60 @@ const shipLimit = (def, cap) => {
   const per = def.role === 'capital' ? 80 : def.per;
   return per ? Math.max(1, Math.floor(cap / per)) : Infinity;
 };
+// a side's points: the match total scaled by its handicap
+const slotPoints = (d, s) => Math.max(POINTS_RANGE[0], Math.min(POINTS_RANGE[1], Math.round(((d.points || 4000) * (s.bonus || 100)) / 100)));
 // the mix a fleet has when nothing is chosen, as squads of each type
-function standardFleet(slot, cap) {
-  const ids = rosterOf(DATA, slot.faction, subKey(DATA, slot.faction, slot.sub)), share = [0.46, 0.18, 0.2, 0.13];
-  const fleet = { [ids[4]]: Math.max(1, Math.round(cap / 110)) };
-  for (let i = 0; i < 4; i++) fleet[ids[i]] = Math.max(1, Math.round((cap * share[i]) / DATA.ships[ids[i]].squad));
-  if (cap >= 100) fleet[ids[5]] = 1;
-  return fleet;
+function standardFleet(slot, points) {
+  const ids = rosterOf(DATA, slot.faction, subKey(DATA, slot.faction, slot.sub));
+  return pointsFleet(ids, DATA.ships, points);
 }
-// ships a choice of squads comes to, type by type, filling up to the size of the fleet
-function countFleet(slot, cap) {
-  let left = cap;
-  return fleetChoices(slot).map((choice) => {
-    const squads = slot.fleet?.[choice.id] || 0;
-    const ships = Math.min(squads * choice.def.squad, shipLimit(choice.def, cap), left);
-    left -= ships;
-    return { ...choice, squads, ships };
-  });
+// what a choice of squads comes to, type by type, in the order the battle fills them: points first, then the unit cap
+function countFleet(slot, cap, points) {
+  const choices = fleetChoices(slot), isCapital = (c) => c.def.role === 'capital';
+  let ships = cap, spend = points;
+  const done = new Map();
+  for (const choice of [...choices.filter(isCapital), ...choices.filter((c) => !isCapital(c))]) {
+    const each = squadPoints(choice.def);
+    const squads = Math.max(0, Math.min(slot.fleet?.[choice.id] || 0, Math.floor(spend / each)));
+    const count = Math.min(squads * choice.def.squad, shipLimit(choice.def, cap), ships);
+    spend -= squads * each; ships -= count;
+    done.set(choice.id, { ...choice, squads, ships: count, each });
+  }
+  return choices.map((c) => done.get(c.id));
 }
 function sortFleetRows(rows) {
   const mode = sortMode('fleet');
   if (mode === 'name') return [...rows].sort((a, b) => a.def.name.localeCompare(b.def.name));
-  if (mode === 'cost') return [...rows].sort((a, b) => (b.def.cost?.alloy || 0) - (a.def.cost?.alloy || 0));
+  if (mode === 'cost') return [...rows].sort((a, b) => b.each - a.each);
   return rows;
 }
-function fleetBuilder(d) {
-  const slots = d.slots.map((s, i) => ({ s, i })).filter(({ s }) => s.control !== 'closed' && s.control !== 'open');
-  return `<div class="row"><label>Starting upgrades <select data-field="tier">${TIER_NAMES.map((n, i) => option(i, n, d.tier || 0)).join('')}</select></label>${sortSelect('fleet', 'Order ships by')}</div>` +
-    slots.map(({ s, i }) => {
-      const rows = sortFleetRows(s.fleet ? countFleet(s, d.cap) : []);
-      const total = rows.reduce((a, r) => a + r.ships, 0);
-      const name = s.control === 'human' ? 'Your fleet' : `${PLAYER_COLORS[s.color].name} fleet`;
-      return `<details class="fleet" data-fleet="${i}" ${d.open === i ? 'open' : ''}>
-        <summary><span style="color:${PLAYER_COLORS[s.color].css}">■</span> <b>${name}</b> <span class="dim">${s.fleet ? (total ? `your own mix, ${total} of ${d.cap} ships` : 'empty: the standard mix will be used') : 'standard mix'}</span></summary>
-        ${s.fleet ? `<table class="slots">${rows.map((r) => {
-          const full = r.squads && (total >= d.cap || r.ships >= shipLimit(r.def, d.cap));
-          return `<tr><td>${esc(r.def.name)}<small class="dim"> ${ROLE_NAMES[r.def.role] || 'Specialist'} · ${r.def.squad} per squad</small></td>
-            <td class="count"><button data-less="${i}:${r.id}" ${r.squads ? '' : 'disabled'}>−</button><b>${r.squads}</b><button data-more="${i}:${r.id}" ${total >= d.cap || full ? 'disabled' : ''}>+</button></td><td class="dim">${r.ships} ship${r.ships === 1 ? '' : 's'}</td></tr>`;
-        }).join('')}</table>
-        <div class="row"><button data-standard="${i}">Use the standard mix</button><button data-empty="${i}">Empty</button></div>`
-      : `<div class="row"><button data-custom="${i}">Choose the ships</button></div>`}
-      </details>`;
-    }).join('');
+// one side's fleet: what it brings, what that costs, and (when `editable`) buttons to change it
+function fleetPanel(d, i, editable) {
+  const s = d.slots[i], points = slotPoints(d, s);
+  const rows = sortFleetRows(s.fleet ? countFleet(s, d.cap, points) : []);
+  const total = rows.reduce((a, r) => a + r.ships, 0), spent = rows.reduce((a, r) => a + r.squads * r.each, 0);
+  const name = s.control === 'human' ? 'Your fleet' : s.control === 'net' ? `${esc(s.name || 'Player')}’s fleet` : `${PLAYER_COLORS[s.color].name} fleet`;
+  const note = s.fleet ? (total ? `your own mix: ${spent.toLocaleString('en-US')} of ${points.toLocaleString('en-US')} points, ${total} ship${total === 1 ? '' : 's'}` : 'empty: the standard mix will be used') : `standard mix, ${points.toLocaleString('en-US')} points`;
+  return `<details class="fleet" data-fleet="${i}" ${d.open === i ? 'open' : ''}>
+    <summary><span style="color:${PLAYER_COLORS[s.color].css}">■</span> <b>${name}</b> <span class="dim">${note}</span></summary>
+    ${!editable ? '' : s.fleet ? `<table class="slots">${rows.map((r) => {
+      const full = r.squads && (r.ships >= shipLimit(r.def, d.cap) || total >= d.cap);
+      const poor = spent + r.each > points;
+      return `<tr><td>${esc(r.def.name)}<small class="dim"> ${ROLE_NAMES[r.def.role] || 'Specialist'} · ${r.def.squad} per squad · ${r.each} points</small></td>
+        <td class="count"><button data-less="${i}:${r.id}" ${r.squads ? '' : 'disabled'}>−</button><b>${r.squads}</b><button data-more="${i}:${r.id}" ${poor || total >= d.cap || full ? 'disabled' : ''}>+</button></td><td class="dim">${r.ships} ship${r.ships === 1 ? '' : 's'}</td></tr>`;
+    }).join('')}</table>
+    <div class="row"><button data-standard="${i}">Use the standard mix</button><button data-empty="${i}">Empty</button></div>`
+    : `<div class="row"><button data-custom="${i}">Choose the ships</button></div>`}
+  </details>`;
 }
-function wireFleetBuilder(root, d, redraw) {
+function fleetBuilder(d, online = false) {
+  const slots = d.slots.map((s, i) => ({ s, i })).filter(({ s }) => s.control !== 'closed' && s.control !== 'open');
+  return `<div class="row"><label>Starting upgrades <select data-field="tier">${TIER_NAMES.map((n, i) => option(i, n, d.tier || 0)).join('')}</select></label>${sortSelect('fleet', 'Order ships by')}</div>
+    <p class="dim">Every side spends its points on squads of ships. Each ship type has a points price per squad; the unit cap still applies.${online ? ' Players choose their own ships in the lobby.' : ''}</p>` +
+    slots.map(({ s, i }) => fleetPanel(d, i, s.control !== 'net')).join('');
+}
+// `after(slot)` runs once a side's fleet has changed
+function wireFleetBuilder(root, d, redraw, after = () => {}) {
   root.querySelectorAll('details.fleet').forEach((el) => el.addEventListener('toggle', () => {
     if (el.open) d.open = +el.dataset.fleet;
     else if (d.open === +el.dataset.fleet) d.open = null;
@@ -286,11 +305,12 @@ function wireFleetBuilder(root, d, redraw) {
     const { more, less, custom, standard, empty } = b.dataset;
     const [index, id] = (more || less || custom || standard || empty).split(':');
     const slot = d.slots[+index];
-    if (custom !== undefined) slot.fleet = standardFleet(slot, d.cap);
+    if (custom !== undefined) slot.fleet = standardFleet(slot, slotPoints(d, slot));
     else if (standard !== undefined) delete slot.fleet;
     else if (empty !== undefined) slot.fleet = {};
     else slot.fleet[id] = Math.max(0, (slot.fleet[id] || 0) + (more ? 1 : -1));
     d.open = +index;
+    after(slot);
     redraw();
   });
 }
@@ -308,7 +328,7 @@ function makeSetup(d) {
       const closed = s.control === 'closed' || s.control === 'open';
       const name = s.name || (s.control === 'human' ? 'You' : s.control === 'ai' ? `AI ${PLAYER_COLORS[s.color].name}` : `Player ${i + 1}`);
       const fleet = d.mode === 'fleet' && !closed ? s.fleet : undefined;
-      return { faction: s.faction, sub: subKey(DATA, s.faction, s.sub), team: s.team, color: s.color, level: s.level, control: closed ? 'closed' : s.control, name, ...(fleet && { fleet }) };
+      return { faction: s.faction, sub: subKey(DATA, s.faction, s.sub), team: s.team, color: s.color, level: s.level, control: closed ? 'closed' : s.control, name, ...(d.mode === 'fleet' && { points: slotPoints(d, s) }), ...(fleet && { fleet }) };
     }),
   };
 }
@@ -336,7 +356,7 @@ function setupScreen(mode, title, blurb) {
       root.querySelector('#go').onclick = () => {
         const setup = makeSetup(d);
         if (soloSide(setup)) { root.querySelector('#warn').textContent = 'At least two different teams need to take part.'; return; }
-        store.set(`setup.${mode}`, { map: d.map, cap: d.cap, slots: d.slots, tier: d.tier, rules: d.rules });
+        store.set(`setup.${mode}`, { map: d.map, cap: d.cap, points: d.points, slots: d.slots, tier: d.tier, rules: d.rules });
         startMatch(setup);
       };
     },
