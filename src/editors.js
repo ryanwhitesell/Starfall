@@ -738,7 +738,7 @@ screens.maps = {
       const d = draft('skirmish');
       d.map = mapDraft.id;
       d.slots = defaultSlots(mapDraft, d.slots);
-      store.set('setup.skirmish', { map: d.map, cap: d.cap, slots: d.slots });
+      store.set('setup.skirmish', { ...matchOptions(d), map: d.map, cap: d.cap, slots: d.slots });
       startMatch(makeSetup(d), 'maps');
     };
     root.querySelectorAll('[data-load]').forEach((b) => (b.onclick = () => { mapDraft = cleanMap(store.get('maps', {})[b.dataset.load]); redraw(); }));

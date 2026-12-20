@@ -354,7 +354,7 @@ screens.host = screens.join = {
     wireLobbyColors(box);
     if (me) return;
     root.querySelector('#go').onclick = () => {
-      const setup = makeSetup(lobby.lobby);
+      const setup = makeSetup(lobby.lobby,true);
       if (soloSide(setup)) { root.querySelector('#warn').textContent = setup.waves?.variant === 'defense' ? 'Choose a larger map or leave a slot for the invading AI.' : 'At least two different teams need to take part.'; return; }
       lobby.start(setup);
     };

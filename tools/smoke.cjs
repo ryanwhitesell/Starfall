@@ -19,6 +19,25 @@ const server=require('../server.cjs').createServer();
       return p;
     };
     const a=await page(url);
+    if(process.argv.includes('solo')){
+      for(const [mode,percent] of [['skirmish',75],['fleet',150],['waves',175]]){
+        await a.click('[data-go='+mode+']');
+        await a.selectOption('[data-field=mapScale]',String(percent));
+        await a.click('#go');
+        await a.waitForFunction(()=>game.G.started && game.sim.tick>10);
+        const valid=await a.evaluate(([mode,percent])=>{
+          const {map}=game.G.setup;
+          return game.sim.size===420*percent/100 && map.starts[0].x===-300*percent/100 &&
+            map.nodes[0].z===82*percent/100 && game.setup(mode).map.size===map.size &&
+            game.data.maps.duel.size===420 && !game.errors.length;
+        },[mode,percent]);
+        if(!valid) throw Error('Solo scale or saved setting failed in '+mode);
+        console.log(mode,percent+'% map scale and persistence passed');
+        await a.reload();
+        await a.waitForFunction(()=>window.game);
+      }
+      return;
+    }
     if(process.argv.includes('hud')){
       const errors=[];
       a.on('pageerror',e=>errors.push(e.message));
@@ -48,6 +67,25 @@ const server=require('../server.cjs').createServer();
       };
       await checkTransparency(0,false);
       await checkTransparency(0.85,false);
+      // Read the rendered scene directly after submission. CSS opacity alone
+      // cannot detect a canvas that ends above the dock.
+      const underDock=await a.evaluate(()=>new Promise(resolve=>{
+        const r=game.G.renderer, draw=r.draw;
+        r.draw=(...args)=>{
+          draw(...args);
+          r.draw=draw;
+          const canvas=document.getElementById('view'), dock=document.getElementById('bar').getBoundingClientRect();
+          const probe=document.createElement('canvas');
+          probe.width=64; probe.height=16;
+          const ctx=probe.getContext('2d');
+          const y=Math.floor(dock.top*canvas.height/innerHeight);
+          ctx.drawImage(canvas,0,y,canvas.width,canvas.height-y,0,0,64,16);
+          const pixels=new Uint32Array(ctx.getImageData(0,0,64,16).data.buffer);
+          resolve(canvas.getBoundingClientRect().bottom>=dock.bottom-1 && new Set(pixels).size>8);
+        };
+      }));
+      if (!underDock) throw Error('No battlefield under dock');
+      console.log('Verified rendered battlefield pixels under translucent dock');
       await a.click('#lockBar');
       await a.locator('.grip[data-i="0"]').dragTo(a.locator('#overlay'),{targetPosition:{x:100,y:250}});
       await a.waitForSelector('#bar.floating',{state:'attached'});

@@ -2,7 +2,7 @@
 // Turns the simulation into instances and sprites. Camera lives here too.
 // ============================================================================
 const cam = { x: 0, z: 0, dist: 210, wantDist: 210, yaw: -Math.PI / 2, pitch: 0.92, fov: 0.75 };
-const view = { eye: [0, 0, 0], f: [0, 0, 0], r: [0, 0, 0], u: [0, 0, 0], w: 1, h: 1, th: 1, aspect: 1, screenH: innerHeight };
+const view = { eye: [0, 0, 0], f: [0, 0, 0], r: [0, 0, 0], u: [0, 0, 0], w: 1, h: 1, th: 1, aspect: 1, renderH: innerHeight, screenH: innerHeight };
 
 function updateCamera(dt, time) {
   cam.dist += (cam.wantDist - cam.dist) * Math.min(1, dt * 10);
@@ -20,7 +20,12 @@ function updateCamera(dt, time) {
   view.r = [-s, 0, c];
   view.u = [c * sp, cp, s * sp];
   view.th = Math.tan(cam.fov / 2);
-  view.aspect = view.w / view.h;
+  // Extend only the bottom of the frustum. World positions above the dock
+  // project to the same pixels regardless of the transparency slider.
+  const visible = view.screenH / view.renderH;
+  view.aspect = view.w / (view.h * visible);
+  const extra = view.th * (1 / visible - 1);
+  view.bottom = view.th + 2 * extra;
 
   // editors slide the subject out from under their side panel
   const slide = (view.shift || 0) * cam.dist * view.th * view.aspect * (innerWidth > 700 ? 1 : 0);
@@ -37,7 +42,11 @@ function updateCamera(dt, time) {
     r[2] * sx, u[2] * sy, f[2] * k, f[2],
     -er * sx, -eu * sy, -ef * k - near * k, -ef,
   ], 0);
-  d.set([e[0], e[1], e[2], time, r[0], r[1], r[2], view.th * view.aspect, u[0], u[1], u[2], view.th, f[0], f[1], f[2], lim], 16);
+  // Clip-space Y and the sky's ray directions must use the same offset.
+  for (let i=1; i<16; i+=4) d[i] = visible*d[i] + (1-visible)*d[i+2];
+  d.set([e[0], e[1], e[2], time, r[0], r[1], r[2], view.th * view.aspect,
+    u[0], u[1], u[2], view.th + extra,
+    f[0]-extra*u[0], f[1]-extra*u[1], f[2]-extra*u[2], lim], 16);
   G.fx.focus.x = cam.x; G.fx.focus.z = cam.z; G.fx.focus.r = cam.dist * 1.9 + 120;
 }
 
@@ -122,7 +131,7 @@ const onScreen = (p, margin) => p && p.x > -margin && p.x < innerWidth + margin 
 
 function drawScenery(time) {
   const meshes = G.renderer.meshes, fx = G.fx;
-  const { eye, f, r, u } = view, halfW = view.th * view.aspect, halfH = view.th, pxPerUnit = view.screenH / (2 * view.th);
+  const { eye, f, r, u } = view, halfW = view.th * view.aspect, halfH = view.bottom, pxPerUnit = view.screenH / (2 * view.th);
   const put = (o, size) => {
     const dx = o.x - eye[0], dy = o.y - eye[1], dz = o.z - eye[2];
     const depth = dx * f[0] + dy * f[1] + dz * f[2];
@@ -196,7 +205,7 @@ function buildScene(alpha, dt, time) {
   const sd = renderer.shieldData;
   const margin = 80, busy = sim.ships.length > 700;
   const vx = view.eye[0], vy = view.eye[1], vz = view.eye[2], f = view.f, r = view.r, u = view.u;
-  const halfW = view.th * view.aspect, halfH = view.th, pxPerUnit = view.screenH / (2 * view.th);
+  const halfW = view.th * view.aspect, halfH = view.bottom, pxPerUnit = view.screenH / (2 * view.th);
 
   for (let n = 0; n < sim.ships.length; n++) {
     const s = sim.ships[n], def = s.def;

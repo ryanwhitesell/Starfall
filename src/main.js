@@ -128,13 +128,14 @@ function frame(now) {
   if (slowFor < -12 && resolutionScale < 1) { resolutionScale += 0.1; slowFor = 0; }
   const scale = Math.min(Math.min(devicePixelRatio || 1, 2) * Q.scale * resolutionScale, Q.maxWidth / innerWidth);
   const bar = G.started ? Math.round($('bar').getBoundingClientRect().height) : 0;
-  const screenH = Math.max(120, innerHeight - bar);
-  if (view.screenH !== screenH) {
-    view.screenH = screenH;
-    canvas.style.height = overlay.style.height = `${screenH}px`;
-  }
+  // Keep picking and HUD overlays in the playable area. The 3D world continues
+  // underneath a translucent dock, which still owns its own pointer events.
+  view.screenH = Math.max(120, innerHeight - bar);
+  view.renderH = hudLayout.alpha < 1 ? innerHeight : view.screenH;
+  canvas.style.height = `${view.renderH}px`;
+  overlay.style.height = `${view.screenH}px`;
   view.w = Math.max(2, Math.round(innerWidth * scale));
-  view.h = Math.max(2, Math.round(screenH * scale));
+  view.h = Math.max(2, Math.round(view.renderH * scale));
   G.renderer.resize(view.w, view.h);
 
   const t0 = performance.now();

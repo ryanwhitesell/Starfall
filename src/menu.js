@@ -172,12 +172,12 @@ function setupForm(d, online, guest = false) {
     <div class="row">
       ${matchFields(d)}
       <label>Map <select data-field="map">${sortEntries('pickmaps', Object.entries(maps)).map(([id, m]) => option(id, esc(m.name), d.map)).join('')}</select></label>
-      ${online ? `<label>Map size <select data-field="mapScale" title="Scales the arena, starting positions and resource locations">
+      <label>Map size <select data-field="mapScale" title="Scales the arena, starting positions and resource locations">
         ${MAP_SCALES.map(percent => {
           const width = maps[d.map]?.size * 2 * percent / 100;
           return option(percent, percent + '%' + (width ? ' &middot; ' + width + ' &times; ' + width : ''), mapScaleOf(d.mapScale));
         }).join('')}
-      </select></label>` : ''}
+      </select></label>
       ${sortSelect('pickmaps', 'Order maps by')}
       <label>Unit cap per player <select data-field="cap">${CAPS.map(([v, l]) => option(v, l, d.cap)).join('')}</select></label>
       ${d.mode === 'fleet' || (d.mode === 'waves' && d.variant === 'assembly') ? `<label>Points per player <select data-field="points">${(POINT_CHOICES.includes(d.points) ? POINT_CHOICES : [...POINT_CHOICES, d.points].sort((a, b) => a - b)).map((v) => option(v, v.toLocaleString('en-US'), d.points)).join('')}</select></label>` : ''}
@@ -341,8 +341,10 @@ function wireFleetBuilder(root, d, redraw, after = () => {}) {
   });
 }
 
-function makeSetup(d) {
-  const map = allMaps()[d.map];
+function makeSetup(d, online = false) {
+  const source = allMaps()[d.map];
+  // The server distributes the source map. Both network peers scale it on receipt.
+  const map = online ? source : scaleBattleMap(source,d.mapScale);
   const custom = cleanCustom(customContent());
   d.mapName = map.name;
   return configureMatch({
