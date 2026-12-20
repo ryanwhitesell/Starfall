@@ -197,7 +197,7 @@ function createSim(data, setup) {
     };
     const pick = setup.players[p].fleet;
     if (budget === null) return pick ? build(pick) : null;
-    return (pick && build(pick)) || build(pointsFleet(P[p].roster, BASE, budget));
+    return (pick && build(pick)) || build(pointsFleet(P[p].roster, BASE, budget, cap));
   }
   function fleet(p, size) {
     const ids = P[p].roster;

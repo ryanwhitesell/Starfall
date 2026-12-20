@@ -31,12 +31,20 @@ function squadPoints(def) {
   return Math.max(1, Math.round(((c.alloy || 0) + (c.flux || 0) + 2 * (c.favor || 0)) / 5));
 }
 // the fleet an unchosen side gets: a share of its points for each class, as squads of each type
-function pointsFleet(ids, defs, points) {
+// when the unit cap is too small to field them all, every class is scaled down together
+function pointsFleet(ids, defs, points, cap = Infinity) {
   const share = [0.18, 0.14, 0.2, 0.23, 0.25];
+  const squads = [];
+  let ships = 0;
+  for (let i = 0; i < 5; i++) {
+    squads[i] = Math.floor((points * share[i]) / squadPoints(defs[ids[i]]));
+    ships += squads[i] * defs[ids[i]].squad;
+  }
+  const k = Math.min(1, cap / Math.max(1, ships));
   const out = {};
   for (let i = 0; i < 5; i++) {
-    const squads = Math.floor((points * share[i]) / squadPoints(defs[ids[i]]));
-    if (squads > 0) out[ids[i]] = squads;
+    const n = k < 1 ? Math.max(squads[i] > 0 ? 1 : 0, Math.floor(squads[i] * k)) : squads[i];
+    if (n > 0) out[ids[i]] = n;
   }
   return out;
 }

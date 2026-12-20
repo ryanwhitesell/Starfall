@@ -244,9 +244,9 @@ const shipLimit = (def, cap) => {
 // a side's points: the match total scaled by its handicap
 const slotPoints = (d, s) => Math.max(POINTS_RANGE[0], Math.min(POINTS_RANGE[1], Math.round(((d.points || 4000) * (s.bonus || 100)) / 100)));
 // the mix a fleet has when nothing is chosen, as squads of each type
-function standardFleet(slot, points) {
+function standardFleet(slot, points, cap) {
   const ids = rosterOf(DATA, slot.faction, subKey(DATA, slot.faction, slot.sub));
-  return pointsFleet(ids, DATA.ships, points);
+  return pointsFleet(ids, DATA.ships, points, cap);
 }
 // what a choice of squads comes to, type by type, in the order the battle fills them: points first, then the unit cap
 function countFleet(slot, cap, points) {
@@ -305,7 +305,7 @@ function wireFleetBuilder(root, d, redraw, after = () => {}) {
     const { more, less, custom, standard, empty } = b.dataset;
     const [index, id] = (more || less || custom || standard || empty).split(':');
     const slot = d.slots[+index];
-    if (custom !== undefined) slot.fleet = standardFleet(slot, slotPoints(d, slot));
+    if (custom !== undefined) slot.fleet = standardFleet(slot, slotPoints(d, slot), d.cap);
     else if (standard !== undefined) delete slot.fleet;
     else if (empty !== undefined) slot.fleet = {};
     else slot.fleet[id] = Math.max(0, (slot.fleet[id] || 0) + (more ? 1 : -1));
@@ -363,7 +363,7 @@ function setupScreen(mode, title, blurb) {
   };
 }
 screens.skirmish = setupScreen('skirmish', 'Skirmish', 'Build a base, take objectives and destroy every enemy Command Nexus.');
-screens.fleet = setupScreen('fleet', 'Fleet battle', 'No building: each side starts with a full fleet of the chosen size.');
+screens.fleet = setupScreen('fleet', 'Fleet battle', 'No building: each side spends its points on a fleet, up to the unit cap.');
 
 // ---------------------------------------------------------------- settings and pause
 // the mouse scheme and edge scrolling, shared by the settings and pause screens
