@@ -37,7 +37,56 @@ const server=require('../server.cjs').createServer();
     console.log('joined');
     if(process.argv.includes('fleet')){
       await a.selectOption('[data-field=mode]','fleet');
-      await b.waitForSelector('details.fleet',{state:'attached'});
+      await b.waitForSelector('[data-presets]',{state:'attached'});
+      await b.click('#appearance summary');
+      await b.selectOption('#stylePaint','cobalt');
+      await b.click('#rollShape');
+      await b.waitForSelector('#resetShape:enabled');
+      await b.click('#resetShape');
+      await b.click('#rollShape');
+      const style=await b.evaluate(()=>game.lobby.styles[game.lobby.styleShip]);
+      if (!style.seed || style.paint!=='cobalt') throw Error('Ship appearance not applied');
+      await b.click('details[data-fleet] summary');
+      await b.click('[data-custom]');
+      await b.fill('[data-preset-name]','Line');
+      await b.click('[data-preset-save]');
+      await b.click('[data-empty]');
+      await b.click('[data-more]:enabled >> nth=0');
+      await b.fill('[data-preset-name]','Scout');
+      await b.click('[data-preset-save]');
+      const fleet=await b.evaluate(()=>game.lobby.lobby.slots[1].fleet);
+      if (Object.values(fleet).reduce((n,v)=>n+v,0)!==1) throw Error('Scout fleet must contain one squad');
+      if (await b.locator('[data-preset-list] option').count()!==2) throw Error('Missing presets');
+      await b.selectOption('[data-preset-list]',{label:'Line'});
+      await b.click('[data-preset-load]');
+      await b.waitForFunction(()=>Object.keys(game.lobby.lobby.slots[1].fleet||{}).length>1);
+      await b.selectOption('[data-preset-list]',{label:'Scout'});
+      await b.click('[data-preset-load]');
+      await a.waitForFunction(expected=>JSON.stringify(game.lobby.lobby.slots[1].fleet)===JSON.stringify(expected),fleet,{timeout:7000});
+      const sub=await b.inputValue('#pickSub');
+      await b.selectOption('#pickSub',{index:1});
+      await b.waitForSelector('[data-preset-list]:disabled',{state:'attached'});
+      await b.selectOption('#pickSub',sub);
+      await b.waitForSelector('[data-preset-list]:enabled',{state:'attached'});
+      await b.waitForFunction(expected=>JSON.stringify(game.lobby.lobby.slots[1].fleet)===JSON.stringify(expected),fleet);
+      const invite=await a.inputValue('#invite');
+      await b.click('[data-go=online]');
+      await a.waitForFunction(()=>game.lobby.lobby.slots[1].control==='open');
+      await b.goto(invite);
+      await b.reload();
+      await b.click('#accept');
+      await b.waitForSelector('#pick');
+      await a.waitForFunction(expected=>JSON.stringify(game.lobby.lobby.slots[1].fleet)===JSON.stringify(expected),fleet,{timeout:7000});
+      if (await b.locator('[data-preset-list] option').count()!==2) throw Error('Preset reload failed');
+      console.log('Guest presets, sub-faction switching and rejoin passed');
+      await a.click('details[data-fleet="0"] summary');
+      await a.click('[data-custom="0"]');
+      await a.fill('[data-preset-name]','Host fleet');
+      await a.click('[data-preset-save]');
+      await a.waitForSelector('[data-preset-list]:enabled');
+      a.once('dialog',d=>d.accept());
+      await a.click('[data-preset-delete]');
+      await a.waitForSelector('[data-preset-list]:disabled');
     }
     await b.fill('#lobbyText','Ready!');
     await b.press('#lobbyText','Enter');
@@ -46,6 +95,10 @@ const server=require('../server.cjs').createServer();
     for (const p of [a,b]) {
       await p.waitForFunction(()=>game.G.started && game.sim.time>3);
       if (await p.evaluate(()=>game.G.net.dead)) throw Error('Match ended early');
+      if (process.argv.includes('fleet')) {
+        const appearance=await p.evaluate(()=>Object.values(game.G.shipStyles[1]).some(s=>s.hull && game.G.renderer.meshes.has(s.mesh)));
+        if (!appearance) throw Error('Missing guest ship appearance');
+      }
       console.log(await p.evaluate(()=>[game.G.me,game.sim.time,game.G.net.dead,game.G.setup.mode]));
     }
     connections[0].destroy();

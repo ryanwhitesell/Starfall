@@ -249,10 +249,11 @@ function buildScene(alpha, dt, time) {
       const total = def.hull + def.armor;
       const health = (s.hull + s.armor) / total;
       const thrust = def.speed && !s.cloak ? clamp(s.speed / def.speed, 0.12, 1) : 0.12;
-      const hull = s.cloak ? GHOST : (s.def.design && PAINTS[s.def.design.paint]?.[1]) || look.hull, accent = s.cloak ? GHOST : look.accent;
+      const style = G.shipStyles?.[s.p]?.[s.type];
+      const hull = s.cloak ? GHOST : style?.hull || (s.def.design && PAINTS[s.def.design.paint]?.[1]) || look.hull, accent = s.cloak ? GHOST : look.accent;
       const roll = bank + dodgeRoll(s.id, time);
       const detailed = px > Q.lodPx;
-      const name = def.model;
+      const name = style?.mesh || def.model;
       const mesh = meshes.get(detailed ? name : farName(name));
       const damage = health < 1 ? clamp(1 - health, 0, 1) : 0;
       writeInstance(mesh, x, y, z, heading, 0, roll, def.scale || 1, hull, damage, accent, thrust);

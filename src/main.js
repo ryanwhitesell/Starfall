@@ -19,6 +19,7 @@ async function prepare(setup) {
   G.setup = setup;
   G.sim = createSim(DATA, setup);
   loadCustomMeshes(setup.custom);
+  loadShipStyles(setup.players);
   G.fx.clear();
   dodges.clear();
   G.selected = new Set(); G.groups = {}; G.commands = []; G.markers = []; G.paused = false; G.speed = 1;

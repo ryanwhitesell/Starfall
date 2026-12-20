@@ -53,6 +53,10 @@ Choose **Multiplayer**, enter your name, and select **Create game**. Games are u
 
 The creator selects Skirmish or Fleet Battle, map, teams and rules. Set unused slots to AI or leave them open. Players choose their own faction and fleet. Start when everyone has joined. Ownership transfers if the creator leaves the lobby. An active match continues independently of the creator.
 
+In **Fleet Battle**, expand your own fleet to edit squads. Your last selection returns automatically for each faction and sub-faction pairing. Enter a name and choose **Save preset** to keep a snapshot. Choose a saved name and **Load** to use it, or **Delete** to remove it without changing your current fleet. Saving under an existing name asks before replacing it. Each match still enforces its own points, ship and unit limits. Guests can use built-in ships only.
+
+In either multiplayer mode, expand **Ship appearance** to preview a ship, choose hull paint, roll a **Random model** or restore the **Original model**. Each choice applies to that built-in ship type across your presets. Other players see the same look in battle. Cosmetics leave stats, hit detection, cost and weapons unchanged. Presets and appearances are saved in this browser for this site.
+
 Keep the tab open. A brief interruption can reconnect for up to 30 seconds using the existing game state. Refreshing loses that state. After departure, the player's units receive no more orders. If the game versions differ, refresh before joining.
 
 Saves are browser- and site-specific. Use the editors' text export and import tools to move designs, maps and galaxies from the old file version. Galaxy conquest now offers campaign export and import. An older version without campaign export cannot transfer that progress automatically. Import balance files in Settings.

@@ -37,7 +37,10 @@ function createSession(name, room) {
     if (channel?.readyState === WebSocket.OPEN) channel.send(JSON.stringify(m));
   };
   net.chat = text => send({t:'chat',text:cleanText(text)});
-  net.pick = (faction,sub,color) => send({t:'pick',faction,sub,color});
+  net.pick = (faction,sub,color) => send({t:'pick',faction,sub,color,
+    fleet:lastFleet({faction,sub,control:'net'})});
+  net.styles = store.get('online.styles',{}) || {};
+  net.style = (id,style) => send({t:'style',id,style});
   net.sendFleet = fleet => send({t:'fleet',fleet});
   net.issue = cmd => {
     if (!running || deadline) return;
@@ -74,7 +77,7 @@ function createSession(name, room) {
     channel = new WebSocket(url);
     channel.onopen = () => {
       const hello={t:'hello',protocol:PROTOCOL,version:BUILD,id:room.id,name:net.name,
-        preferences:store.get('online.player',null)};
+        preferences:store.get('online.player',null), styles:net.styles};
       if (running) Object.assign(hello,{resume,next:turn});
       else if (room.creator) {
         const d=draft('skirmish');
@@ -84,9 +87,18 @@ function createSession(name, room) {
           Object.assign(d,{map,mode,cap,points,tier,rules,slots:defaultSlots(allMaps()[map])});
         }
         d.slots.forEach((s,i)=>{ s.control=i?'open':'human'; delete s.name; delete s.fleet; });
+        const pref=hello.preferences;
+        if (pref && Object.hasOwn(DATA.factions,pref.faction)) {
+          Object.assign(d.slots[0],{faction:pref.faction,sub:pref.sub});
+        }
+        d.slots[0].fleet=lastFleet(d.slots[0]);
         d.mapName=allMaps()[d.map].name;
         Object.assign(hello,{creator:room.creator,lobby:d});
-      } else hello.secret=room.secret;
+      } else {
+        hello.secret=room.secret;
+        if (hello.preferences && Object.hasOwn(DATA.factions,hello.preferences.faction))
+          hello.fleet=lastFleet({...hello.preferences,control:'net'});
+      }
       send(hello);
     };
     channel.onclose = () => {
@@ -293,6 +305,7 @@ screens.host = {
     return `<h2>Host a match</h2>
       <div class="row"><label>Game type <select data-field="mode">${option('skirmish', 'Skirmish: build a base', d.mode)}${option('fleet', 'Fleet battle: spend points on ships', d.mode)}</select></label></div>
       ${setupForm(d, true)}
+      ${appearancePanel(d.slots[0])}
       ${d.mode === 'fleet' ? fleetBuilder(d, true) : ''}
       <p>${free ? free+' open · '+(lobby.room.secret?'Invite only':'Public') : 'Match full'}</p>
       <div class="row"><input readonly id="invite" aria-label="Invitation link" value="${esc((lobby.room.external || location.origin)+'/#join='+lobby.room.id+'.'+lobby.room.secret)}"><button id="copyInvite">Copy invite link</button></div>
@@ -310,6 +323,7 @@ screens.host = {
     };
     const redraw = () => { if (currentScreen === 'host') showScreen('host'); };
     wireSetup(box, lobby.lobby, () => { lobby.shareLobby(); redraw(); }, true);
+    wireAppearance(root,lobby);
     if (lobby.lobby.mode === 'fleet') wireFleetBuilder(root, lobby.lobby, () => { lobby.shareLobby(); redraw(); });
     wireLobbyChat(root);
     root.querySelector('#go').onclick = () => {
@@ -338,7 +352,8 @@ screens.join = {
       <p class="dim">${fleet ? 'Fleet battle' : 'Skirmish'} · Map: ${esc(map)} · ${esc(l.cap)} units per player${fleet ? ` · ${Number(l.points).toLocaleString('en-US')} points${TIER_NAMES[l.tier] && l.tier ? ` · ships start at ${TIER_NAMES[l.tier]}` : ''}` : ''}</p>
       <table class="slots">${l.slots.map((s, i) => `<tr><td style="color:${PLAYER_COLORS[s.color]?.css}">${i === lobby.me ? `<select id="pickColor" style="color:${PLAYER_COLORS[s.color]?.css}">${PLAYER_COLORS.map((c, k) => option(k, `■ ${c.name}`, s.color)).join('')}</select>` : '■'}</td><td>${esc(s.control === 'net' || s.control === 'human' ? s.name : s.control === 'ai' ? `AI ${s.level}` : s.control)}</td>
         <td>${i === lobby.me ? `<select id="pick">${FACTION_IDS().map((f) => option(f, DATA.factions[f].name, s.faction)).join('')}</select> <select id="pickSub">${subOptions(s.faction, s.sub)}</select>` : DATA.factions[s.faction] ? `${DATA.factions[s.faction].name}<br><small>${esc(subOf(DATA, s.faction, s.sub).name)}</small>` : ''}</td><td>Team ${Number(s.team) + 1}</td><td class="dim">Start ${(s.place ?? i) + 1}</td></tr>`).join('')}</table>
-      ${fleet && l.slots[lobby.me] ? fleetPanel(l, lobby.me, true) : ''}
+      ${appearancePanel(l.slots[lobby.me])}
+      ${fleet && l.slots[lobby.me] ? fleetPanel(l, lobby.me, true, true) : ''}
       ${lobbyChat()}
       <button data-go="online">Leave</button>`;
   },
@@ -352,8 +367,9 @@ screens.join = {
     if (pickColor) pickColor.onchange = () => lobby.pick(pick.value, pickSub.value, color());
     if (root.querySelector('#lobbyForm')) wireLobbyChat(root);
     const l = lobby.lobby;
+    if (l) wireAppearance(root,lobby);
     if (l && l.mode === 'fleet' && l.slots[lobby.me]) {
-      root.querySelectorAll('details.fleet').forEach((el) => el.addEventListener('toggle', () => { guestOpen = el.open ? +el.dataset.fleet : null; }));
+      root.querySelectorAll('details[data-fleet]').forEach((el) => el.addEventListener('toggle', () => { guestOpen = el.open ? +el.dataset.fleet : null; }));
       wireFleetBuilder(root, l, () => showScreen('join'), (slot) => { guestOpen = l.open; lobby.sendFleet(slot.fleet || null); });
     }
   },

@@ -206,7 +206,10 @@ function wireSetup(root, d, redraw, online) {
       } else {
         slot[field] = field === 'team' || field === 'bonus' ? +el.value : el.value;
         // another faction has other ships, so a chosen fleet no longer fits
-        if (field === 'faction' || field === 'sub') delete slot.fleet;
+        if (field === 'faction' || field === 'sub') {
+          delete slot.fleet;
+          if (online && slot.control === 'human') slot.fleet = lastFleet(slot);
+        }
       }
     } else if (field === 'map') {
       const map = allMaps()[el.value], guests = online ? d.slots.map((s, i) => ({ ...s, at: i })).filter((s) => s.control === 'net') : [];
@@ -270,7 +273,7 @@ function sortFleetRows(rows) {
   return rows;
 }
 // one side's fleet: what it brings, what that costs, and (when `editable`) buttons to change it
-function fleetPanel(d, i, editable) {
+function fleetPanel(d, i, editable, personal = false) {
   const s = d.slots[i], points = slotPoints(d, s);
   const rows = sortFleetRows(s.fleet ? countFleet(s, d.cap, points) : []);
   const total = rows.reduce((a, r) => a + r.ships, 0), spent = rows.reduce((a, r) => a + r.squads * r.each, 0);
@@ -278,6 +281,8 @@ function fleetPanel(d, i, editable) {
   const note = s.fleet ? (total ? `your own mix: ${spent.toLocaleString('en-US')} of ${points.toLocaleString('en-US')} points, ${total} ship${total === 1 ? '' : 's'}` : 'empty: the standard mix will be used') : `standard mix, ${points.toLocaleString('en-US')} points`;
   return `<details class="fleet" data-fleet="${i}" ${d.open === i ? 'open' : ''}>
     <summary><span style="color:${PLAYER_COLORS[s.color].css}">■</span> <b>${name}</b> <span class="dim">${note}</span></summary>
+    ${personal ? fleetPresetPanel(s) : ''}
+    ${personal && rows.some(r => s.fleet[r.id] > r.squads || r.ships < r.squads * r.def.squad) ? '<p class="dim">Some squads exceed the current limits. Only ships that fit will deploy.</p>' : ''}
     ${!editable ? '' : s.fleet ? `<table class="slots">${rows.map((r) => {
       const full = r.squads && (r.ships >= shipLimit(r.def, d.cap) || total >= d.cap);
       const poor = spent + r.each > points;
@@ -292,11 +297,19 @@ function fleetBuilder(d, online = false) {
   const slots = d.slots.map((s, i) => ({ s, i })).filter(({ s }) => s.control !== 'closed' && s.control !== 'open');
   return `<div class="row"><label>Starting upgrades <select data-field="tier">${TIER_NAMES.map((n, i) => option(i, n, d.tier || 0)).join('')}</select></label>${sortSelect('fleet', 'Order ships by')}</div>
     <p class="dim">Every side spends its points on squads of ships. Each ship type has a points price per squad; the unit cap still applies.${online ? ' Players choose their own ships in the lobby.' : ''}</p>` +
-    slots.map(({ s, i }) => fleetPanel(d, i, s.control !== 'net')).join('');
+    slots.map(({ s, i }) => fleetPanel(d, i, s.control !== 'net', online && i === 0)).join('');
 }
 // `after(slot)` runs once a side's fleet has changed
 function wireFleetBuilder(root, d, redraw, after = () => {}) {
-  root.querySelectorAll('details.fleet').forEach((el) => el.addEventListener('toggle', () => {
+  function apply(index) {
+    const slot = d.slots[index];
+    d.open = index;
+    if (root.querySelector(`[data-fleet="${index}"] [data-presets]`)) rememberFleet(slot);
+    after(slot);
+    redraw();
+  }
+  wireFleetPresets(root, d, apply);
+  root.querySelectorAll('details[data-fleet]').forEach((el) => el.addEventListener('toggle', () => {
     if (el.open) d.open = +el.dataset.fleet;
     else if (d.open === +el.dataset.fleet) d.open = null;
   }));
@@ -310,9 +323,7 @@ function wireFleetBuilder(root, d, redraw, after = () => {}) {
     else if (standard !== undefined) delete slot.fleet;
     else if (empty !== undefined) slot.fleet = {};
     else slot.fleet[id] = Math.max(0, (slot.fleet[id] || 0) + (more ? 1 : -1));
-    d.open = +index;
-    after(slot);
-    redraw();
+    apply(+index);
   });
 }
 

@@ -200,3 +200,27 @@ test('TLS proxy accepts configured browser origins on HTTP and WebSocket routes'
     assert.equal(accepted,allowed);
   }
 });
+
+test('restored guest fleets and cosmetic changes are restricted to the current roster',()=>{
+  const r=roomWith(2,'fleet');
+  const [a,b]=r.members;
+  const faction='dominion', sub='blight';
+  const specialist=DATA.factions[faction].subs[sub].unit;
+  const old=DATA.factions[faction].subs.choir.unit;
+  r.message(b,{t:'pick',faction,sub,fleet:{[specialist]:1,[old]:2,unknown:3}});
+  assert.deepEqual(r.d.slots[b.slot].fleet,{[specialist]:1});
+  r.message(b,{t:'style',id:specialist,style:{paint:'steel',seed:123,hull:9999}});
+  r.message(b,{t:'style',id:old,style:{paint:'steel',seed:222}});
+  const id=DATA.factions[faction].units[0];
+  r.message(b,{t:'style',id,style:{paint:'unknown',seed:-10}});
+  r.start({map:DATA.maps.duel});
+  const setup=a.ws.messages.at(-1).setup;
+  assert.deepEqual(setup,b.ws.messages.at(-1).setup);
+  assert.deepEqual(setup.players[0].styles,{});
+  assert.deepEqual(setup.players[1].styles,{[specialist]:{paint:'steel',seed:123},[id]:{paint:'faction',seed:0}});
+  const styled=createSim(DATA,structuredClone(setup));
+  delete setup.players[1].styles;
+  const standard=createSim(DATA,setup);
+  for(let i=0;i<180;i++){ styled.step([]); standard.step([]); }
+  assert.equal(styled.hash(),standard.hash());
+});

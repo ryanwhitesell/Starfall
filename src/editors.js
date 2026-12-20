@@ -445,15 +445,15 @@ let designHistory = [], designSince = Date.now(), designSig = '', designLocked =
 const LOCK_AFTER = 10000;
 const freshShip = () => ({ name: 'New ship', faction: 'concord', role: 'interceptor', design: cleanDesign({ detail: 1 }), tune: { armor: 1, shield: 1, speed: 1, agility: 1, sensors: 1 }, guns: [], systems: [], hardpoints: 0 });
 // a random shape, for inspiration
-function randomDesign() {
-  const any = (list) => list[(Math.random() * list.length) | 0];
-  const between = (lo, hi) => Math.round((lo + Math.random() * (hi - lo)) * 20) / 20;
-  const chance = (p) => Math.random() < p;
+function randomDesign(random = Math.random) {
+  const any = (list) => list[(random() * list.length) | 0];
+  const between = (lo, hi) => Math.round((lo + random() * (hi - lo)) * 20) / 20;
+  const chance = (p) => random() < p;
   const some = (keys) => Object.fromEntries(SHAPE.filter(([k]) => keys.includes(k)).map(([k, , lo, hi, def]) => [k, between(def + (lo - def) * 0.5, def + (hi - def) * 0.5)]));
-  return cleanDesign({ hull: any(HULLS), wings: any(WINGS), prow: any(PROWS), fins: any(FINS), paint: any(Object.keys(PAINTS)), engines: 1 + ((Math.random() * 4) | 0),
+  return cleanDesign({ hull: any(HULLS), wings: any(WINGS), prow: any(PROWS), fins: any(FINS), paint: any(Object.keys(PAINTS)), engines: 1 + ((random() * 4) | 0),
     wings2: chance(0.3) ? any(WINGS2) : 'none', tower: chance(0.5) ? any(TOWERS) : 'none', engineLayout: any(LAYOUTS), pods: chance(0.25) ? 1 : 0,
     ...some(['length', 'width', 'height', 'nose', 'tail', 'wingSpan', 'wingChord', 'wingPos', 'sweep', 'dihedral', 'wing2Size', 'wing2Pos', 'prowSize', 'finSize', 'engineSize']),
-    turrets: (Math.random() * 3) | 0, detail: 1 + ((Math.random() * 2) | 0), spikes: (Math.random() * 4) | 0, plates: (Math.random() * 4) | 0, trim: 1 });
+    turrets: (random() * 3) | 0, detail: 1 + ((random() * 2) | 0), spikes: (random() * 4) | 0, plates: (random() * 4) | 0, trim: 1 });
 }
 
 function showShip() {
