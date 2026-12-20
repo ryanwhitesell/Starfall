@@ -51,7 +51,9 @@ Use **Download balance.json** to save your changes. Load the file under **Settin
 
 A web page cannot accept connections, so players go through a small relay (`tools/relay.py`, Python 3, no extra packages).
 
-**With friends, by IP address.** The host runs the relay on their computer and opens `starfall.html`:
+**Start the relay:** on Windows, double-click **`Start the relay.bat`**. It shows the addresses friends can join with and keeps the relay running until you close its window.
+
+**With friends, by IP address.** The host runs the relay on their computer (the shortcut above, or the command below) and opens `starfall.html`:
 
 ```
 python tools/relay.py
