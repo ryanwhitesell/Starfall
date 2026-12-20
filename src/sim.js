@@ -70,7 +70,7 @@ function createSim(data, setup) {
     objectives: (war ? map.objectives || [] : []).map((o, i) => ({ ...o, id: i, owner: -1, claim: -1, progress: 0 })),
     players: setup.players.map((p, i) => ({
       id: i, faction: p.faction, sub: subKey(content, p.faction, p.sub), roster: rosterOf(content, p.faction, p.sub), abilityReady: 40, side: p.team, control: p.control, level: p.level || 'normal', alive: p.control !== 'closed',
-      alloy: war ? Math.round((rules.alloy * rules.bonus[i]) / 100) : 0, flux: war ? Math.round((rules.flux * rules.bonus[i]) / 100) : 0, data: war ? Math.round((rules.data * rules.bonus[i]) / 100) : 0, favor: 0, alloyRate: 0, fluxRate: 0, dataRate: 0, favorRate: 0,
+      alloy: war ? Math.round((rules.alloy * rules.bonus[i]) / 100) : 0, flux: war ? Math.round((rules.flux * rules.bonus[i]) / 100) : 0, data: war ? Math.round((rules.data * rules.bonus[i]) / 100) : 0, alloyRate: 0, fluxRate: 0, dataRate: 0,
       supply: 0, draw: 0, power: 1, boost: 0, boostReady: 0, strikeReady: 0, income: 1, econ: (rules.income * rules.bonus[i]) / 10000, lastAlert: -9,
       points: setup.mode === 'fleet' && Number.isFinite(p.points) ? clamp(Math.floor(p.points), POINTS_RANGE[0], POINTS_RANGE[1]) : null,
       units: 0, queued: 0, kills: 0, lost: 0, levels: tier ? Object.fromEntries(Object.keys(content.ships).map((id) => [id, tier])) : {}, projects: [], has: {}, defs: {}, reserve: [],
@@ -360,7 +360,6 @@ function createSim(data, setup) {
     if (by >= 0 && P[by].side !== ship.side) {
       const killer = P[by];
       killer.kills++;
-      if (content.factions[killer.faction].source === 'kills') killer.favor += value / 45;
     }
     if (war && !def.structure && !ship.temporary) {
       sim.wrecks.push({ x: ship.x, z: ship.z, alloy: value * 0.3, age: 0, type: def.cls < 2 ? ship.type : null });
@@ -386,10 +385,10 @@ function createSim(data, setup) {
 
   // ---------------------------------------------------------------- economy, construction, research
   const costOf = (def) => def.cost || { alloy: 0, flux: 0 };
-  const affords = (p, c, k = 1) => P[p].alloy >= (c.alloy || 0) * k && P[p].flux >= (c.flux || 0) * k && P[p].data >= (c.data || 0) * k && P[p].favor >= (c.favor || 0) * k;
+  const affords = (p, c, k = 1) => P[p].alloy >= (c.alloy || 0) * k && P[p].flux >= (c.flux || 0) * k && P[p].data >= (c.data || 0) * k;
   const pay = (p, c, k) => {
     const t = P[p];
-    t.alloy += (c.alloy || 0) * k; t.flux += (c.flux || 0) * k; t.data += (c.data || 0) * k; t.favor += (c.favor || 0) * k;
+    t.alloy += (c.alloy || 0) * k; t.flux += (c.flux || 0) * k; t.data += (c.data || 0) * k;
   };
   sim.affords = affords;
 
@@ -475,7 +474,7 @@ function createSim(data, setup) {
     if (free <= 0) return { locked: `Unit cap ${cap} reached`, n: 0 };
     const n = Math.min(def.squad, free), k = n / def.squad;
     const c = costOf(def);
-    return { locked: '', n, cost: { alloy: Math.round(c.alloy * k), flux: Math.round(c.flux * k), favor: c.favor || 0 } };
+    return { locked: '', n, cost: { alloy: Math.round(c.alloy * k), flux: Math.round(c.flux * k) } };
   };
   function produce(yard, unit) {
     if (!BASE[unit] || yard.progress < 1 || !yard.queue || yard.queue.length >= 6) return;
@@ -489,7 +488,7 @@ function createSim(data, setup) {
   const labs = (p) => sim.ships.filter((s) => s.alive && s.p === p && s.type === 'lab' && s.progress >= 1);
   sim.slots = (p) => labs(p).reduce((n, s) => n + (s.def.flags.slot2 ? 2 : 1), 0);
   sim.tierCost = (type, level) => {
-    if (type.startsWith('doctrine_')) return { favor: DOCTRINE_COST[level], time: 0 };
+    if (type.startsWith('doctrine_')) return { data: DOCTRINE_COST[level], time: 0 };
     const t = TIERS[level], k = [1, 1.2, 1.5, 0.8][BASE[type].cls] * (BASE[type].role === 'capital' ? 1.4 : 1);
     return { alloy: Math.round(t.alloy * k), data: Math.round(t.data * k), time: t.time };
   };
@@ -528,7 +527,8 @@ function createSim(data, setup) {
     sim.events.push({ t: 'strikeWarn', x, z, p });
   }
 
-  sim.warpsIn = (p, type) => war && !waves && P[p].control !== 'ai' && defOf(p, type).cls === 2 && !defOf(p, type).structure;
+  sim.warpsIn = (p, type) => war && P[p].control !== 'ai' &&
+    (defOf(p,type).role === 'capital' || (!waves && defOf(p,type).cls === 2 && !defOf(p,type).structure));
   // ships may drop out of light speed anywhere except on top of an enemy base
   sim.warpSpot = (p, x, z, obstacles = sim.ships) => {
     const edge = map.size - 10;
@@ -542,6 +542,10 @@ function createSim(data, setup) {
     const at = sim.warpSpot(p, x, z);
     if (!at.ok) return;
     const [r] = pl.reserve.splice(i, 1);
+    if (waves) {
+      pl.batch.push({...r, target: {x:at.x,z:at.z}});
+      return;
+    }
     sim.warps.push({ p, side: pl.side, type, n: r.n, x: at.x, z: at.z, time: WARP.delay });
     sim.events.push({ t: 'warpWarn', x: at.x, z: at.z, p, radius: defOf(p, type).radius });
   }
@@ -611,13 +615,12 @@ function createSim(data, setup) {
   }
 
   function economy() {
-    for (const t of P) t.alloyRate = t.fluxRate = t.dataRate = t.favorRate = 0;
+    for (const t of P) t.alloyRate = t.fluxRate = t.dataRate = 0;
     const gain = (t, kind, rate) => { t[kind] += rate * DT * t.income * t.econ; t[`${kind}Rate`] += rate * t.income * t.econ; };
     for (const o of sim.objectives) {
       if (o.owner < 0 || !P[o.owner].alive) continue;
-      const t = P[o.owner], source = content.factions[t.faction].source;
+      const t = P[o.owner];
       if (o.kind === 'relay') gain(t, 'data', 1.2); else gain(t, 'alloy', 3);
-      gain(t, 'favor', source === o.kind ? 1.3 : source === 'kills' ? 0.25 : 0);
     }
     for (const s of sim.ships) {
       if (!s.alive) continue;
@@ -630,7 +633,7 @@ function createSim(data, setup) {
         if (s.progress >= 1) sim.events.push({ t: 'ready', x: s.x, z: s.z, p: s.p, radius: def.radius });
         continue;
       }
-      if (def.income) { gain(t, 'alloy', def.income.alloy); gain(t, 'flux', def.income.flux); gain(t, 'favor', 0.1); }
+      if (def.income) { gain(t, 'alloy', def.income.alloy); gain(t, 'flux', def.income.flux); }
       if (def.dataRate) gain(t, 'data', def.dataRate);
       // a trade hub pays the same wherever it stands
       if (def.trade) gain(t, 'alloy', def.trade);
@@ -668,7 +671,7 @@ function createSim(data, setup) {
           s[key] = 0;
           if (!i) { s.work = s.work2; s.work2 = 0; }
           const [item] = s.queue.splice(i, 1);
-          if (waves) {
+          if (waves && !sim.warpsIn(s.p, item.type)) {
             t.batch.push({type:item.type,n:item.n});
             continue;
           }
@@ -1357,10 +1360,11 @@ function createSim(data, setup) {
       let i = 0, area = 0;
       for (const item of pl.batch) {
         // Golden-angle spiral. Test each squad centre against structures built since selection.
-        const a = i * 2.39996 + heading, r = Math.sqrt(area);
+        const a = i * 2.39996 + heading, r = item.target ? 0 : Math.sqrt(area);
         const radius = defOf(p,item.type).radius;
         area += Math.max(14, radius * 1.65) ** 2;
-        const spot = sim.warpSpot(p, clamp(pl.drop.x + dcos(a)*r,-edge,edge), clamp(pl.drop.z + dsin(a)*r,-edge,edge), obstacles);
+        const center = item.target || pl.drop;
+        const spot = sim.warpSpot(p, clamp(center.x + dcos(a)*r,-edge,edge), clamp(center.z + dsin(a)*r,-edge,edge), obstacles);
         let at = spot;
         if (!at.ok) {
           at = sim.warpSpot(p,home.x+dcos(a)*r,home.z+dsin(a)*r,obstacles);
@@ -1489,12 +1493,12 @@ function createSim(data, setup) {
     let h = 2166136261;
     const mix = (v) => (h = Math.imul(h ^ Math.round(v * 100), 16777619));
     for (const s of sim.ships) { mix(s.id); mix(s.x); mix(s.z); mix(s.hull + s.shield + s.armor); }
-    for (const t of P) { mix(t.alloy); mix(t.flux); mix(t.data); mix(t.favor); mix(t.units); }
+    for (const t of P) { mix(t.alloy); mix(t.flux); mix(t.data); mix(t.units); }
     if (waves) {
       mix(sim.wave.index);
       for (const pl of P) {
         mix(pl.drop.x); mix(pl.drop.z); mix(pl.queued); mix(pl.spent);
-        for (const item of pl.batch) { mix(pl.roster.indexOf(item.type)); mix(item.n); }
+        for (const item of pl.batch) { mix(pl.roster.indexOf(item.type)); mix(item.n); if (item.target) { mix(item.target.x); mix(item.target.z); } }
       }
     }
     return h >>> 0;

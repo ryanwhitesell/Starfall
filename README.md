@@ -12,24 +12,26 @@ A browser-based space RTS. Visit the game site in a WebGPU-capable browser. Solo
 - **Planet and orbit** settings in match setup override the map backdrop. Inhabited and Under siege worlds generate cities from the match seed. Surface battles are visual only.
 - **Skirmish:** build a base, hold objectives and destroy every enemy Command Nexus. 2 to 8 sides, computer or closed, with teams. Unit cap 100 (standard) to 500 per player.
   Captured objectives let you build within 110 units of their center, subject to placement rules and the allied building setting.
-- **Fleet battle:** no building; every side spends a points budget (1,000 to 20,000, with a handicap per player) on squads of ships, within the unit cap. A squad costs about a fifth of its Alloy, Flux and Favor price. A side that chooses nothing gets a standard mix. Also playable online: the host switches the game type, and each player picks their own ships in the lobby.
+- **Fleet battle:** no building; every side spends a points budget (1,000 to 20,000, with a handicap per player) on squads of ships, within the unit cap. A squad costs about a fifth of its Alloy and Flux price. A side that chooses nothing gets a standard mix. Also playable online: the host switches the game type, and each player picks their own ships in the lobby.
 - **Online multiplayer:** up to 8 players with chat, private invitations and public lobbies.
 - **Galaxy conquest:** win battles to take a galaxy system by system.
 - **Editors:** weapon creator, ship builder, map editor, galaxy editor.
 
 ### Factions
 
-| Faction | Weapons | Earns its special currency by | Doctrines |
-|---|---|---|---|
-| Lumen Concord | Lasers | Plain Alloy and Flux | Shields |
-| Hollow Dominion | Plasma | **Destroying** the enemy (Tithe) | Damage |
-| Rustfang Corsairs | Autocannon and bombs | Holding **Derelicts** (Plunder) | Speed |
+| Faction | Weapons | Data doctrines |
+|---|---|---|
+| Lumen Concord | Lasers | None |
+| Hollow Dominion | Plasma | Damage and hull |
+| Rustfang Corsairs | Autocannon and bombs | Speed and damage |
 
-Each has a fighter, bomber, corvette, frigate and capital ship. The capital ship needs the Capital Drydock's second upgrade.
+All factions use Alloy and Flux for ships. Relays supply Data and derelicts supply Alloy. Hover over a structure or its build button for details. Close research with the pinned Close button, Escape or a click outside.
+
+Each has a fighter, bomber, corvette, frigate and capital ship. The capital ship needs the Capital Drydock's second upgrade. Completed player capitals wait in reserve. Choose Warp in or press 0, then pick a location. In Waves, the capital joins the next timed drop at that location.
 
 ### Sub-factions
 
-Pick one with your faction. It adds a passive, a commander ability (`R`, costs Flux) and one ship bought with your faction currency.
+Pick one with your faction. It adds a passive, a commander ability (`R`, costs Flux) and a specialist ship bought with Alloy and Flux.
 
 | Sub-faction | Passive | Ability | Ship |
 |---|---|---|---|
@@ -127,7 +129,7 @@ On the Fleet battle screen you can choose the ships each side brings, including 
 
 ## Sound
 
-Effects and music are generated while you play, so there are no audio files. Volumes are under Settings and in the pause menu. Sound starts at your first click or tap.
+The original score uses synthesized piano and solo violin. The game chooses faster pieces during combat. Volumes are under Settings and in the pause menu. Sound starts at your first click or tap.
 
 ### Controls
 

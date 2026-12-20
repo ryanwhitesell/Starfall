@@ -119,7 +119,7 @@ details.fleet td.count button { padding: 1px 0; width: 30px; }
 #top span { display: inline-flex; align-items: baseline; gap: 6px; padding: 3px 14px; border-right: 1px solid var(--line); font: 600 10px var(--head); letter-spacing: .14em; text-transform: uppercase; }
 #top b { font: 600 16px var(--head); letter-spacing: .02em; font-variant-numeric: tabular-nums; color: var(--ink); }
 #top small { font: 400 11px "Segoe UI", system-ui, sans-serif; letter-spacing: 0; opacity: .75; }
-#top .alloy { color: #ffb457; } #top .flux { color: #c396ff; } #top .data { color: #7fd8ff; } #top .favor { color: #ffe07a; } #top .power { color: #8dffb8; } #top .low { color: var(--red); animation: lowflash 0.9s ease-in-out infinite; } #top .low b { color: var(--red); }
+#top .alloy { color: #ffb457; } #top .flux { color: #c396ff; } #top .data { color: #7fd8ff; } #top .power { color: #8dffb8; } #top .low { color: var(--red); animation: lowflash 0.9s ease-in-out infinite; } #top .low b { color: var(--red); }
 @keyframes lowflash { 50% { opacity: .35; } }
 #top .units { margin-left: auto; color: var(--dim); } #top .clock { border: 0; }
 #waves { position:fixed; left:10px; top:72px; padding:8px; max-width:min(300px,70vw); max-height:40vh; overflow:auto; font-size:13px; pointer-events:auto }
@@ -187,9 +187,12 @@ body.unlocked .grip { display: block; }
 .queue u { display: block; height: 100%; background: var(--green); }
 .hint { display: block; margin-top: 4px; color: var(--dim); font-size: 11.5px; }
 
-#research { position: fixed; left: 50%; top: 44px; transform: translateX(-50%); width: min(920px, calc(100% - 16px)); max-height: calc(100% - 56px - var(--bar) * var(--ui, 1)); overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px; box-sizing: border-box; background: rgba(8, 11, 18, .98); z-index: 3; touch-action: pan-y; }
+#research { position: fixed; left: 50%; top: 44px; transform: translateX(-50%); width: min(920px, calc(100% - 16px)); max-height: min(calc(100% - 56px), max(186px, calc(100% - 56px - var(--bar) * var(--ui, 1)))); overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px; box-sizing: border-box; background: rgba(8, 11, 18, .98); z-index: 3; touch-action: pan-y; }
 #research h3 { margin: 0 0 3px; font-size: 15px; }
-#research .x { float: right; padding: 4px 14px; }
+#research header { position:sticky; top:-10px; display:flex; justify-content:space-between; align-items:center; z-index:1; background:#0b101c; padding:7px 0; border-bottom:1px solid var(--line); }
+#buildingTip { position:fixed; max-width:min(265px,75vw); padding:10px 13px; background:#0b111ef7; line-height:1.45; font-size:13px; color:#d1deeb; pointer-events:none; z-index:5; white-space:pre-line; border-left:2px solid var(--cyan); }
+#buildingTip b { display:block; color:var(--cyan); font-size:15px; }
+#research .x { padding: 4px 14px; }
 .track { display: grid; grid-template-columns: 120px repeat(3, 1fr); gap: 5px; margin-top: 4px; align-items: stretch; }
 .track > b { align-self: center; font: 600 12.5px var(--head); letter-spacing: .06em; }
 .tier { position: relative; margin: 0; padding: 4px 7px; font-size: 11.5px; text-align: left; line-height: 1.3; border: 1px solid var(--line); background: #0c111b; color: #76849d; overflow: hidden; }
@@ -281,7 +284,11 @@ button.tier { font-size: 11.5px; background: #10283a; color: var(--ink); border-
     <label>Top bar size<input type="range" id="topScale" min="0.6" max="1.6" step="0.05"></label>
     <button id="lockBar">Unlock</button><button id="dockBar" hidden>Dock</button><i id="growBar" title="Unlock, then drag up or down to make the windows larger or smaller"></i></div>
   <div class="grip" data-i="0" title="Drag to move"><b></b></div><div class="grip" data-i="1" title="Drag to move"><b></b></div><div class="grip" data-i="2" title="Drag to move"><b></b></div><div class="grip" data-i="3" title="Drag the resource bar"><b></b></div>
-  <div id="research" class="panel" hidden></div>
+  <div id="research" class="panel" hidden>
+    <header><h3>Research &amp; upgrades</h3><button data-act="close" class="x" aria-label="Close research">Close (Esc)</button></header>
+    <div id="researchRows"></div>
+  </div>
+  <aside id="buildingTip" class="panel" role="tooltip" hidden></aside>
   <button id="alert" data-act="jump" hidden>Under attack: go there</button>
   <div id="chat" hidden>
     <div id="log"></div>

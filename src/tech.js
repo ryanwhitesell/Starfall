@@ -28,7 +28,7 @@ function baseDefs(data) {
 const POINTS_RANGE = [500, 50000];
 function squadPoints(def) {
   const c = (def && def.cost) || {};
-  return Math.max(1, Math.round(((c.alloy || 0) + (c.flux || 0) + 2 * (c.favor || 0)) / 5));
+  return Math.max(1, Math.round(((c.alloy || 0) + (c.flux || 0)) / 5));
 }
 // the fleet an unchosen side gets: a share of its points for each class, as squads of each type
 // when the unit cap is too small to field them all, every class is scaled down together

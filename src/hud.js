@@ -14,10 +14,10 @@ const buildMenu = { tab: 'buildings', yard: 0, before: null };
 
 const hud = { alertAt: null, alertUntil: 0, toast: '', toastUntil: 0, timer: 0, miniTimer: 0, cache: {} };
 const keyName = (code) => ({ Comma: ',', Period: '.', BracketLeft: '[', BracketRight: ']', Semicolon: ';' })[code] || code.replace('Key', '');
-const costText = (c) => [c.alloy && `${c.alloy} Alloy`, c.flux && `${c.flux} Flux`, c.data && `${c.data} Data`, c.favor && `${c.favor} ${favorName()}`].filter(Boolean).join(' · ') || 'Free';
+const costText = (c) => [c.alloy && `${c.alloy} Alloy`, c.flux && `${c.flux} Flux`, c.data && `${c.data} Data`].filter(Boolean).join(' · ') || 'Free';
 const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const myFaction = () => DATA.factions[G.setup.players[G.me].faction];
-const favorName = () => (G.setup ? myFaction().favor : 'Favor');
+
 const setHtml = (id, html) => { if (hud.cache[id] !== html) $(id).innerHTML = hud.cache[id] = html; };
 const toast = (text, seconds = 4) => { hud.toast = text; hud.toastUntil = performance.now() / 1000 + seconds; };
 
@@ -67,17 +67,17 @@ function resetHud() {
   Object.assign(buildMenu, { tab: 'buildings', yard: 0, before: null });
   G.placing = null; G.aiming = false; G.casting = false; G.attackArmed = false; G.warping = null;
   Object.assign(hud, { alertAt: null, alertUntil: 0, toast: '', toastUntil: 0, cache: {} });
-  for (const id of ['research', 'alert', 'end']) $(id).hidden = true;
+  for (const id of ['research', 'buildingTip', 'alert', 'end']) $(id).hidden = true;
   for (const id of ['build', 'cards']) $(id).innerHTML = '';
 }
 
 // Escape closes whatever is open; true if it did something
 function closePanels() {
+  if (!$('research').hidden) { $('research').hidden = true; return true; }
   if (G.placing) G.placing = null;
   else if (G.aiming) G.aiming = false;
   else if (G.warping) G.warping = null;
   else if (G.casting) G.casting = false;
-  else if (!$('research').hidden) $('research').hidden = true;
   else return false;
   return true;
 }
@@ -213,7 +213,7 @@ function updateBuildPanel() {
   $('side').hidden = out;
   if (out) return;
   const me = sim.players[G.me], yard = selectedYard(), site = selectedSite();
-  const poor = (c) => me.alloy < (c.alloy || 0) || me.flux < (c.flux || 0) || me.favor < (c.favor || 0);
+  const poor = (c) => me.alloy < (c.alloy || 0) || me.flux < (c.flux || 0);
   const button = (act, arg, name, key, sub, off, title, active) =>
     `<button data-act="${act}" data-arg="${arg}" class="${off ? 'poor' : ''} ${active ? 'active' : ''}" title="${esc(title || '')}"><b>${esc(name)}</b><em>${key}</em><small>${sub}</small></button>`;
   // a newly selected yard shows its ships and any other building its upgrades; letting go goes back to where you were
@@ -232,7 +232,7 @@ function updateBuildPanel() {
   if (G.warping && G.warping !== 'wave' && !waiting.has(G.warping)) G.warping = null;
   let first = true;
   for (const [type, count] of waiting) {
-    html += button('warp', type, `Warp in ${sim.def(G.me, type).name}${count > 1 ? ` ×${count}` : ''}`, first ? '0' : '', 'Ready in hyperspace', false, 'Choose where it drops out of light speed', G.warping === type).replace('class="', 'class="wide ');
+    html += button('warp', type, `Warp in ${sim.def(G.me, type).name}${count > 1 ? ` ×${count}` : ''}`, first ? '0' : '', sim.wave ? 'Choose location for next wave' : 'Ready in hyperspace', false, 'Choose where it drops out of light speed', G.warping === type).replace('class="', 'class="wide ');
     first = false;
   }
   if (site) html += `<h3 class="wide">${site.def.name}: building</h3><button data-act="cancel" class="wide"><b>Cancel</b><em>Del</em><small>75% refund</small></button>`;
@@ -311,14 +311,14 @@ function updateBuildPanel() {
 
 function updateResearch() {
   const panel = $('research'), sim = G.sim;
-  if (panel.hidden || sim.mode !== 'war') { hud.cache.research = ''; return; }
+  if (panel.hidden || sim.mode !== 'war') { hud.cache.researchRows = ''; return; }
   const me = sim.players[G.me], faction = myFaction();
   const rows = [...(faction.doctrine ? [faction.doctrine] : []), ...me.roster, ...Object.keys(DATA.structures)];
   const slots = sim.slots(G.me);
-  let html = `<button data-act="close" class="x">Close</button><h3>Research &amp; upgrades</h3><small>${slots ? `${me.projects.length} of ${slots} laboratory slots in use. Choose a running project to cancel it.` : 'Build a Laboratory to research. Doctrines only need ' + faction.favor + '.'}</small>`;
+  let html = `<small>${slots ? `${me.projects.length} of ${slots} laboratory slots in use. Choose a running project to cancel it.` : 'Build a Laboratory to research.' + (faction.doctrine ? ' Faction doctrines cost Data only.' : '')}</small>`;
   for (const type of rows) {
     const doctrine = type.startsWith('doctrine_');
-    html += `<div class="track"><b>${doctrine ? `${faction.favor} doctrine` : sim.def(G.me, type).name}</b>`;
+    html += `<div class="track"><b>${doctrine ? 'Faction doctrine' : sim.def(G.me, type).name}</b>`;
     const next = sim.nextResearch(G.me, type);
     DATA.upgrades[type].forEach((tier, i) => {
       const text = `${tier.name}<small>${tier.text}</small>`;
@@ -330,7 +330,7 @@ function updateResearch() {
     });
     html += '</div>';
   }
-  setHtml('research', html);
+  setHtml('researchRows', html);
   for (const q of me.projects) {
     const bar = panel.querySelector(`[data-project="${q.type}"]`);
     if (bar) bar.style.width = `${(100 * q.work) / q.time}%`;
@@ -479,7 +479,7 @@ function updateTopBar(fps) {
   let html = '';
   if (war) {
     html += chip('Alloy', `${Math.floor(me.alloy)} ${rate(me.alloyRate)}`, 'alloy') + chip('Flux', `${Math.floor(me.flux)} ${rate(me.fluxRate, 1)}`, 'flux') +
-      chip('Data', `${Math.floor(me.data)} ${rate(me.dataRate, 1)}`, 'data') + (myFaction().favor ? chip(favorName(), `${Math.floor(me.favor)} ${rate(me.favorRate, 1)}`, 'favor') : '') +
+      chip('Data', `${Math.floor(me.data)} ${rate(me.dataRate, 1)}`, 'data') +
       chip('Power', `${Math.round(me.draw)}/${Math.round(me.supply)}`, me.draw > me.supply ? 'low' : 'power');
   }
   if (war && me.draw > me.supply && sim.time - (hud.lowToast ?? -99) > 30) { hud.lowToast = sim.time; toast('Low power: buildings and research slow down. Build a Reactor.', 4); }
@@ -503,6 +503,7 @@ function updateHud(dt, fps) {
   if ($('status').textContent !== status) $('status').textContent = status;
   if (hud.timer > 0) return;
   hud.timer = 0.2;
+  updateBuildingTip(sim);
   updateWaves(sim);
   updateTopBar(fps);
   updateCards();
@@ -619,9 +620,11 @@ function drawMini(mini, mc) {
     { const [x, y] = to(n.x, n.z); mc.beginPath(); mc.arc(x, y, 6, 0, TAU); mc.fill(); }
   }
   for (const o of sim.objectives) {
+    mc.globalAlpha = hudLayout.lineBrightness;
     mc.strokeStyle = o.owner >= 0 ? lookOf(o.owner).css : '#dde6f5';
     mc.lineWidth = 3;
     { const [x, y] = to(o.x, o.z); mc.strokeRect(x - 7, y - 7, 14, 14); }
+    mc.globalAlpha = 1;
   }
   for (const s of sim.ships) {
     if (unseen(s)) continue;
@@ -665,4 +668,32 @@ function updateWaves(sim) {
   box.querySelector('div').textContent = (w.variant === 'assembly' ? (me.points-me.spent)+' pts left | ' : '') +
     ([...counts].map(([type,n]) => n+' '+sim.def(G.me,type).name).join(', ') ||
      (w.variant === 'assembly' ? 'Auto fleet' : 'No ships ready'));
+}
+
+// Reuse selection hit testing, including visibility and zoom. Only scan at HUD refresh rate.
+function updateBuildingTip(sim) {
+  const tip = $('buildingTip');
+  const button = $('build').querySelector('[data-act="build"]:hover');
+  const field = mouse.inside && !mouse.box && !mouse.rotating && !G.placing && !G.warping;
+  const s = !button && field && shipAt(mouse.x,mouse.y,o => o.alive && o.def.structure && !unseen(o));
+  if ((!s && !button) || !$('research').hidden || G.touch || hud.ended) { tip.hidden = true; return; }
+  const def = s ? s.def : sim.def(G.me,button.dataset.arg);
+  const lines = [def.info];
+  if (s) {
+    lines.push(G.setup.players[s.p].name + (s.progress < 1 ? ' | Building ' + Math.floor(s.progress*100) + '%' : ''));
+    lines.push('Hull ' + Math.ceil(s.hull) + '/' + Math.ceil(def.hull) + ' | Shields ' + Math.ceil(s.shield) + '/' + Math.ceil(def.shield));
+  } else {
+    lines.push(costText(def) + ' | ' + def.buildTime + 's');
+    if (def.requires) lines.push('Requires ' + sim.base[def.requires].name);
+  }
+  if (def.power) lines.push('Power ' + (def.power > 0 ? '+' : '') + def.power);
+  if (def.guns.length) lines.push(def.guns[0].w.name + ' | Range ' + Math.round(def.guns[0].w.range));
+  const html = '<b>' + esc(def.name) + '</b>' + esc(lines.join('\n'));
+  if (hud.cache.tip !== html) tip.innerHTML = hud.cache.tip = html;
+  tip.hidden = false;
+  const rect = button?.getBoundingClientRect();
+  const x = rect ? rect.left : mouse.x + 18, y = rect ? rect.top : mouse.y;
+  const h = tip.offsetHeight;
+  tip.style.left = Math.max(6,Math.min(x,innerWidth-tip.offsetWidth-8)) + 'px';
+  tip.style.top = Math.max(6,rect || y+h+24>innerHeight ? y-h-10 : y+14) + 'px';
 }

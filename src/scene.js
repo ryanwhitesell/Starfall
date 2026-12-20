@@ -156,13 +156,13 @@ function drawObjectives(time) {
   for (const o of G.sim.objectives) {
     if (!onScreen(project(o.x, 0, o.z), 260)) continue;
     const color = o.owner >= 0 ? lookOf(o.owner).mark : NEUTRAL;
-    fx.ring(o.x, -4, o.z, 34, color, 0.9, 0.45);
-    if (o.claim >= 0 && o.progress > 0) fx.ring(o.x, -4, o.z, 34 * o.progress + 2, lookOf(o.claim).mark, 2, 0.9);
+    fx.ring(o.x, -4, o.z, 34, color, 0.9, 0.45 * hudLayout.lineBrightness);
+    if (o.claim >= 0 && o.progress > 0) fx.ring(o.x, -4, o.z, 34 * o.progress + 2, lookOf(o.claim).mark, 2, 0.9 * hudLayout.lineBrightness);
     const mesh = G.renderer.meshes.get(o.kind === 'relay' ? 'pylon_concord' : 'salvage_corsairs');
     writeInstance(mesh, o.x, -13, o.z, time * 0.15, 0, o.kind === 'relay' ? 0 : 0.35, o.kind === 'relay' ? 1.5 : 1.7, [0.2, 0.2, 0.23], o.kind === 'relay' ? 0 : 0.6, color, 0.6);
     if (o.kind === 'relay') {
       // a beacon that pulses with its owner's colour
-      fx.line(o.x, 6, o.z, o.x, 70, o.z, 1.2, color, 1.1, 0.35 + 0.2 * Math.sin(time * 2 + o.id));
+      fx.line(o.x, 6, o.z, o.x, 70, o.z, 1.2, color, 1.1, (0.35 + 0.2 * Math.sin(time * 2 + o.id)) * hudLayout.lineBrightness);
       fx.glow(o.x, 9, o.z, 7 + Math.sin(time * 3 + o.id), color, 2);
     } else {
       // a gutted hulk with drifting lights

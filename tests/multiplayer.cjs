@@ -132,7 +132,7 @@ for(const mode of ['skirmish','fleet']) test(mode+' seeded replay',()=>{
     for(const sim of sims) sim.step(i===3?[cmd]:[]);
     if(i%30===29) assert.equal(sims[0].hash(),sims[1].hash());
   }
-  assert.equal(sims[0].hash(),mode==='fleet'?152570960:3203656824);
+  assert.equal(sims[0].hash(),mode==='fleet'?3232926136:3812777392);
 });
 
 test('thirty simulated minutes keep replay and hash buffers bounded',()=>{
@@ -331,4 +331,55 @@ test('maximum assembly drop respects every player cap and keeps coordinates fini
   assert.ok(sim.ships.length>3000);
   assert.ok(sim.players.every(p=>p.units<=500 && p.queued===0));
   assert.ok(sim.ships.every(s=>Number.isFinite(s.x+s.z+s.hull)));
+});
+
+for(const mode of ['skirmish','waves']) test(mode+' holds completed player capitals until assigned a legal drop',()=>{
+  const r=roomWith(2,mode);
+  Object.assign(r.d,{variant:'production',seconds:30,rules:{tier:2,alloy:10000,flux:5000,build:400}});
+  r.start({map:DATA.maps.duel});
+  const sim=createSim(DATA,r.members[0].ws.messages.at(-1).setup);
+  const p=sim.players[1], type=p.roster[4];
+  p.levels.drydock=2;
+  const yard=sim.spawn(1,'drydock',235,30,0).members[0];
+  sim.step([cleanCommand({kind:'produce',id:yard,unit:type},1,sim.base)]);
+  advance(sim,950);
+  assert.equal(p.queued,1);
+  assert.equal(p.reserve[0].type,type);
+  const deployed=()=>sim.ships.find(s=>s.type===type);
+  assert.equal(deployed(),undefined);
+  const order=x=>cleanCommand({kind:'warpin',type,x,z:60},1,sim.base);
+  sim.step([order(-300)]);
+  assert.equal(p.reserve.length,1);
+  sim.step([order(100)]);
+  assert.equal(p.reserve.length,0);
+  assert.equal(p.queued,1);
+  if(sim.wave) { advance(sim,1799); assert.equal(deployed(),undefined); }
+  advance(sim,sim.wave?1800:1100);
+  assert.equal(p.queued,0);
+  assert.equal(deployed().p,1);
+  assert.ok(deployed().jumpTick>950);
+  if(sim.wave) assert.deepEqual([deployed().x,deployed().z],[100,60]);
+});
+
+test('all ship costs use standard resources and faction research spends Data',()=>{
+  for(const ship of Object.values(DATA.ships)) assert.deepEqual(Object.keys(ship.cost).sort(),['alloy','flux']);
+  const sim=waveMatch('production'), p=sim.players[1];
+  const type=DATA.factions[p.faction].doctrine;
+  assert.ok(type);
+  p.data=50;
+  sim.step([{kind:'research',type,p:1}]);
+  assert.equal(p.levels[type],1);
+  assert.equal(p.data,0);
+  assert.ok(sim.nextResearch(1,type).reason);
+});
+
+test('defense range and damage are consistent across factions',()=>{
+  for(const f of Object.keys(DATA.factions)) {
+    for(const [id,gun,range,minDamage] of [['pdturret','pd',94,2.8],['battery','battery',156,52],['bastion','heavy',165,137]]) {
+      const w=DATA.weapons[gun+'_'+f];
+      assert.equal(w.range,range);
+      assert.ok(w.damage>=minDamage);
+      assert.ok(DATA.structures[id].sight>=range);
+    }
+  }
 });

@@ -19,6 +19,49 @@ const server=require('../server.cjs').createServer();
       return p;
     };
     const a=await page(url);
+    if(process.argv.includes('hud')){
+      const errors=[];
+      a.on('pageerror',e=>errors.push(e.message));
+      a.setDefaultTimeout(15000);
+      await a.click('[data-go=skirmish]');
+      await a.click('#go');
+      await a.waitForFunction(()=>game.G.started && game.sim.time>1);
+      await a.hover('#build [data-act=build][data-arg=reactor]');
+      await a.waitForFunction(()=>document.querySelector('#buildingTip:not([hidden])')?.textContent.includes('Reactor'));
+      const base=await a.evaluate(()=>{
+        const nexus=game.sim.ships.find(s=>s.p===0 && s.type==='nexus');
+        return game.screen(nexus.x,nexus.z);
+      });
+      await a.mouse.move(base.x,base.y);
+      await a.waitForFunction(()=>document.querySelector('#buildingTip:not([hidden])')?.textContent.includes('Command Nexus'));
+      console.log('Structure tooltips passed');
+      for(const close of ['button','escape','outside']){
+        await a.click('#build [data-act=open]');
+        await a.waitForSelector('#research .track');
+        if(close==='button'){
+          await a.evaluate(()=>document.querySelector('#research').scrollTop=1000);
+          await a.click('#research [data-act=close]');
+        } else if(close==='escape') await a.keyboard.press('Escape');
+        else await a.mouse.click(3,120);
+        console.log('Checking research dismissal',close);
+        await a.waitForSelector('#research',{state:'hidden'});
+        if(await a.evaluate(()=>game.G.paused)) throw Error('Unexpected pause');
+      }
+      console.log('Research close controls passed');
+      await a.waitForFunction(()=>game.sound.ctx?.state==='running' && game.sound.playing());
+      console.log(await a.evaluate(()=>{
+        const tracks=[game.sound.playing()];
+        for(const heat of [0,1,1]){
+          game.sound.heat=heat;
+          game.sound.skip();
+          tracks.push(game.sound.playing());
+        }
+        return tracks;
+      }));
+      await a.waitForTimeout(1800);
+      if(errors.length || await a.evaluate(()=>game.errors.length)) throw Error(errors.join(', ')||'GPU error');
+      return;
+    }
     await a.click('[data-go=conquest]');
     await a.click('summary');
     await a.click('#exportBtn');

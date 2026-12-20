@@ -39,6 +39,6 @@
   "bastion": [{"name": "Range", "text": "+20% range", "weapon": {"range": 1.2}, "stats": {"sight": 1.2}}, {"name": "Armour piercing", "text": "Half the damage ignores armour", "flags": ["pierce"]}, {"name": "Overpenetration", "text": "Shots pass through targets", "flags": ["through"]}],
   "pylon": [{"name": "Radius", "text": "+35% field radius", "aura": {"radius": 1.35}}, {"name": "Recharge", "text": "+70% recharge rate", "aura": {"recharge": 1.7}}, {"name": "Barrier link", "text": "Nearby pylons form a wall against fire", "flags": ["wall"]}],
   "disruptor": [{"name": "Stronger slow", "text": "Slows much more", "aura": {"slow": 1.6}}, {"name": "Shield drain", "text": "Also drains enemy shields", "flags": ["drain"]}, {"name": "EMP pulse", "text": "Periodically silences enemy guns", "flags": ["emp"]}],
-  "doctrine_dominion": [{"name": "First Tithe", "text": "+6% weapon damage"}, {"name": "Second Tithe", "text": "+12% damage, +5% hull"}, {"name": "Final Tithe", "text": "+18% damage, +10% hull"}],
+  "doctrine_dominion": [{"name": "Plasma Focus", "text": "+6% weapon damage"}, {"name": "Hardened Shells", "text": "+12% damage, +5% hull"}, {"name": "Dominion Ascendant", "text": "+18% damage, +10% hull"}],
   "doctrine_corsairs": [{"name": "Black Flag", "text": "+6% ship speed"}, {"name": "Blood Money", "text": "+12% speed, +5% damage"}, {"name": "Pirate Kings", "text": "+18% speed, +10% damage"}]
 }

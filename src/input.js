@@ -107,6 +107,15 @@ function tap(x, y) {
 
 function bindInput(overlay, mini) {
   overlay.addEventListener('contextmenu', (e) => e.preventDefault());
+  // Dismiss research before a background click can select a ship or issue an order.
+  addEventListener('pointerdown', e => {
+    if (!G.started || $('research').hidden || e.target.closest('#research, [data-act="open"]')) return;
+    $('research').hidden = true;
+    if (e.target === overlay || e.target === mini) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  }, true);
   overlay.addEventListener('pointerdown', (e) => {
     if (!G.started) return;
     try { overlay.setPointerCapture(e.pointerId); } catch { /* synthetic events have no capture */ }

@@ -18,22 +18,22 @@ def dump(name, obj):
 FACTIONS = {
     'concord': {
         'name': 'Lumen Concord', 'tech': 'Lasers', 'hull': [0.115, 0.135, 0.18], 'color': 0,
-        'favor': '', 'source': 'none', 'doctrine': '',
+        'doctrine': '',
         'blurb': 'Laser weapons and strong shields. Its specialist ships are paid for in plain Alloy and Flux.',
         'units': ['sparrow', 'halberd', 'sentinel', 'resolve', 'dawnbringer', 'warden'],
         'weaponColor': [0.15, 0.85, 1.0],
     },
     'dominion': {
         'name': 'Hollow Dominion', 'tech': 'Plasma', 'hull': [0.048, 0.036, 0.06], 'color': 1,
-        'favor': 'Tithe', 'source': 'kills', 'doctrine': 'doctrine_dominion',
-        'blurb': 'Plasma weapons that burst on impact, and large swarms. Earns Tithe by destroying the enemy.',
+        'doctrine': 'doctrine_dominion',
+        'blurb': 'Plasma weapons that burst on impact, and large swarms.',
         'units': ['needle', 'maw', 'thorn', 'ossuary', 'throne', 'cantor'],
         'weaponColor': [0.85, 0.2, 1.0],
     },
     'corsairs': {
         'name': 'Rustfang Corsairs', 'tech': 'Ballistics', 'hull': [0.105, 0.098, 0.088], 'color': 2,
-        'favor': 'Plunder', 'source': 'derelict', 'doctrine': 'doctrine_corsairs',
-        'blurb': 'Autocannon and bombs, fast and cheap. Earns Plunder by holding Derelicts.',
+        'doctrine': 'doctrine_corsairs',
+        'blurb': 'Autocannon and bombs, fast and cheap.',
         'units': ['jackal', 'cutlass', 'brawler', 'marauder', 'leviathan', 'magpie'],
         'weaponColor': [1.0, 0.62, 0.18],
     },
@@ -117,14 +117,14 @@ WEAPONS.update({
 for fac, tech in (('concord', 'c'), ('dominion', 'd'), ('corsairs', 'r')):
     color = FACTIONS[fac]['weaponColor']
     pd_kind, pd_type, heavy_kind = {'c': ('pulse', 'thermal', 'pulse'), 'd': ('plasma', 'plasma', 'plasma'), 'r': ('bullet', 'kinetic', 'bullet')}[tech]
-    WEAPONS[f'pd_{fac}'] = weapon('Point Defence Guns', pd_kind, pd_type, 3.2 if tech != 'r' else 1.6, 0.16 if tech != 'r' else 0.22, 76,
+    WEAPONS[f'pd_{fac}'] = weapon('Point Defence Guns', pd_kind, pd_type, 5.6 if tech != 'r' else 2.8, 0.14 if tech != 'r' else 0.19, 94,
                                   V_POINT, color, speed={'c': 260, 'd': 160, 'r': 210}[tech], burst=1 if tech != 'r' else 3, gap=0.05,
                                   spread=0.03, width=0.4 if tech == 'd' else 0.24, length=1 if tech == 'd' else 4)
     WEAPONS[f'heavy_{fac}'] = weapon({'c': 'Siege Laser', 'd': 'Plasma Cannon', 'r': 'Rail Gun'}[tech], heavy_kind,
-                                     {'c': 'thermal', 'd': 'plasma', 'r': 'kinetic'}[tech], 88 if tech != 'd' else 78, 2.0, 138, V_HEAVY, color,
+                                     {'c': 'thermal', 'd': 'plasma', 'r': 'kinetic'}[tech], 154 if tech != 'd' else 137, 1.75, 165, V_HEAVY, color,
                                      speed={'c': 380, 'd': 130, 'r': 360}[tech], splash=6 if tech == 'd' else 0, spread=0.004, arc=0.16,
                                      width=2.0 if tech == 'd' else 0.7, length=3 if tech == 'd' else 18, glow=4.5, impact=4.5, light=26)
-    WEAPONS[f'battery_{fac}'] = weapon({'c': 'Seeker Array', 'd': 'Spore Launcher', 'r': 'Missile Rack'}[tech], 'missile', 'explosive', 30, 3.3, 132,
+    WEAPONS[f'battery_{fac}'] = weapon({'c': 'Seeker Array', 'd': 'Spore Launcher', 'r': 'Missile Rack'}[tech], 'missile', 'explosive', 52, 2.9, 156,
                                        [0.8, 1.0, 1.0, 0.8], color, speed=50, burst=3, gap=0.22, splash=7, spread=0.8, arc=0.6, width=0.55,
                                        impact=3.8, light=18, tracking=1.9, trail=color)
 
@@ -135,7 +135,7 @@ ROLES = {
     'gunship': dict(size='medium', fighter=False, squad=3, hull=260, armor=150, shield=120, regen=4, speed=20, turn=1.2, accel=16, radius=4.4, sight=110, alloy=330, flux=60, time=22, at='shipyard'),
     'frigate': dict(size='large', fighter=False, squad=1, hull=950, armor=520, shield=460, regen=8, speed=12, turn=0.55, accel=7, radius=9.8, sight=140, alloy=620, flux=220, time=34, at='drydock'),
     'capital': dict(size='large', fighter=False, squad=1, hull=3300, armor=1900, shield=1700, regen=18, speed=7, turn=0.28, accel=3, radius=28, sight=170, alloy=1700, flux=750, time=75, at='drydock'),
-    'special': dict(size='large', fighter=False, squad=1, hull=1500, armor=750, shield=900, regen=14, speed=13, turn=0.6, accel=8, radius=12, sight=150, alloy=500, flux=200, time=40, at='drydock', favor=100),
+    'special': dict(size='large', fighter=False, squad=1, hull=1500, armor=750, shield=900, regen=14, speed=13, turn=0.6, accel=8, radius=12, sight=150, alloy=500, flux=200, time=40, at='drydock'),
 }
 ROLE_ORDER = ['interceptor', 'bomber', 'gunship', 'frigate', 'capital', 'special']
 
@@ -183,13 +183,9 @@ for fac, info in FACTIONS.items():
         if fac == 'dominion' and role == 'interceptor':
             squad, hp = 9, 0.88
         cost = {'alloy': round(t['alloy'] * m['cost'] / 10) * 10, 'flux': round(t['flux'] * m['cost'] / 10) * 10}
-        if 'favor' in t:
-            if fac == 'concord':
-                # no Accord any more: the same ship is paid for in Alloy and Flux
-                cost['alloy'] += t['favor'] * 5
-                cost['flux'] += t['favor'] * 3
-            else:
-                cost['favor'] = t['favor']
+        if role == 'special':
+            cost['alloy'] += 500
+            cost['flux'] += 300
         ship = {
             'name': NAMES[uid], 'role': role, 'faction': fac, 'model': uid, 'size': t['size'], 'fighter': t['fighter'], 'squad': squad,
             'hull': round(t['hull'] * m['hull'] * hp), 'armor': round(t['armor'] * m['armor'] * hp), 'shield': round(t['shield'] * m['shield'] * hp),
@@ -205,13 +201,11 @@ SHIPS['magpie']['capture'] = 80
 SHIPS['magpie']['speed'] = 19
 
 # the six flagships and specialists that sub-factions add; each faction's original special is the third
-def specialist(uid, name, faction, base, guns, favor, per=None, **stats):
+def specialist(uid, name, faction, base, guns, premium, per=None, **stats):
     ship = json.loads(json.dumps(SHIPS[base]))
     ship.update(name=name, model=uid, faction=faction, role='special', **stats)
-    if faction == 'concord':
-        ship['cost'] = {'alloy': ship['cost']['alloy'] + favor * 5, 'flux': ship['cost']['flux'] + favor * 3}
-    else:
-        ship['cost'] = {'alloy': ship['cost']['alloy'], 'flux': ship['cost']['flux'], 'favor': favor}
+    ship['cost']['alloy'] += premium * 5
+    ship['cost']['flux'] += premium * 3
     if per:
         ship['per'] = per
     r = ship['radius']
@@ -308,11 +302,11 @@ STRUCTURES = {
     'forge': building('Weapon Forge', 'research', 'Its upgrades raise the damage of all your weapons.', 900, 500, 300, 11, 250, 60, 20, -3, 'forge'),
     'bay': building('Engineering Bay', 'research', 'Its upgrades toughen all your ships.', 900, 500, 300, 11, 250, 0, 20, -3, 'bay'),
     'pdturret': building('Point Defence', 'defence', 'Small, fast guns against fighters and bombers.', 420, 240, 150, 4.2, 140, 0, 9, -2, 'pdturret',
-                         turn=4, sight=88, weapons=[{'weapon': 'pd', 'at': [3.4, 4.6, 0.8]}, {'weapon': 'pd', 'at': [3.4, 4.6, -0.8]}]),
+                         turn=5, sight=94, weapons=[{'weapon': 'pd', 'at': [3.4, 4.6, 0.8]}, {'weapon': 'pd', 'at': [3.4, 4.6, -0.8]}]),
     'battery': building('Missile Battery', 'defence', 'Homing missiles with area damage.', 650, 380, 220, 6.5, 250, 60, 18, -4, 'battery',
-                        turn=2.5, sight=132, weapons=[{'weapon': 'battery', 'at': [2.0, 8.0, 2.0]}, {'weapon': 'battery', 'at': [2.0, 8.0, -2.0]}]),
+                        turn=3, sight=156, weapons=[{'weapon': 'battery', 'at': [2.0, 8.0, 2.0]}, {'weapon': 'battery', 'at': [2.0, 8.0, -2.0]}]),
     'bastion': building('Heavy Bastion', 'defence', 'A large long-range gun against warships.', 1500, 1000, 500, 10, 360, 120, 26, -5, 'bastion',
-                        turn=1.5, sight=140, weapons=[{'weapon': 'heavy', 'at': [12.0, 9.0, 1.2]}, {'weapon': 'heavy', 'at': [12.0, 9.0, -1.2]}]),
+                        turn=1.8, sight=165, weapons=[{'weapon': 'heavy', 'at': [12.0, 9.0, 1.2]}, {'weapon': 'heavy', 'at': [12.0, 9.0, -1.2]}]),
     'pylon': building('Shield Pylon', 'defence', 'Recharges the shields of nearby allies.', 550, 300, 500, 5.5, 200, 80, 16, -4, 'pylon', aura={'radius': 55, 'recharge': 20}),
     'disruptor': building('Disruptor Spire', 'defence', 'Slows nearby enemies.', 600, 300, 250, 5.5, 250, 120, 18, -4, 'disruptor', aura={'radius': 72, 'slow': 0.38}),
 }
@@ -373,8 +367,8 @@ U['battery'] = [up('Larger salvo', '+2 missiles per salvo', weaponAdd={'burst': 
 U['bastion'] = [up('Range', '+20% range', weapon={'range': 1.2}, stats={'sight': 1.2}), up('Armour piercing', 'Half the damage ignores armour', flags=['pierce']), up('Overpenetration', 'Shots pass through targets', flags=['through'])]
 U['pylon'] = [up('Radius', '+35% field radius', aura={'radius': 1.35}), up('Recharge', '+70% recharge rate', aura={'recharge': 1.7}), up('Barrier link', 'Nearby pylons form a wall against fire', flags=['wall'])]
 U['disruptor'] = [up('Stronger slow', 'Slows much more', aura={'slow': 1.6}), up('Shield drain', 'Also drains enemy shields', flags=['drain']), up('EMP pulse', 'Periodically silences enemy guns', flags=['emp'])]
-# faction doctrines, bought with what the faction's objective earns
-U['doctrine_dominion'] = [up('First Tithe', '+6% weapon damage'), up('Second Tithe', '+12% damage, +5% hull'), up('Final Tithe', '+18% damage, +10% hull')]
+# faction doctrines, purchased with Data
+U['doctrine_dominion'] = [up('Plasma Focus', '+6% weapon damage'), up('Hardened Shells', '+12% damage, +5% hull'), up('Dominion Ascendant', '+18% damage, +10% hull')]
 U['doctrine_corsairs'] = [up('Black Flag', '+6% ship speed'), up('Blood Money', '+12% speed, +5% damage'), up('Pirate Kings', '+18% speed, +10% damage')]
 
 # ------------------------------------------------------------------ maps

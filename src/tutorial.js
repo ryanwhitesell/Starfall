@@ -53,7 +53,7 @@ const TUTORIAL_STEPS = [
   },
   {
     title: 'Take an objective',
-    text: () => 'Relays earn Data and your faction currency. Send fighters to the ringed Relay and stay there until it takes your colour.',
+    text: () => 'Relays earn Data and extend your build area. Send fighters to the ringed Relay and stay there until it takes your colour.',
     target: () => nearest(G.sim.objectives.filter((o) => o.kind === 'relay'), homeBase()),
     done: () => G.sim.objectives.some((o) => o.kind === 'relay' && o.owner === G.me),
   },

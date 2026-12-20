@@ -130,7 +130,7 @@ function createCommander(sim, p, level) {
     };
     for (const o of sim.objectives) {
       if (o.owner >= 0 && sim.players[o.owner].side === me.side) continue;
-      consider(o, (o.kind === faction.source ? 0.8 : 1.2) * (needOre ? 1.6 : 1));
+      consider(o, 1.2 * (needOre ? 1.6 : 1));
     }
     for (const n of sim.nodes) {
       if (n.owner || n.amount <= 0) continue;
@@ -170,7 +170,6 @@ function createCommander(sim, p, level) {
         // a flagship that can be paid for comes before anything else
         const flagship = role === 'special' && limit < Infinity && army >= goal * 0.3;
         const deficit = flagship ? 1 : share - (count[role] || 0) / Math.max(army, 30);
-        if (role === 'special' && me.favor < o.cost.favor) continue;
         if (deficit > gap) { gap = deficit; pick = { unit, cost: o.cost, n: o.n, role }; }
       }
       if (!pick) continue;

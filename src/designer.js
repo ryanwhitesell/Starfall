@@ -22,13 +22,13 @@ const reach = (def) => def.guns.reduce((most, g) => Math.max(most, g.w.range), 0
 const resources = (def) => (def.cost ? def.cost.alloy + def.cost.flux : 0);
 const costText = (cost, faction) => {
   if (!cost) return 'Free';
-  const parts = [['alloy', 'Alloy'], ['flux', 'Flux'], ['data', 'Data'], ['favor', DATA.factions[faction].favor]]
+  const parts = [['alloy', 'Alloy'], ['flux', 'Flux'], ['data', 'Data']]
     .filter(([k]) => cost[k]).map(([k, name]) => `${Math.round(cost[k])} ${name}`);
   return parts.join(', ') || 'Free';
 };
 // the same formula the game uses
 function tierCost(type, level) {
-  if (type.startsWith('doctrine_')) return { favor: DOCTRINE_COST[level], time: 0 };
+  if (type.startsWith('doctrine_')) return { data: DOCTRINE_COST[level], time: 0 };
   const t = TIERS[level], k = [1, 1.2, 1.5, 0.8][BASE[type].cls] * (BASE[type].role === 'capital' ? 1.4 : 1);
   return { alloy: Math.round(t.alloy * k), data: Math.round(t.data * k), time: t.time };
 }
@@ -59,7 +59,7 @@ function buildNodes() {
   const strike = tierWith('nexus', 'strike');
   add('lance', { lane: 'Command', name: DATA.upgrades.nexus[strike].name, note: `Nexus Mk ${ROMAN[strike]}`, needs: ['nexus', 'lab'], research: ['nexus', strike] });
   add('ability', { lane: 'Command', name: sub.ability.name, note: `${sub.name} ability, from the start`, text: sub.ability.text });
-  add('doctrine', { lane: 'Command', name: `${faction.favor} doctrine I–III`, note: `Paid with ${faction.favor}; no Laboratory`, research: [faction.doctrine, 0] });
+  if (faction.doctrine) add('doctrine', { lane: 'Command', name: `Faction doctrine I–III`, note: `Costs Data, no Laboratory required`, research: [faction.doctrine, 0] });
 
   const depth = (key) => {
     const n = nodes.get(key);
@@ -149,9 +149,9 @@ function drawDetail(key) {
 
 function drawResearch() {
   const faction = DATA.factions[tree.faction];
-  const rows = [faction.doctrine, ...rosterOf(DATA, tree.faction, tree.sub), ...Object.keys(DATA.structures)];
+  const rows = [...(faction.doctrine ? [faction.doctrine] : []), ...rosterOf(DATA, tree.faction, tree.sub), ...Object.keys(DATA.structures)];
   $('research').innerHTML = '<tr><th>Item</th><th>Tier I</th><th>Tier II</th><th>Tier III</th></tr>' + rows.map((type) => {
-    const name = type.startsWith('doctrine_') ? `${faction.favor} doctrine` : BASE[type].name;
+    const name = type.startsWith('doctrine_') ? `Faction doctrine` : BASE[type].name;
     return `<tr><td>${esc(name)}</td>` + DATA.upgrades[type].map((t, i) => {
       const c = tierCost(type, i);
       return `<td class="cellbtn" data-type="${type}" data-tier="${i}">${esc(t.name)}<small>${costText(c, tree.faction)}${c.time ? ` · ${c.time}s` : ''}</small></td>`;
@@ -164,7 +164,7 @@ function pickTier(cell) {
   // the tiers that have to be bought first light up with the chosen one
   for (let k = 0; k <= i; k++) $('research').querySelector(`[data-type="${type}"][data-tier="${k}"]`).classList.add('on');
   const doctrine = type.startsWith('doctrine_');
-  let total = { alloy: 0, data: 0, favor: 0, time: 0 };
+  let total = { alloy: 0, data: 0, time: 0 };
   for (let k = 0; k <= i; k++) { const x = tierCost(type, k); for (const key in total) total[key] += x[key] || 0; }
   const needs = doctrine ? [] : ['Laboratory', ...(type === 'forge' ? ['Weapon Forge (for it to work)'] : type === 'bay' ? ['Engineering Bay (for it to work)'] : [])];
   if (i) needs.push(`Tier ${ROMAN[i - 1]}`);
