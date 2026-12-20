@@ -92,6 +92,10 @@ details { margin-top: 8px; text-align: left; } details textarea { width: 100%; b
 #mapCanvas, #galaxyCanvas { width: 100%; height: auto; border: 1px solid var(--line2); touch-action: none; cursor: crosshair; }
 .stack { display: flex; flex-direction: column; gap: 9px; margin: 14px auto; max-width: 280px; }
 .row { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin: 8px 0; align-items: center; }
+.planetSetup { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:16px; margin:12px 0; }
+.planetSetup .row { flex:1 1 450px; }
+#planetPreview { width:264px; max-width:100%; overflow:hidden; border:1px solid var(--line); border-radius:8px; background:#050910; }
+#planetPreview canvas { display:block; width:100%; height:auto; }
 table.slots { width: 100%; border-collapse: collapse; margin: 8px 0; }
 table.slots td { padding: 5px 4px; text-align: left; border-bottom: 1px solid var(--line); }
 table.slots select { width: 100%; }

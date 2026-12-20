@@ -80,13 +80,13 @@ async function createRenderer(canvas, qualityName) {
   const bakeBind = device.createBindGroup({ layout: bakeLayout, entries: [{ binding: 0, resource: { buffer: frameBuffer } }] });
 
   let env = ENVIRONMENTS.azure;
-  function writeEnvironment() {
-    const s = env.sun, l = Math.hypot(...s);
-    frameData.set([s[0] / l, s[1] / l, s[2] / l, env.theme, ...env.sunColor, Q.level, ...env.planet, ...env.atmosphere, ...env.ring, env.sky, env.offset || 0, ...env.moon], 32);
-    frameData.set(env.palette || [0,0,0,0,0,0,0,0],56);
+  function writeEnvironment(target = frameData, world = env) {
+    const s = world.sun, l = Math.hypot(...s);
+    target.set([s[0] / l, s[1] / l, s[2] / l, world.theme, ...world.sunColor, Q.level, ...world.planet, ...world.atmosphere, ...world.ring, world.sky, world.offset || 0, ...world.moon], 32);
+    target.set(world.palette || [0,0,0,0,0,0,0,0],56);
   }
   let baked;
-  async function setEnvironment(name, orbit, seed = 0) {
+  function environment(name, orbit, seed) {
     const inhabited = name === 'city' || name === 'siege';
     const base = name === 'random' ? randomPlanet(seed) : ENVIRONMENTS[name] || ENVIRONMENTS.azure;
     const k = orbit === 'near' ? 0.57 : orbit === 'far' ? 1.85 : 1;
@@ -96,11 +96,15 @@ async function createRenderer(canvas, qualityName) {
     const planet = orbit === 'surface' ? [x*0.08,-r-38,z*0.08,r]
       : orbit === 'veryLow' ? [x*0.3,-r-115,z*0.3,r]
       : [x*k,y*k,z*k,r];
-    env = {...base, planet};
+    const env = {...base, planet};
     if (inhabited) {
       env.theme = name === 'city' ? 4 : 5;
       env.offset = (seed % 997) / 97;
     }
+    return env;
+  }
+  async function setEnvironment(name, orbit, seed = 0) {
+    env = environment(name,orbit,seed);
     const key = name === 'random' ? 'random/' + seed : env.theme + '/' + env.offset;
     writeEnvironment();
     device.queue.writeBuffer(frameBuffer, 0, frameData);
@@ -131,6 +135,57 @@ async function createRenderer(canvas, qualityName) {
   const bind = (layout, list) => device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: frameBuffer } }, ...list] });
   const view = (t) => t.createView();
   const skyBind = bind(skyLayout, [{ binding: 1, resource: view(textures.sky) }, { binding: 2, resource: sampler }, { binding: 3, resource: view(textures.surface) }, { binding: 4, resource: view(textures.clouds) }]);
+  // A separate, reusable low-resolution bake keeps the menu battle untouched.
+  function createPlanetPreview() {
+    const globe = document.createElement('canvas');
+    globe.width = 528;
+    globe.height = 288;
+    const context = globe.getContext('webgpu');
+    context.configure({device,format,alphaMode:'opaque'});
+    const data = new Float32Array(FRAME_FLOATS);
+    const uniform = buffer(data.byteLength,GPUBufferUsage.UNIFORM);
+    const inputs = [{binding:0,resource:{buffer:uniform}}];
+    const bake = device.createBindGroup({layout:bakeLayout,entries:inputs});
+    const maps = {sky:texture(512,256,HDR),surface:texture(512,256,'rgba8unorm'),clouds:texture(512,256,'rgba8unorm')};
+    const sky = device.createBindGroup({layout:skyLayout,entries:[...inputs,
+      {binding:1,resource:view(maps.sky)}, {binding:2,resource:sampler},
+      {binding:3,resource:view(maps.surface)}, {binding:4,resource:view(maps.clouds)}]});
+    const shader = module(WGSL_SKY);
+    const pipe = device.createRenderPipeline({
+      layout:device.createPipelineLayout({bindGroupLayouts:[skyLayout]}),
+      vertex:{module:shader,entryPoint:'fullscreen'},fragment:{module:shader,entryPoint:'sky',targets:[{format}]}
+    });
+    return world => {
+      // Aim slightly down at the lit hemisphere and leave room for the outer ring.
+      const sign = Math.sign(world.sun[2]), tilt = 0.38, flat = Math.sqrt(1-tilt*tilt);
+      const fov = Math.max(1.22,world.ring[1]*0.64)/8;
+      data.set([0,8*tilt,8*flat*sign,0, sign,0,0,fov*globe.width/globe.height,
+        0,flat,-tilt*sign,fov, 0,-tilt,-flat*sign,-1],16);
+      writeEnvironment(data,{...world,planet:[0,0,0,1],moon:[0,0,100,0]});
+      device.queue.writeBuffer(uniform,0,data);
+      const encoder = device.createCommandEncoder();
+      function render(target,pipeline,group) {
+        const pass = encoder.beginRenderPass({colorAttachments:[{view:view(target),loadOp:'clear',storeOp:'store'}]});
+        pass.setPipeline(pipeline);
+        pass.setBindGroup(0,group);
+        pass.draw(3);
+        pass.end();
+      }
+      for (const [key,pipeline] of bakes) if (maps[key]) render(maps[key],pipeline,bake);
+      render(context.getCurrentTexture(),pipe,sky);
+      device.queue.submit([encoder.finish()]);
+      return globe;
+    };
+  }
+  let renderPreview, lastGlobe;
+  function previewPlanet(name,seed) {
+    const key = name + '/' + seed;
+    if (lastGlobe?.dataset.world === key) return lastGlobe;
+    renderPreview ??= createPlanetPreview();
+    lastGlobe = renderPreview(environment(name,'standard',seed));
+    lastGlobe.dataset.world = key;
+    return lastGlobe;
+  }
   const meshBind = bind(meshLayout, [{ binding: 1, resource: view(textures.sky) }, { binding: 2, resource: sampler }, { binding: 3, resource: view(textures.ambient) }]);
   const plainBind = bind(plainLayout, []);
 
@@ -288,5 +343,5 @@ async function createRenderer(canvas, qualityName) {
     device.queue.submit([enc.finish()]);
   }
 
-  return { device, errors, meshes, addMesh, frameData, spriteData, shieldData, resize, draw, setEnvironment, quality: Q, stats };
+  return { device, errors, meshes, addMesh, frameData, spriteData, shieldData, resize, draw, setEnvironment, previewPlanet, quality: Q, stats };
 }

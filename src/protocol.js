@@ -57,7 +57,7 @@ function matchOptions(d = {}) {
 }
 function configureMatch(setup, d) {
   const {variant, seconds, count, orbit, planet} = matchOptions(d);
-  Object.assign(setup, {orbit, planet, mapScale:mapScaleOf(d.mapScale)});
+  Object.assign(setup, {orbit, planet, planetSeed:d.planetSeed, mapScale:mapScaleOf(d.mapScale)});
   if (d.mode !== 'waves') return setup;
   setup.waves = {variant, seconds, count};
   if (variant === 'assembly') {

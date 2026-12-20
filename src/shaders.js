@@ -346,6 +346,11 @@ fn ringDensity(r: f32) -> f32 {
     c = vec3f(0.26, 0.25, 0.24) * (0.35 + a * 1.1 + crater * 0.25) * F.sunColor.rgb * max(dot(n, sun), 0.0) * 0.45 + vec3f(0.004, 0.006, 0.012);
   }
 
+  // Setup preview renders directly to the canvas without the battle post pass.
+  if (F.forward.w < 0.0) {
+    let exposed = max(c * 1.6, vec3f(0.0));
+    return vec4f(pow(exposed / (1.0 + exposed),vec3f(0.4545)),1.0);
+  }
   // tactical grid on the battle plane
   if (d.y < -0.02) {
     let tg = -F.eye.y / d.y;

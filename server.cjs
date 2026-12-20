@@ -86,7 +86,7 @@ function settings(d, members, editor = members[0]) {
   }
   if (editor !== members[0]) check(Object.hasOwn(DATA.maps,d.map) || preview?.nodes);
   for (const p of members) p.slot = next.findIndex(s=>s.member===p.id);
-  return {...matchOptions(d),layout:preview,slots:next, rules, rulesOpen:!!d.rulesOpen, mode:d.mode,map:d.map,mapName:cleanText(d.mapName),
+  return {...matchOptions(d),planetSeed:integer(d.planetSeed,999999999)?d.planetSeed:randomInt(1e9),layout:preview,slots:next, rules, rulesOpen:!!d.rulesOpen, mode:d.mode,map:d.map,mapName:cleanText(d.mapName),
     cap:d.cap,points:integer(d.points,50000)?d.points:4000,tier:integer(d.tier,3)?d.tier:0};
 }
 

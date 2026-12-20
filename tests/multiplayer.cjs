@@ -85,6 +85,19 @@ test('lobby readiness is advisory, revision-bound and separate from loading',()=
   assert.ok(!host.ready && !guest.ready);
 });
 
+test('guest planet reroll resets votes and survives settings edits and match start',()=>{
+  const room=roomWith(2), [host,guest]=room.members;
+  const edit=(p,changes)=>room.message(p,{t:'settings',revision:room.revision,lobby:{...room.d,...changes}});
+  edit(host,{planet:'random',planetSeed:42});
+  room.message(host,{t:'lobbyReady',revision:room.revision,value:true});
+  edit(guest,{planetSeed:0});
+  assert.deepEqual(room.readySlots(),[]);
+  for(const p of room.members) assert.equal(p.ws.messages.at(-1).lobby.planetSeed,0);
+  edit(host,{orbit:'surface'});
+  room.start({map:DATA.maps.duel});
+  for(const p of room.members) assert.equal(p.ws.messages.at(-1).setup.planetSeed,0);
+});
+
 test('joining and leaving clears lobby votes',()=>{
   const r=roomWith(1), host=r.members[0];
   r.message(host,{t:'lobbyReady',value:true,revision:r.revision});

@@ -26,7 +26,7 @@ async function prepare(setup) {
   accumulator = 0;
   resetHud();
   makeScenery();
-  await G.renderer.setEnvironment(setup.planet && setup.planet !== 'map' ? setup.planet : setup.map.env, setup.orbit, setup.seed);
+  await G.renderer.setEnvironment(setup.planet && setup.planet !== 'map' ? setup.planet : setup.map.env, setup.orbit, setup.planetSeed ?? setup.seed);
 }
 
 // a battle that plays itself behind the menu

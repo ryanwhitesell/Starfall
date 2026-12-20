@@ -133,10 +133,11 @@ function sortEntries(kind, entries) {
 }
 const STANDARD_RULES = { alloy: 600, flux: 150, data: 0, income: 100, richness: 100, build: 100, research: 100, squads: 1, tier: 0, allies: 1, short: 0 };
 const BONUSES = [50, 75, 100, 125, 150, 200];
+const newPlanetSeed = () => Math.floor(Math.random()*1e9);
 const draft = (mode) => {
   const saved = store.get(`setup.${mode}`, null);
   const map = saved && allMaps()[saved.map] ? saved.map : 'duel';
-  return { ...matchOptions(saved), mode, map, cap: saved?.cap || 100, points: saved?.points || 4000, slots: defaultSlots(allMaps()[map], saved?.slots), rules: { ...STANDARD_RULES, ...saved?.rules }, rulesOpen: true };
+  return { ...matchOptions(saved), planetSeed:newPlanetSeed(), mode, map, cap: saved?.cap || 100, points: saved?.points || 4000, slots: defaultSlots(allMaps()[map], saved?.slots), rules: { ...STANDARD_RULES, ...saved?.rules }, rulesOpen: true };
 };
 
 function factionCard(id) {
@@ -175,8 +176,11 @@ function lobbyMaps(d) {
 function setupForm(d, online) {
   const maps = online ? lobbyMaps(d) : allMaps();
   return `
-    <div class="row">
+    <div class="planetSetup">
+      <div id="planetPreview" role="img" aria-label="Planet preview"></div>
+      <div class="row">
       ${matchFields(d)}
+      ${d.planet === 'random' ? '<button type="button" id="rerollPlanet">Reroll planet</button>' : ''}
       <label>Map <select data-field="map">${sortEntries('pickmaps', Object.entries(maps)).map(([id, m]) => option(id, esc(m.name), d.map)).join('')}</select></label>
       <label>Map size <select data-field="mapScale" title="Scales the arena, starting positions and resource locations">
         ${MAP_SCALES.map(percent => {
@@ -187,7 +191,7 @@ function setupForm(d, online) {
       ${sortSelect('pickmaps', 'Order maps by')}
       <label>Unit cap per player <select data-field="cap">${CAPS.map(([v, l]) => option(v, l, d.cap)).join('')}</select></label>
       ${d.mode === 'fleet' || (d.mode === 'waves' && d.variant === 'assembly') ? `<label>Points per player <select data-field="points">${(POINT_CHOICES.includes(d.points) ? POINT_CHOICES : [...POINT_CHOICES, d.points].sort((a, b) => a - b)).map((v) => option(v, v.toLocaleString('en-US'), d.points)).join('')}</select></label>` : ''}
-    </div>
+    </div></div>
     <div class="slotsRow"><table class="slots">${slotRows(d, online)}</table>${maps[d.map]?.starts ? startChart(d,maps[d.map]) : ''}</div>${d.mode === 'fleet' || (d.mode === 'waves' && d.variant === 'assembly') ? '' : rulesForm(d)}`;
 }
 
@@ -203,6 +207,14 @@ function rulesForm(d) {
 }
 
 function wireSetup(root, d, redraw, online) {
+  const name = d.planet === 'map' ? (online ? lobbyMaps(d) : allMaps())[d.map].env : d.planet;
+  const preview = root.querySelector('#planetPreview');
+  preview.append(G.renderer.previewPlanet(name,d.planetSeed));
+  const reroll = root.querySelector('#rerollPlanet');
+  if (reroll) reroll.onclick = () => {
+    d.planetSeed = (d.planetSeed + 1 + Math.floor(Math.random()*999999999)) % 1e9;
+    redraw();
+  };
   const rules = root.querySelector('#rules');
   if (rules) {
     rules.addEventListener('toggle', () => { d.rulesOpen = rules.open; });
@@ -392,6 +404,7 @@ function setupScreen(mode, title, blurb) {
         const setup = makeSetup(d);
         if (soloSide(setup)) { root.querySelector('#warn').textContent = setup.waves?.variant === 'defense' ? 'Choose a larger map or leave a slot for the invading AI.' : 'At least two different teams need to take part.'; return; }
         store.set(`setup.${mode}`, { ...matchOptions(d), map: d.map, cap: d.cap, points: d.points, slots: d.slots, tier: d.tier, rules: d.rules });
+        d = null;
         startMatch(setup);
       };
     },

@@ -22,9 +22,19 @@ const server=require('../server.cjs').createServer();
     if(process.argv.includes('solo')){
       for(const [mode,percent] of [['skirmish',75],['fleet',150],['waves',175]]){
         await a.click('[data-go='+mode+']');
+        const globe=a.locator('#planetPreview canvas');
+        await globe.waitFor();
+        if(await a.locator('#rerollPlanet').count()) throw Error('Unexpected reroll on a preset');
+        await a.selectOption('[data-field=planet]','random');
+        const before=await globe.getAttribute('data-world');
+        await a.click('#rerollPlanet');
+        const world=await globe.getAttribute('data-world');
+        if(before===world) throw Error('Reroll did not change planet');
         await a.selectOption('[data-field=mapScale]',String(percent));
+        if(await globe.getAttribute('data-world')!==world) throw Error('Map size rerolled planet');
         await a.click('#go');
         await a.waitForFunction(()=>game.G.started && game.sim.tick>10);
+        if (await a.evaluate(()=> 'random/'+game.G.setup.planetSeed)!==world) throw Error('Solo planet changed at launch');
         const valid=await a.evaluate(([mode,percent])=>{
           const {map}=game.G.setup;
           return game.sim.size===420*percent/100 && map.starts[0].x===-300*percent/100 &&
@@ -221,6 +231,14 @@ const server=require('../server.cjs').createServer();
     await a.waitForFunction(()=>document.querySelectorAll('.readyBadge.isReady').length===2);
     await b.selectOption('[data-field=planet]','random');
     await Promise.all([a,b].map(p=>p.waitForFunction(()=>document.querySelector('#readyCount').textContent==='0 / 2 ready' && game.lobby.lobby.planet==='random')));
+    const planetKey=p=>p.locator('#planetPreview canvas').getAttribute('data-world');
+    const previous=await planetKey(a);
+    await a.click('#lobbyReady');
+    await b.waitForSelector('[data-ready-slot="0"].isReady');
+    await b.click('#rerollPlanet');
+    await Promise.all([a,b].map(p=>p.waitForFunction(key=>document.querySelector('#planetPreview canvas').dataset.world!==key && !document.querySelector('.readyBadge.isReady'),previous)));
+    const selected=await planetKey(a);
+    if (selected!==await planetKey(b)) throw Error('Planet previews disagree');
     if (await a.isDisabled('#go')) throw Error('Ready votes blocked start');
     console.log('Shared lobby, color swatches, ready toggles and settings reset passed');
     if(process.argv.includes('waves')){
@@ -301,6 +319,7 @@ const server=require('../server.cjs').createServer();
     for (const p of [a,b]) {
       await p.waitForFunction(()=>game.G.started && game.sim.time>3);
       if (!process.argv.includes('waves')) {
+        if (await p.evaluate(()=> 'random/'+game.G.setup.planetSeed)!==selected) throw Error('Planet changed at launch');
         const params=await p.evaluate(()=>Array.from(game.G.renderer.frameData.slice(40,64)));
         if (!params[19] || (world && world!==JSON.stringify(params))) throw Error('Random planet mismatch');
         world=JSON.stringify(params);
