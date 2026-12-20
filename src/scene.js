@@ -117,7 +117,7 @@ function makeScenery() {
   }
 }
 
-const ORE = [1.0, 0.62, 0.2], GAS = [0.55, 0.25, 1.0], GAS2 = [0.1, 0.75, 0.8], NEUTRAL = [0.75, 0.8, 0.9];
+const ORE = [1.0, 0.62, 0.2], GAS = [0.55, 0.25, 1.0], GAS2 = [0.1, 0.75, 0.8];
 const onScreen = (p, margin) => p && p.x > -margin && p.x < innerWidth + margin && p.y > -margin && p.y < view.screenH + margin;
 
 function drawScenery(time) {
@@ -147,31 +147,6 @@ function drawScenery(time) {
       }
     }
     if (!n.owner && n.amount > 0) fx.ring(n.x, -3, n.z, 9, n.kind === 'alloy' ? ORE : GAS, 0.6, 0.55);
-  }
-  drawObjectives(time);
-}
-
-function drawObjectives(time) {
-  const fx = G.fx;
-  for (const o of G.sim.objectives) {
-    if (!onScreen(project(o.x, 0, o.z), 260)) continue;
-    const color = o.owner >= 0 ? lookOf(o.owner).mark : NEUTRAL;
-    fx.ring(o.x, -4, o.z, 34, color, 0.9, 0.45 * hudLayout.lineBrightness);
-    if (o.claim >= 0 && o.progress > 0) fx.ring(o.x, -4, o.z, 34 * o.progress + 2, lookOf(o.claim).mark, 2, 0.9 * hudLayout.lineBrightness);
-    const mesh = G.renderer.meshes.get(o.kind === 'relay' ? 'pylon_concord' : 'salvage_corsairs');
-    writeInstance(mesh, o.x, -13, o.z, time * 0.15, 0, o.kind === 'relay' ? 0 : 0.35, o.kind === 'relay' ? 1.5 : 1.7, [0.2, 0.2, 0.23], o.kind === 'relay' ? 0 : 0.6, color, 0.6);
-    if (o.kind === 'relay') {
-      // a beacon that pulses with its owner's colour
-      fx.line(o.x, 6, o.z, o.x, 70, o.z, 1.2, color, 1.1, (0.35 + 0.2 * Math.sin(time * 2 + o.id)) * hudLayout.lineBrightness);
-      fx.glow(o.x, 9, o.z, 7 + Math.sin(time * 3 + o.id), color, 2);
-    } else {
-      // a gutted hulk with drifting lights
-      writeInstance(G.renderer.meshes.get('marauder'), o.x + 9, -12, o.z - 6, o.id * 1.7, 0.3, 0.9 + time * 0.02, 1.1, [0.14, 0.11, 0.09], 0.75, color, 0.1);
-      for (let i = 0; i < 6; i++) {
-        const a = time * 0.3 + i * 1.05, d = 12 + (i % 3) * 5;
-        fx.glow(o.x + Math.cos(a) * d, -6 + Math.sin(time * 2 + i) * 2, o.z + Math.sin(a) * d, 0.9, color, 3);
-      }
-    }
   }
 }
 
@@ -469,6 +444,9 @@ function drawStructure(s, time, dt, look, px) {
   const lean = px > 26 ? '' : ':far';
   const yaw = G.sim.facing(s.p);
   const isSel = G.selected.has(s.id);
+  if (isSel || G.inspect === s.id || hud.hoverBuilding === s) {
+    drawCoverage(x,z,defenseRange(def),hostile(s) ? [1,0.28,0.16] : [0.18,0.95,0.95]);
+  }
   // short of power, whatever draws on it sags and blinks, and everything strains
   const power = G.sim.players[s.p].power;
   const strain = built && power < 1 ? 1 - power : 0, eater = def.power < 0;
@@ -568,6 +546,16 @@ function drawStructure(s, time, dt, look, px) {
 }
 
 // rally point, strike reticle and the ghost of a structure being placed
+// Use the effective weapon stats so researched range and balance overrides
+// are reflected in both placement previews and live coverage.
+function defenseRange(def) {
+  if (def.kind !== 'defence') return 0;
+  return def.guns.reduce((range,g) => Math.max(range,g.w.range),def.aura?.radius || 0);
+}
+function drawCoverage(x,z,radius,color) {
+  if (!radius || !hudLayout.lineBrightness) return;
+  G.fx.ring(x,-2,z,radius,color,1.6,0.9*hudLayout.lineBrightness);
+}
 function drawBuildAids(time) {
   const fx = G.fx, sim = G.sim;
   if (sim.wave && !(sim.wave.done && sim.wave.variant === 'assembly')) {
@@ -592,10 +580,6 @@ function drawBuildAids(time) {
     if (g) fx.ring(g.x, 0, g.z, STRIKE.radius, [1.0, 0.5, 0.2], 2, 0.9);
   }
   if (!G.placing) return;
-  for (const o of sim.objectives) {
-    const radius = sim.objectiveSupply(G.me,o);
-    if (radius) fx.ring(o.x,-3,o.z,radius,[0.2,0.7,1],0.5,0.5*hudLayout.lineBrightness);
-  }
   const def = sim.def(G.me, G.placing), faction = G.setup.players[G.me].faction;
   for (const s of sim.ships) {
     if (s.p === G.me && s.def.structure && s.progress >= 1) fx.ring(s.x, -3, s.z, s.def.buildRange, [0.2, 0.7, 1.0], 0.5, 0.5 * hudLayout.lineBrightness);
@@ -609,6 +593,5 @@ function drawBuildAids(time) {
   const head = G.renderer.meshes.get(`${def.model}_head_${faction}`);
   if (head) writeInstance(head, at.x, -5, at.z, yaw, 0, 0, 1, tint, 0, tint, 1);
   fx.ring(at.x, -2, at.z, def.radius * 1.3, tint, 2, 1);
-  const reach = def.guns.length ? def.guns[0].w.range : def.aura ? def.aura.radius : def.reach;
-  if (reach) fx.ring(at.x, -2, at.z, reach, tint, 0.8, 0.6 * hudLayout.lineBrightness);
+  drawCoverage(at.x,at.z,defenseRange(def) || def.reach,tint);
 }

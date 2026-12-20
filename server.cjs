@@ -60,7 +60,18 @@ function settings(d, members) {
   for (const p of members) p.slot = next.findIndex(s=>s.member===p.id);
   const rules = Object.fromEntries(Object.entries(d.rules || {}).filter(([k,v])=>
     ['alloy','flux','data','income','richness','build','research','squads','tier','allies','short'].includes(k) && integer(v,100000)));
-  return {...matchOptions(d),slots:next, rules, rulesOpen:!!d.rulesOpen, mode:d.mode,map:d.map,mapName:cleanText(d.mapName),
+  // Guests may not have a local copy of a host-created map. Only forward
+  // the validated geometry needed for the lobby's start-position chart.
+  const layout = d.layout;
+  let preview;
+  if (!Object.hasOwn(DATA.maps,d.map) && layout) {
+    check(Number.isFinite(layout.size) && layout.size > 0 && Array.isArray(layout.starts) && layout.starts.length === slots.length);
+    preview = {size:layout.size, starts:layout.starts.map(pos=>{
+      check(Number.isFinite(pos?.x) && Number.isFinite(pos.z) && Math.max(Math.abs(pos.x),Math.abs(pos.z))<=layout.size);
+      return {x:pos.x,z:pos.z};
+    })};
+  }
+  return {...matchOptions(d),layout:preview,slots:next, rules, rulesOpen:!!d.rulesOpen, mode:d.mode,map:d.map,mapName:cleanText(d.mapName),
     cap:d.cap,points:integer(d.points,50000)?d.points:4000,tier:integer(d.tier,3)?d.tier:0};
 }
 
@@ -155,6 +166,7 @@ class Room {
         if (!map) return this.end('Custom map unavailable.');
         this.d.map = map;
         this.d.mapName = DATA.maps[map].name;
+        delete this.d.layout;
       }
     }
     this.share();

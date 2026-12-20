@@ -64,6 +64,7 @@ function yardUnits(yard) {
 }
 
 function resetHud() {
+  hud.hoverBuilding = null;
   Object.assign(buildMenu, { tab: 'buildings', yard: 0, before: null });
   G.placing = null; G.aiming = false; G.casting = false; G.attackArmed = false; G.warping = null;
   Object.assign(hud, { alertAt: null, alertUntil: 0, toast: '', toastUntil: 0, cache: {} });
@@ -201,7 +202,6 @@ function notice(events) {
     else if (e.t === 'reserve' && e.p === me) toast(`${sim.def(me, e.type).name} ready: ${G.touch ? 'press Warp in' : 'press 0'} to drop it in`, 4);
     else if (e.t === 'warpWarn' && sim.players[e.p].side !== sim.players[me].side) { toast('Enemy ship dropping out of light speed!', 3); hud.alertAt = { x: e.x, z: e.z }; }
     else if (e.t === 'eliminated') toast(`${G.setup.players[e.p].name} has been eliminated`);
-    else if (e.t === 'captureSite' && e.p === me) toast('Objective captured', 3);
     else if (e.t === 'dodge') dodges.set(e.ship, performance.now() / 1000);
   }
 }
@@ -378,7 +378,7 @@ let layoutWired = false;
 function applyLayout() {
   if (!layoutWired) { layoutWired = true; wireLayout(); }
   const bar = $('bar'), z = store.get('menuSize', 1);
-  bar.style.setProperty('--barAlpha', hudLayout.alpha);
+  $('hud').style.setProperty('--barAlpha', hudLayout.alpha);
   bar.classList.toggle('floating', hudLayout.floating);
   document.body.classList.toggle('unlocked', !hudLayout.locked);
   BAR_PANELS.forEach((id, i) => {
@@ -391,7 +391,6 @@ function applyLayout() {
   });
   // the resource bar along the top: drag it anywhere, make it bigger or smaller, see through it like the rest
   const top = $('top'), tz = hudLayout.topScale || 1, tp = hudLayout.topPos;
-  top.style.setProperty('--barAlpha', hudLayout.alpha);
   top.style.zoom = tz;
   top.classList.toggle('floating', !!tp);
   if (tp) {
@@ -419,7 +418,11 @@ function wireLayout() {
   tools.querySelector('#lockBar').onclick = () => { hudLayout.locked = !hudLayout.locked; saveLayout(); };
   tools.querySelector('#dockBar').onclick = () => { hudLayout.floating = false; hudLayout.pos = [null, null, null]; hudLayout.topPos = null; saveLayout(); };
   tools.querySelector('#topScale').oninput = (e) => { hudLayout.topScale = +e.target.value; saveLayout(); };
-  tools.querySelector('#barAlpha').oninput = (e) => { hudLayout.alpha = Math.round((1 - +e.target.value) * 100) / 100; saveLayout(); };
+  tools.querySelector('#barAlpha').oninput = (e) => {
+    hudLayout.alpha = Math.round((1 - +e.target.value) * 100) / 100;
+    $('hud').style.setProperty('--barAlpha', hudLayout.alpha);
+    saveLayout();
+  };
   tools.querySelector('#lineBrightness').oninput = (e) => { hudLayout.lineBrightness = +e.target.value; saveLayout(); };
   // dragging the corner up or down makes every window larger or smaller
   const grow = tools.querySelector('#growBar');
@@ -619,13 +622,6 @@ function drawMini(mini, mc) {
     mc.fillStyle = n.kind === 'alloy' ? 'rgba(255,170,70,.65)' : 'rgba(180,110,255,.65)';
     { const [x, y] = to(n.x, n.z); mc.beginPath(); mc.arc(x, y, 6, 0, TAU); mc.fill(); }
   }
-  for (const o of sim.objectives) {
-    mc.globalAlpha = hudLayout.lineBrightness;
-    mc.strokeStyle = o.owner >= 0 ? lookOf(o.owner).css : '#dde6f5';
-    mc.lineWidth = 3;
-    { const [x, y] = to(o.x, o.z); mc.strokeRect(x - 7, y - 7, 14, 14); }
-    mc.globalAlpha = 1;
-  }
   for (const s of sim.ships) {
     if (unseen(s)) continue;
     mc.fillStyle = G.selected.has(s.id) ? '#ffffff' : lookOf(s.p).css;
@@ -672,11 +668,13 @@ function updateWaves(sim) {
 
 // Reuse selection hit testing, including visibility and zoom. Only scan at HUD refresh rate.
 function updateBuildingTip(sim) {
+  hud.hoverBuilding = null;
   const tip = $('buildingTip');
   const button = $('build').querySelector('[data-act="build"]:hover');
   const field = mouse.inside && !mouse.box && !mouse.rotating && !G.placing && !G.warping;
   const s = !button && field && shipAt(mouse.x,mouse.y,o => o.alive && o.def.structure && !unseen(o));
   if ((!s && !button) || !$('research').hidden || G.touch || hud.ended) { tip.hidden = true; return; }
+  hud.hoverBuilding = s || null;
   const def = s ? s.def : sim.def(G.me,button.dataset.arg);
   const lines = [def.info];
   if (s) {
@@ -687,7 +685,8 @@ function updateBuildingTip(sim) {
     if (def.requires) lines.push('Requires ' + sim.base[def.requires].name);
   }
   if (def.power) lines.push('Power ' + (def.power > 0 ? '+' : '') + def.power);
-  if (def.guns.length) lines.push(def.guns[0].w.name + ' | Range ' + Math.round(def.guns[0].w.range));
+  const reach = defenseRange(def);
+  if (reach) lines.push((def.guns[0]?.w.name || 'Coverage') + ' | Range ' + Math.round(reach));
   const html = '<b>' + esc(def.name) + '</b>' + esc(lines.join('\n'));
   if (hud.cache.tip !== html) tip.innerHTML = hud.cache.tip = html;
   tip.hidden = false;

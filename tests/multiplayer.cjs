@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {WebSocket} = require('ws');
 const {createServer, Room} = require('../server.cjs');
-const {BUILD,PROTOCOL,DATA,cleanCommand} = require('../dist/rules.cjs');
+const {BUILD,PROTOCOL,DATA,cleanCommand,scaleBattleMap} = require('../dist/rules.cjs');
 
 function draft(map='duel',mode='skirmish') {
   return {mode,map,cap:100,points:4000,slots:DATA.maps[map].starts.map((_,i)=>({
@@ -267,13 +267,9 @@ test('assembly waits, validates roster and points, repeats and respects the fina
   }
   assert.equal(sims[0].hash(),sims[1].hash());
 });
-test('production holds finished squads, rejects hostile drop zones, builds at owned objectives',()=>{
+test('production holds finished squads, rejects hostile drop zones',()=>{
   const sim=waveMatch('production'), p=sim.players[0], type=p.roster[0];
-  const node=sim.objectives.at(-1);
   assert.equal(sim.placement(0,'reactor',50,0).ok,false);
-  node.owner=0;
-  assert.equal(sim.placement(0,'reactor',50,0).ok,true);
-  assert.equal(sim.placement(0,'reactor',0,0).ok,false);
   const yard=sim.spawn(0,'shipyard',-245,40,0).members[0];
   p.alloy=p.flux=5000;
   sim.step([{kind:'produce',p:0,id:yard,unit:type},{kind:'dropZone',p:0,x:300,z:0}]);
@@ -381,5 +377,58 @@ test('defense range and damage are consistent across factions',()=>{
       assert.ok(w.damage>=minDamage);
       assert.ok(DATA.structures[id].sight>=range);
     }
+  }
+});
+
+test('custom-map guests receive the host chart and both lower orbits',()=>{
+  const room=new Room('custom',true);
+  const lobby={...draft(),map:'custom',mapName:'Test map',orbit:'veryLow',
+    layout:{size:420,starts:[{x:120,z:30,extra:1},{x:-180,z:-20}]}};
+  room.join(fake(),{creator:room.creator,lobby});
+  room.join(fake(),{name:'Guest'});
+  const guest=room.members[1].ws;
+  const snapshot=()=>guest.messages.at(-1).lobby;
+  assert.equal(snapshot().orbit,'veryLow');
+  assert.deepEqual(snapshot().layout,{size:420,starts:[{x:120,z:30},{x:-180,z:-20}]});
+  room.message(room.members[0],{t:'settings',revision:room.revision,lobby:{...room.d,orbit:'surface'}});
+  assert.equal(snapshot().orbit,'surface');
+  room.start({map:{...DATA.maps.duel,starts:snapshot().layout.starts}});
+  assert.equal(guest.messages.at(-1).setup.orbit,'surface');
+});
+
+test('custom chart rejects invalid or out-of-bounds start positions',()=>{
+  for(const x of [Infinity,NaN,-500,'100']) {
+    const room=new Room('invalid',true);
+    const lobby={...draft(),map:'custom',layout:{size:420,starts:[{x,z:0},{x:120,z:0}]}};
+    assert.throws(()=>room.join(fake(),{creator:room.creator,lobby}));
+  }
+});
+
+test('multiplayer map size scales space once and preserves starter mining access',()=>{
+  for(const map of Object.values(DATA.maps)) for(const percent of [75,100,125,150,175]){
+    const scaled=scaleBattleMap(map,percent);
+    assert.equal(scaled.size,map.size*percent/100);
+    assert.equal(scaled.starts.length,map.starts.length);
+    assert.equal(scaled.nodes.length,map.nodes.length);
+    for(const [i,node] of scaled.nodes.entries()){
+      assert.equal(node.amount,map.nodes[i].amount);
+      assert.equal(node.x,map.nodes[i].x*percent/100);
+      assert.equal(node.z,map.nodes[i].z*percent/100);
+    }
+    for(const [i,start] of scaled.starts.entries()){
+      assert.equal(start.x,map.starts[i].x*percent/100);
+      assert.equal(start.z,map.starts[i].z*percent/100);
+      const local=scaled.nodes.filter(n=>Math.hypot(n.x-start.x,n.z-start.z)<DATA.structures.nexus.buildRange);
+      for(const kind of ['alloy','flux']) assert.ok(local.some(n=>n.kind===kind),map.id+' '+percent+' '+kind);
+    }
+  }
+});
+test('host map scale is validated and shared with every client',()=>{
+  for(const [value,expected] of [[175,175],[75,75],[900,100],[0,100],['125',100]]){
+    const r=roomWith(2);
+    r.message(r.members[0],{t:'settings',revision:r.revision,lobby:{...r.d,mapScale:value}});
+    assert.equal(r.d.mapScale,expected);
+    r.start({map:DATA.maps.duel});
+    for(const member of r.members) assert.equal(member.ws.messages.at(-1).setup.mapScale,expected);
   }
 });

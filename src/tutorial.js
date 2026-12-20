@@ -52,12 +52,6 @@ const TUTORIAL_STEPS = [
     waiting: () => ownAll('shipyard')[0]?.queue.length > 0 && 'Building…',
   },
   {
-    title: 'Take an objective',
-    text: () => 'Relays earn Data and extend your build area. Send fighters to the ringed Relay and stay there until it takes your colour.',
-    target: () => nearest(G.sim.objectives.filter((o) => o.kind === 'relay'), homeBase()),
-    done: () => G.sim.objectives.some((o) => o.kind === 'relay' && o.owner === G.me),
-  },
-  {
     title: 'Build a Laboratory',
     text: () => 'Laboratories make Data and research upgrades. Build one.',
     enter: () => atLeast('alloy', 600),

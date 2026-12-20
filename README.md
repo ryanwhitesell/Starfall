@@ -9,9 +9,8 @@ A browser-based space RTS. Visit the game site in a WebGPU-capable browser. Solo
   - **Base production** holds completed ships until the next drop. Waiting ships still use unit capacity. Normal base victory rules apply.
   - **Co-op defense** puts all human players on one team. Leave at least one slot for the invaders. AI slots each launch attacks, or a spare slot becomes the attacker. Defeat the last attackers after 3 to 20 waves. Friendly drops continue during cleanup.
   - **Fleet assembly** gives each player a new points budget per drop, without bases. Pick squads during the countdown or leave the order empty for a mixed fleet. Survivors count toward the cap. The last team standing after the final drop wins.
-- **Planet and orbit** settings in match setup override the map backdrop. Inhabited and Under siege worlds generate cities from the match seed. Surface battles are visual only.
-- **Skirmish:** build a base, hold objectives and destroy every enemy Command Nexus. 2 to 8 sides, computer or closed, with teams. Unit cap 100 (standard) to 500 per player.
-  Captured objectives let you build within 110 units of their center, subject to placement rules and the allied building setting.
+- **Planet and orbit** settings in match setup override the map backdrop. Choose Skimming, Very low, Low, Standard or Distant, from closest to farthest. Inhabited and Under siege worlds generate cities from the match seed. Surface battles are visual only.
+- **Skirmish:** build a base, secure resource fields and destroy every enemy Command Nexus. 2 to 8 sides, computer or closed, with teams. Unit cap 100 (standard) to 500 per player.
 - **Fleet battle:** no building; every side spends a points budget (1,000 to 20,000, with a handicap per player) on squads of ships, within the unit cap. A squad costs about a fifth of its Alloy and Flux price. A side that chooses nothing gets a standard mix. Also playable online: the host switches the game type, and each player picks their own ships in the lobby.
 - **Online multiplayer:** up to 8 players with chat, private invitations and public lobbies.
 - **Galaxy conquest:** win battles to take a galaxy system by system.
@@ -25,7 +24,7 @@ A browser-based space RTS. Visit the game site in a WebGPU-capable browser. Solo
 | Hollow Dominion | Plasma | Damage and hull |
 | Rustfang Corsairs | Autocannon and bombs | Speed and damage |
 
-All factions use Alloy and Flux for ships. Relays supply Data and derelicts supply Alloy. Hover over a structure or its build button for details. Close research with the pinned Close button, Escape or a click outside.
+All factions use Alloy and Flux for ships. Laboratories supply Data. Extractors and siphons harvest Alloy and Flux. Hover over a structure or its build button for details. Placing, hovering over or selecting a defense shows the current firing range or support radius, including upgrades. Friendly ranges are cyan, enemy ranges red, and placement previews follow build validity. Close research with the pinned Close button, Escape or a click outside.
 
 Each has a fighter, bomber, corvette, frigate and capital ship. The capital ship needs the Capital Drydock's second upgrade. Completed player capitals wait in reserve. Choose Warp in or press 0, then pick a location. In Waves, the capital joins the next timed drop at that location.
 
@@ -59,7 +58,7 @@ Use **Download balance.json** to save your changes. Load the file under **Settin
 
 Choose **Multiplayer**, enter your name, and select **Create game**. Games are unlisted by default. Use **Copy invite link** to share a private game or select **List publicly** before creating a room. Guests open the link, enter a name and select **Join invited match**, or choose **Join** beside a public game.
 
-The creator selects Skirmish or Fleet Battle, map, teams and rules. Set unused slots to AI or leave them open. Players choose their own faction and fleet. Start when everyone has joined. Ownership transfers if the creator leaves the lobby. An active match continues independently of the creator.
+Hosts and guests share one lobby with the same start chart, rules, player slots, ship appearance and chat. Use the color dropdown to choose a named swatch. The host selects Skirmish, Waves or Fleet Battle, map, teams and rules. The multiplayer **Map size** setting scales both dimensions, starting positions and resource locations from 75% to 175% in 25% steps. At 100% the original map is unchanged. Unit sizes, ranges and deposit amounts stay fixed. Set unused slots to AI or leave them open. Players choose their own faction and fleet. Start when everyone has joined. Ownership transfers if the creator leaves the lobby. An active match continues independently of the creator.
 
 In **Fleet Battle**, expand your own fleet to edit squads. Your last selection returns automatically for each faction and sub-faction pairing. Enter a name and choose **Save preset** to keep a snapshot. Choose a saved name and **Load** to use it, or **Delete** to remove it without changing your current fleet. Saving under an existing name asks before replacing it. Each match still enforces its own points, ship and unit limits. Guests can use built-in ships only.
 

@@ -26,6 +26,11 @@ function addChatLine(log, who, text, color) {
     // messages fade from the battle view after a while
     if (log.id === 'log') setTimeout(() => line.remove(), 20000);
 }
+function describeLobbyMap(d) {
+  const {name,size,starts} = allMaps()[d.map];
+  d.mapName = name;
+  d.layout = Object.hasOwn(DATA.maps,d.map) ? undefined : {size,starts};
+}
 function createSession(name, room) {
   const net = {name:cleanName(name), room, status:'Connecting…', me:0, phase:0, ping:0};
   let channel, resume, retry, deadline, revision, closed=false, running=false, loaded=false;
@@ -48,7 +53,7 @@ function createSession(name, room) {
     if (order) send({t:'cmd',cmd:order});
   };
   net.shareLobby = () => {
-    net.lobby.mapName = allMaps()[net.lobby.map].name;
+    describeLobbyMap(net.lobby);
     send({t:'settings',lobby:net.lobby,revision});
   };
   net.start = ({map,custom,balance}) => send({t:'start',setup:{map,custom,balance},revision});
@@ -92,7 +97,7 @@ function createSession(name, room) {
           Object.assign(d.slots[0],{faction:pref.faction,sub:pref.sub});
         }
         d.slots[0].fleet=lastFleet(d.slots[0]);
-        d.mapName=allMaps()[d.map].name;
+        describeLobbyMap(d);
         Object.assign(hello,{creator:room.creator,lobby:d});
       } else {
         hello.secret=room.secret;
@@ -129,7 +134,8 @@ function createSession(name, room) {
         revision=m.revision;
         net.room=m.room;
         net.me=m.you;
-        if (!m.you) m.lobby.open=net.lobby?.open;
+        m.lobby.open=net.lobby?.open;
+        if (m.you && net.lobby) m.lobby.rulesOpen=net.lobby.rulesOpen;
         net.lobby=m.lobby;
         const {faction,sub,color}=net.lobby.slots[net.me];
         store.set('online.player',{faction,sub,color});
@@ -144,7 +150,7 @@ function createSession(name, room) {
         running=true;
         try {
           const setup=m.setup;
-          setup.map=cleanMap(setup.map);
+          setup.map=scaleBattleMap(cleanMap(setup.map),setup.mapScale);
           setup.custom=cleanCustom(setup.custom);
           setup.balance=cleanBalance(setup.balance);
           setup.fleetSize=setup.cap;
@@ -297,35 +303,56 @@ screens.online = {
   },
 };
 
-screens.host = {
+screens.host = screens.join = {
   wide: true,
   html() {
-    const d = lobby.lobby;
+    const d = lobby.lobby, guest = lobby.me !== 0;
+    if (!d) return `<h2>Join a match</h2><p>${esc(lobby.room.name)}</p>
+      <p id="warn" class="error">${esc(lobby.status)}</p><button data-go="online">Back</button>`;
     const free = d.slots.filter((s) => s.control === 'open').length;
-    return `<h2>Host a match</h2>
+    return `<h2>Multiplayer lobby</h2><p class="dim">${esc(lobby.room.name)} &middot; Host: ${esc(d.slots[0].name)}</p>
       <div class="row"><label>Game type <select data-field="mode">${option('waves','Waves',d.mode)}${option('skirmish', 'Skirmish: build a base', d.mode)}${option('fleet', 'Fleet battle: spend points on ships', d.mode)}</select></label></div>
-      ${setupForm(d, true)}
-      ${appearancePanel(d.slots[0])}
-      ${d.mode === 'fleet' ? fleetBuilder(d, true) : ''}
+      ${setupForm(d, true, guest)}
+      ${appearancePanel(d.slots[lobby.me])}
+      ${d.mode === 'fleet' ? fleetBuilder(d, true, lobby.me) : ''}
       <p>${free ? free+' open · '+(lobby.room.secret?'Invite only':'Public') : 'Match full'}</p>
       <div class="row"><input readonly id="invite" aria-label="Invitation link" value="${esc((lobby.room.external || location.origin)+'/#join='+lobby.room.id+'.'+lobby.room.secret)}"><button id="copyInvite">Copy invite link</button></div>
       <p id="warn" class="error">${esc(lobby.status)}</p>
       ${lobbyChat()}
       <p class="dim">Open places nobody joins are left empty.</p>
-      <button id="go">Start the match</button> <button data-go="online">Back</button>`;
+      <button id="go" ${guest ? 'disabled' : ''}>Start the match</button> <button data-go="online">Leave</button>`;
   },
   wire(root) {
+    const d = lobby.lobby, me = lobby.me;
+    if (!d) return;
     const box = root.querySelector('.box');
     $('copyInvite').onclick=async e=>{
       const button=e.currentTarget;
       try { await navigator.clipboard.writeText($('invite').value); button.textContent='Copied'; }
       catch { $('invite').select(); button.textContent='Select and copy'; }
     };
-    const redraw = () => { if (currentScreen === 'host') showScreen('host'); };
-    wireSetup(box, lobby.lobby, () => { lobby.shareLobby(); redraw(); }, true);
     wireAppearance(root,lobby);
-    if (lobby.lobby.mode === 'fleet') wireFleetBuilder(root, lobby.lobby, () => { lobby.shareLobby(); redraw(); });
     wireLobbyChat(root);
+    const redraw = () => showScreen(me ? 'join' : 'host');
+    const own = field => box.querySelector(`[data-slot="${me}"][data-field="${field}"]`);
+    const faction = own('faction'), sub = own('sub'), color = own('color');
+    faction.id='pick'; sub.id='pickSub'; color.id='pickColor';
+    if (me) {
+      for (const el of box.querySelectorAll('[data-field], [data-rule], #rulesReset')) {
+        el.disabled = el !== faction && el !== sub && el !== color;
+      }
+      faction.onchange = () => lobby.pick(faction.value, undefined, +color.value);
+      sub.onchange = color.onchange = () => lobby.pick(faction.value, sub.value, +color.value);
+      const rules = box.querySelector('#rules');
+      if (rules) rules.ontoggle = () => { d.rulesOpen = rules.open; };
+      if (d.mode === 'fleet') wireFleetBuilder(root,d,redraw,slot=>lobby.sendFleet(slot.fleet || null));
+    } else {
+      const share = () => { lobby.shareLobby(); redraw(); };
+      wireSetup(box,d,share,true);
+      if (d.mode === 'fleet') wireFleetBuilder(root,d,share);
+    }
+    wireLobbyColors(box);
+    if (me) return;
     root.querySelector('#go').onclick = () => {
       const setup = makeSetup(lobby.lobby);
       if (soloSide(setup)) { root.querySelector('#warn').textContent = setup.waves?.variant === 'defense' ? 'Choose a larger map or leave a slot for the invading AI.' : 'At least two different teams need to take part.'; return; }
@@ -334,43 +361,51 @@ screens.host = {
   },
 };
 
-let guestOpen = null;   // which side's fleet is open on the join screen
-screens.join = {
-  wide: true,
-  html() {
-    const l = lobby.lobby;
-    if (!l) {
-      return `<h2>Join a match</h2>
-        <p>${esc(lobby.room.name)}</p>
-        <p id="warn" class="error">${esc(lobby.status)}</p>
-        <button data-go="online">Back</button>`;
-    }
-    const map = l.mapName || allMaps()[l.map]?.name || l.map;
-    const fleet = l.mode === 'fleet';
-    l.open = guestOpen;
-    return `<h2>Lobby</h2><p>${esc(lobby.status)}</p>
-      <p class="dim">${l.mode === 'waves' ? `Waves · ${esc(l.variant)} every ${l.seconds}s${l.variant === 'production' ? '' : ` × ${l.count}`}` : fleet ? 'Fleet battle' : 'Skirmish'} · ${esc(l.planet)} / ${esc(l.orbit)} · Map: ${esc(map)} · ${esc(l.cap)} units per player${fleet ? ` · ${Number(l.points).toLocaleString('en-US')} points${TIER_NAMES[l.tier] && l.tier ? ` · ships start at ${TIER_NAMES[l.tier]}` : ''}` : ''}</p>
-      <table class="slots">${l.slots.map((s, i) => `<tr><td style="color:${PLAYER_COLORS[s.color]?.css}">${i === lobby.me ? `<select id="pickColor" style="color:${PLAYER_COLORS[s.color]?.css}">${PLAYER_COLORS.map((c, k) => option(k, `■ ${c.name}`, s.color)).join('')}</select>` : '■'}</td><td>${esc(s.control === 'net' || s.control === 'human' ? s.name : s.control === 'ai' ? `AI ${s.level}` : s.control)}</td>
-        <td>${i === lobby.me ? `<select id="pick">${FACTION_IDS().map((f) => option(f, DATA.factions[f].name, s.faction)).join('')}</select> <select id="pickSub">${subOptions(s.faction, s.sub)}</select>` : DATA.factions[s.faction] ? `${DATA.factions[s.faction].name}<br><small>${esc(subOf(DATA, s.faction, s.sub).name)}</small>` : ''}</td><td>${l.mode === 'waves' && l.variant === 'defense' ? (s.control === 'ai' ? 'Invaders' : s.control === 'open' || s.control === 'closed' ? 'Spare' : 'Defenders') : `Team ${Number(s.team)+1}`}</td><td class="dim">Start ${(s.place ?? i) + 1}</td></tr>`).join('')}</table>
-      ${appearancePanel(l.slots[lobby.me])}
-      ${fleet && l.slots[lobby.me] ? fleetPanel(l, lobby.me, true, true) : ''}
-      ${lobbyChat()}
-      <button data-go="online">Leave</button>`;
-  },
-  wire(root) {
-    const pick = root.querySelector('#pick');
-    const color = () => +root.querySelector('#pickColor').value;
-    if (pick) pick.onchange = () => lobby.pick(pick.value, undefined, color());
-    const pickSub = root.querySelector('#pickSub');
-    if (pickSub) pickSub.onchange = () => lobby.pick(pick.value, pickSub.value, color());
-    const pickColor = root.querySelector('#pickColor');
-    if (pickColor) pickColor.onchange = () => lobby.pick(pick.value, pickSub.value, color());
-    if (root.querySelector('#lobbyForm')) wireLobbyChat(root);
-    const l = lobby.lobby;
-    if (l) wireAppearance(root,lobby);
-    if (l && l.mode === 'fleet' && l.slots[lobby.me]) {
-      root.querySelectorAll('details[data-fleet]').forEach((el) => el.addEventListener('toggle', () => { guestOpen = el.open ? +el.dataset.fleet : null; }));
-      wireFleetBuilder(root, l, () => showScreen('join'), (slot) => { guestOpen = l.open; lobby.sendFleet(slot.fleet || null); });
-    }
-  },
-};
+
+// Native option styling varies by OS. Use a popover for true swatches and
+// keep the select as the source of change events and the older-browser fallback.
+function wireLobbyColors(box) {
+  if (!HTMLElement.prototype.showPopover) return;
+  for (const select of box.querySelectorAll('select[data-field="color"]')) {
+    const trigger = document.createElement('button');
+    const palette = document.createElement('div');
+    const label = c => `<span style="background:${c.css}"></span>${c.name}`;
+    trigger.type = 'button';
+    trigger.className = 'colorChoice';
+    trigger.innerHTML = label(PLAYER_COLORS[select.value]) + (select.disabled ? '' : ' &#9662;');
+    trigger.disabled = select.disabled;
+    trigger.setAttribute('aria-label','Player '+(+select.dataset.slot+1)+' color: '+PLAYER_COLORS[select.value].name);
+    select.hidden = true;
+    select.after(trigger);
+    if (select.disabled) continue;
+    palette.popover = 'auto';
+    palette.className = 'colorPalette panel';
+    palette.setAttribute('aria-label','Choose player color');
+    palette.innerHTML = PLAYER_COLORS.map((c,i) =>
+      `<button type="button" data-color="${i}" aria-pressed="${i===+select.value}">${label(c)}</button>`).join('');
+    trigger.after(palette);
+    trigger.popoverTargetElement = palette;
+    palette.ontoggle = () => {
+      if (!palette.matches(':popover-open')) return;
+      const rect = trigger.getBoundingClientRect(), h = palette.offsetHeight;
+      palette.style.left = Math.max(6,Math.min(rect.left,innerWidth-palette.offsetWidth-6))+'px';
+      palette.style.top = Math.max(6,rect.bottom+h+10<=innerHeight ? rect.bottom+4 : rect.top-h-4)+'px';
+      palette.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+    };
+    palette.onclick = e => {
+      const button = e.target.closest('[data-color]');
+      if (!button) return;
+      palette.hidePopover();
+      if (select.value === button.dataset.color) return;
+      select.value = button.dataset.color;
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+    };
+    palette.onkeydown = e => {
+      const offset = {ArrowLeft:-1,ArrowRight:1,ArrowUp:-2,ArrowDown:2}[e.key];
+      if (!offset) return;
+      e.preventDefault();
+      const buttons = [...palette.children];
+      buttons[(buttons.indexOf(document.activeElement)+offset+buttons.length)%buttons.length].focus();
+    };
+  }
+}

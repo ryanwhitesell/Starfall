@@ -111,7 +111,7 @@ function createCommander(sim, p, level) {
     return 0;
   }
 
-  // one squadron takes neutral sites and escorts new mines
+  // one squadron escorts new mines
   function expand(nexus) {
     let escort = mine.filter((s) => s.squad === expedition);
     if (!escort.length) {
@@ -128,10 +128,6 @@ function createCommander(sim, p, level) {
       const d = dist(o, nexus) * weight;
       if (d < best) { best = d; goal = o; }
     };
-    for (const o of sim.objectives) {
-      if (o.owner >= 0 && sim.players[o.owner].side === me.side) continue;
-      consider(o, 1.2 * (needOre ? 1.6 : 1));
-    }
     for (const n of sim.nodes) {
       if (n.owner || n.amount <= 0) continue;
       if (n.kind === 'alloy' && needOre) consider(n, ore < 2 ? 0.4 : 0.7);

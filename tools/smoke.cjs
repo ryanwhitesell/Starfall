@@ -26,6 +26,37 @@ const server=require('../server.cjs').createServer();
       await a.click('[data-go=skirmish]');
       await a.click('#go');
       await a.waitForFunction(()=>game.G.started && game.sim.time>1);
+      const checkTransparency=async (value,floating)=>{
+        await a.locator('#barAlpha').evaluate((slider,v)=>{
+          slider.value=String(v);
+          slider.dispatchEvent(new Event('input',{bubbles:true}));
+        },value);
+        await a.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        await a.waitForTimeout(250);
+        const colors=await a.evaluate(()=>{
+          const alpha=selector=>{
+            const style=getComputedStyle(document.querySelector(selector));
+            const channels=style.backgroundColor.match(/[0-9.]+/g);
+            return Number(channels[3] ?? 1);
+          };
+          return ['#top','#barTools','#bar','#mini','#cards','#side','#build .body button','#top button'].map(alpha);
+        });
+        const expected=1-value;
+        const panels=floating ? [expected,expected,0,expected,expected,expected] : [expected,expected,expected,0,0,0];
+        if(panels.some((v,i)=>Math.abs(v-colors[i])>0.01) || colors.slice(6).some(v=>v>expected+0.01))
+          throw Error('Incorrect HUD surface opacity: '+colors);
+      };
+      await checkTransparency(0,false);
+      await checkTransparency(0.85,false);
+      await a.click('#lockBar');
+      await a.locator('.grip[data-i="0"]').dragTo(a.locator('#overlay'),{targetPosition:{x:100,y:250}});
+      await a.waitForSelector('#bar.floating',{state:'attached'});
+      await checkTransparency(0.6,true);
+      await a.click('#dockBar');
+      await a.waitForSelector('#bar:not(.floating)',{state:'attached'});
+      await a.click('#lockBar');
+      await checkTransparency(0.6,false);
+      console.log('Docked and floating transparency passed');
       await a.hover('#build [data-act=build][data-arg=reactor]');
       await a.waitForFunction(()=>document.querySelector('#buildingTip:not([hidden])')?.textContent.includes('Reactor'));
       const base=await a.evaluate(()=>{
@@ -35,6 +66,33 @@ const server=require('../server.cjs').createServer();
       await a.mouse.move(base.x,base.y);
       await a.waitForFunction(()=>document.querySelector('#buildingTip:not([hidden])')?.textContent.includes('Command Nexus'));
       console.log('Structure tooltips passed');
+      const tower=await a.evaluate(()=>{
+        const {sim,G}=game;
+        const {x,z}=sim.setup.map.starts[0];
+        sim.players[0].levels.bastion=1;
+        delete sim.players[0].defs.bastion;
+        if (sim.def(0,'bastion').guns[0].w.range!==198) throw Error('Range fixture did not upgrade');
+        const id=sim.spawn(0,'bastion',x+65,z+26,0).members[0];
+        const s=sim.byId.get(id);
+        const ring=G.fx.ring;
+        window.ranges=[];
+        G.fx.ring=(...args)=>{
+          if (Math.abs(args[3]-198)<0.01 && args[6]>0) window.ranges.push({placing:G.placing,selected:G.selected.has(id),x:args[0]});
+          ring(...args);
+        };
+        return {...game.screen(s.x,s.z),wx:s.x};
+      });
+      await a.click('[data-act=tab][data-arg=defenses]');
+      await a.click('[data-act=build][data-arg=bastion]');
+      await a.mouse.move(base.x,base.y);
+      await a.waitForFunction(()=>ranges.some(r=>r.placing==='bastion'));
+      await a.keyboard.press('Escape');
+      await a.mouse.move(tower.x,tower.y);
+      await a.waitForFunction(x=>ranges.some(r=>!r.placing && !r.selected && r.x===x),tower.wx);
+      await a.mouse.click(tower.x,tower.y);
+      await a.mouse.move(5,100);
+      await a.waitForFunction(()=>ranges.some(r=>r.selected) && document.querySelector('#buildingTip').hidden);
+      console.log('Upgraded Bastion range shown on placement, hover and selection');
       for(const close of ['button','escape','outside']){
         await a.click('#build [data-act=open]');
         await a.waitForSelector('#research .track');
@@ -78,13 +136,31 @@ const server=require('../server.cjs').createServer();
     await b.click('#accept');
     await b.waitForSelector('#pick');
     console.log('joined');
+    for (const p of [a,b]) {
+      await p.waitForSelector('.startChart');
+      if (await p.locator('[data-field=mode]').isDisabled() !== (p===b)) throw Error('Lobby permissions');
+      await p.click('#pickColor + .colorChoice');
+      const colors=await p.locator('.colorPalette:popover-open span').evaluateAll(nodes=>nodes.map(n=>getComputedStyle(n).backgroundColor));
+      if (new Set(colors).size!==8) throw Error('Missing distinct swatches');
+      const color=p===a?4:3, slot=p===a?0:1;
+      await p.click('.colorPalette:popover-open [data-color="'+color+'"]');
+      await Promise.all([a,b].map(page=>page.waitForFunction(([i,c])=>game.lobby.lobby.slots[i].color===c,[slot,color])));
+    }
+    const lobbyState=p=>p.evaluate(()=>[...document.querySelectorAll('[data-field],[data-rule]')].map(el=>el.value).join('|')+document.querySelector('.startChart').innerHTML);
+    if (await lobbyState(a)!==await lobbyState(b)) throw Error('Lobby settings mismatch');
+    console.log('Shared lobby, color swatches and permissions passed');
     if(process.argv.includes('waves')){
+      await a.selectOption('[data-field=mapScale]','175');
+      await b.waitForFunction(()=>game.lobby.lobby.mapScale===175);
+      if (!await b.isDisabled('[data-field=mapScale]')) throw Error('Guest can edit map size');
       await a.selectOption('[data-field=mode]','waves');
       await a.selectOption('[data-field=variant]','assembly');
       await a.selectOption('[data-field=seconds]','30');
       await a.selectOption('[data-field=planet]','siege');
-      await a.selectOption('[data-field=orbit]','near');
-      await b.waitForFunction(()=>game.lobby.lobby.planet==='siege' && game.lobby.lobby.orbit==='near');
+      await a.selectOption('[data-field=orbit]','veryLow');
+      await b.waitForFunction(()=>game.lobby.lobby.orbit==='veryLow');
+      await a.selectOption('[data-field=orbit]','surface');
+      await b.waitForFunction(()=>game.lobby.lobby.planet==='siege' && game.lobby.lobby.orbit==='surface');
     }
     if(process.argv.includes('fleet')){
       await a.selectOption('[data-field=mode]','fleet');
@@ -97,7 +173,7 @@ const server=require('../server.cjs').createServer();
       await b.click('#rollShape');
       const style=await b.evaluate(()=>game.lobby.styles[game.lobby.styleShip]);
       if (!style.seed || style.paint!=='cobalt') throw Error('Ship appearance not applied');
-      await b.click('details[data-fleet] summary');
+      await b.click('details[data-fleet="1"] summary');
       await b.click('[data-custom]');
       await b.fill('[data-preset-name]','Line');
       await b.click('[data-preset-save]');
@@ -153,6 +229,11 @@ const server=require('../server.cjs').createServer();
       console.log(await p.evaluate(()=>[game.G.me,game.sim.time,game.G.net.dead,game.G.setup.mode]));
     }
     if(process.argv.includes('waves')){
+      for(const p of [a,b]) {
+        if(!await p.evaluate(()=>game.sim.size===735 && Math.abs(game.G.setup.map.starts[0].x)===525))
+          throw Error('Map dimensions did not scale on both clients');
+      }
+      console.log('Both clients loaded the 175% arena');
       await a.locator('#waves [data-act=waveAdd]').first().click();
       await b.click('#waves [data-act=warp]');
       await b.click('#mini');

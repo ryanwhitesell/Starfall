@@ -195,8 +195,6 @@ function createFx(renderer) {
         if (!breakUp(e, col, carry, look(e.p).hull)) blowUp(e.x, e.y, e.z, e.cls, e.radius, col, carry, look(e.p).hull, 0.7);
       } else if (e.t === 'placed' || e.t === 'ready') {
         ring(e.x, -2, e.z, 2, (e.radius || 8) * 3, 0.7, [0.3, 1.0, 0.6], 0.8);
-      } else if (e.t === 'captureSite') {
-        ring(e.x, 0, e.z, 4, 60, 1, look(e.p).mark, 1.4);
       } else if (e.t === 'captured') {
         ring(e.x, e.y, e.z, 12, 1, 0.5, look(e.p).mark, 2);
         sparks(e.x, e.y, e.z, 14, look(e.p).mark, 16, 0.6, 0.18, 4);

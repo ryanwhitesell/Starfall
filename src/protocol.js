@@ -34,19 +34,30 @@ const PAINTS = { faction: ['Faction colours'], obsidian: ['Obsidian', [0.022, 0.
   violet: ['Violet', [0.16, 0.045, 0.31]], jade: ['Jade', [0.018, 0.24, 0.18]],
 };
 
+const MAP_SCALES = [75,100,125,150,175];
+const mapScaleOf = value => MAP_SCALES.includes(value) ? value : 100;
+
+// Scale after cleaning the source map, so editor bounds never clip a larger arena.
+function scaleBattleMap(map, percent) {
+  const k = mapScaleOf(percent) / 100;
+  const point = p => ({...p,x:p.x*k,z:p.z*k});
+  return {...map,size:map.size*k,starts:map.starts.map(point),nodes:map.nodes.map(point)};
+}
+
 function matchOptions(d = {}) {
   const pick = (key, values) => values.includes(d?.[key]) ? d[key] : values[0];
   return {
+    mapScale: mapScaleOf(d?.mapScale),
     variant: pick('variant', ['production','defense','assembly']),
     seconds: pick('seconds', [60,30,90,120,180]),
     count: pick('count', [5,3,8,12,20]),
-    orbit: pick('orbit', ['standard','near','far']),
+    orbit: pick('orbit', ['standard','near','far','veryLow','surface']),
     planet: pick('planet', ['map','azure','ringed','ember','void','city','siege']),
   };
 }
 function configureMatch(setup, d) {
   const {variant, seconds, count, orbit, planet} = matchOptions(d);
-  Object.assign(setup, {orbit, planet});
+  Object.assign(setup, {orbit, planet, mapScale:mapScaleOf(d.mapScale)});
   if (d.mode !== 'waves') return setup;
   setup.waves = {variant, seconds, count};
   if (variant === 'assembly') {

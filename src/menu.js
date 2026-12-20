@@ -45,7 +45,7 @@ const option = (value, label, chosen) => `<option value="${value}" ${String(valu
 screens.main = {
   html: () => `
     <h1>Starfall <span>Reach</span></h1>
-    <p class="dim">Command a fleet, build a base and hold the objectives your faction needs.</p>
+    <p class="dim">Command a fleet, build a base and control the resource fields.</p>
     <div class="stack">
       <button id="learn">Tutorial<small>${store.get('tutorialDone', false) ? 'Play it again' : 'Start here'}</small></button>
       <button data-go="waves">Waves<small>Timed reinforcements or co-op defense</small></button>
@@ -78,8 +78,9 @@ function defaultSlots(map, old) {
 }
 
 // a small chart of where each player starts
-function startChart(d) {
-  const map = allMaps()[d.map], size = map.size || 1000;
+function startChart(d, map = allMaps()[d.map]) {
+  if (!map) return '';
+  const size = map.size || 1000;
   const dots = d.slots.map((s, i) => {
     const at = map.starts[s.place ?? i];
     if (!at || s.control === 'closed') return '';
@@ -156,7 +157,7 @@ function slotRows(d, online) {
     const who = s.control === 'human' || s.control === 'net'
       ? `<b>${esc(s.name || (i === 0 ? 'You' : 'Player'))}</b>`
       : `<select data-slot="${i}" data-field="control">${controls.map(([v, l]) => option(v, l, value)).join('')}</select>`;
-    return `<tr><td><select data-slot="${i}" data-field="color" style="color:${PLAYER_COLORS[s.color].css}" title="Colour">${PLAYER_COLORS.map((c, k) => option(k, `■ ${c.name}`, s.color)).join('')}</select></td><td>${who}</td>
+    return `<tr><td><select data-slot="${i}" data-field="color" style="color:${PLAYER_COLORS[s.color].css}" title="Colour">${PLAYER_COLORS.map((c, k) => `<option value="${k}" style="color:${c.css};background:#0b0f18" ${k === s.color ? 'selected' : ''}>&#9632; ${c.name}</option>`).join('')}</select></td><td>${who}</td>
       <td><select data-slot="${i}" data-field="place" title="Where on the map this player starts">${d.slots.map((_, k) => option(k, `Start ${k + 1}`, s.place ?? i)).join('')}</select></td>
       <td><select data-slot="${i}" data-field="faction">${FACTION_IDS().map((f) => option(f, DATA.factions[f].name, s.faction)).join('')}</select></td>
       <td><select data-slot="${i}" data-field="sub">${subOptions(s.faction, s.sub)}</select></td>
@@ -165,17 +166,23 @@ function slotRows(d, online) {
   }).join('');
 }
 
-function setupForm(d, online) {
-  const maps = allMaps();
+function setupForm(d, online, guest = false) {
+  const maps = guest ? { [d.map]: {name:d.mapName || d.map, ...(d.layout || DATA.maps[d.map])} } : allMaps();
   return `
     <div class="row">
       ${matchFields(d)}
       <label>Map <select data-field="map">${sortEntries('pickmaps', Object.entries(maps)).map(([id, m]) => option(id, esc(m.name), d.map)).join('')}</select></label>
+      ${online ? `<label>Map size <select data-field="mapScale" title="Scales the arena, starting positions and resource locations">
+        ${MAP_SCALES.map(percent => {
+          const width = maps[d.map]?.size * 2 * percent / 100;
+          return option(percent, percent + '%' + (width ? ' &middot; ' + width + ' &times; ' + width : ''), mapScaleOf(d.mapScale));
+        }).join('')}
+      </select></label>` : ''}
       ${sortSelect('pickmaps', 'Order maps by')}
       <label>Unit cap per player <select data-field="cap">${CAPS.map(([v, l]) => option(v, l, d.cap)).join('')}</select></label>
       ${d.mode === 'fleet' || (d.mode === 'waves' && d.variant === 'assembly') ? `<label>Points per player <select data-field="points">${(POINT_CHOICES.includes(d.points) ? POINT_CHOICES : [...POINT_CHOICES, d.points].sort((a, b) => a - b)).map((v) => option(v, v.toLocaleString('en-US'), d.points)).join('')}</select></label>` : ''}
     </div>
-    <div class="slotsRow"><table class="slots">${slotRows(d, online)}</table>${startChart(d)}</div>${d.mode === 'fleet' || (d.mode === 'waves' && d.variant === 'assembly') ? '' : rulesForm(d)}`;
+    <div class="slotsRow"><table class="slots">${slotRows(d, online)}</table>${maps[d.map]?.starts ? startChart(d,maps[d.map]) : ''}</div>${d.mode === 'fleet' || (d.mode === 'waves' && d.variant === 'assembly') ? '' : rulesForm(d)}`;
 }
 
 // starting resources, speeds and so on; the details tag keeps its place while the screen redraws
@@ -230,7 +237,7 @@ function wireSetup(root, d, redraw, online) {
     } else if (field === 'cap') d.cap = +el.value;
     else if (field === 'points') d.points = +el.value;
     else if (field === 'mode') d.mode = el.value;
-    else if (['seconds','count'].includes(field)) d[field] = +el.value;
+    else if (['seconds','count','mapScale'].includes(field)) d[field] = +el.value;
     else if (['variant','planet','orbit'].includes(field)) d[field] = el.value;
     else if (field === 'tier') d.tier = +el.value;
     redraw();
@@ -284,7 +291,7 @@ function fleetPanel(d, i, editable, personal = false) {
   const s = d.slots[i], points = slotPoints(d, s);
   const rows = sortFleetRows(s.fleet ? countFleet(s, d.cap, points) : []);
   const total = rows.reduce((a, r) => a + r.ships, 0), spent = rows.reduce((a, r) => a + r.squads * r.each, 0);
-  const name = s.control === 'human' ? 'Your fleet' : s.control === 'net' ? `${esc(s.name || 'Player')}’s fleet` : `${PLAYER_COLORS[s.color].name} fleet`;
+  const name = personal || (s.control === 'human' && !s.name) ? 'Your fleet' : s.control === 'net' || s.control === 'human' ? `${esc(s.name || 'Player')}’s fleet` : `${PLAYER_COLORS[s.color].name} fleet`;
   const note = s.fleet ? (total ? `your own mix: ${spent.toLocaleString('en-US')} of ${points.toLocaleString('en-US')} points, ${total} ship${total === 1 ? '' : 's'}` : 'empty: the standard mix will be used') : `standard mix, ${points.toLocaleString('en-US')} points`;
   return `<details class="fleet" data-fleet="${i}" ${d.open === i ? 'open' : ''}>
     <summary><span style="color:${PLAYER_COLORS[s.color].css}">■</span> <b>${name}</b> <span class="dim">${note}</span></summary>
@@ -300,11 +307,11 @@ function fleetPanel(d, i, editable, personal = false) {
     : `<div class="row"><button data-custom="${i}">Choose the ships</button></div>`}
   </details>`;
 }
-function fleetBuilder(d, online = false) {
+function fleetBuilder(d, online = false, me = 0) {
   const slots = d.slots.map((s, i) => ({ s, i })).filter(({ s }) => s.control !== 'closed' && s.control !== 'open');
   return `<div class="row"><label>Starting upgrades <select data-field="tier">${TIER_NAMES.map((n, i) => option(i, n, d.tier || 0)).join('')}</select></label>${sortSelect('fleet', 'Order ships by')}</div>
     <p class="dim">Every side spends its points on squads of ships. Each ship type has a points price per squad; the unit cap still applies.${online ? ' Players choose their own ships in the lobby.' : ''}</p>` +
-    slots.map(({ s, i }) => fleetPanel(d, i, s.control !== 'net', online && i === 0)).join('');
+    slots.map(({ s, i }) => fleetPanel(d, i, !online || i === me || (me === 0 && s.control === 'ai'), online && i === me)).join('');
 }
 // `after(slot)` runs once a side's fleet has changed
 function wireFleetBuilder(root, d, redraw, after = () => {}) {
@@ -382,7 +389,7 @@ function setupScreen(mode, title, blurb) {
   };
 }
 screens.waves = setupScreen('waves', 'Waves', 'Choose your drop zone in battle. Finished ships wait for the next countdown.');
-screens.skirmish = setupScreen('skirmish', 'Skirmish', 'Build a base, take objectives and destroy every enemy Command Nexus.');
+screens.skirmish = setupScreen('skirmish', 'Skirmish', 'Build a base, secure resources and destroy every enemy Command Nexus.');
 screens.fleet = setupScreen('fleet', 'Fleet battle', 'No building: each side spends its points on a fleet, up to the unit cap.');
 
 // ---------------------------------------------------------------- settings and pause
@@ -473,5 +480,5 @@ function matchFields(d) {
     (d.variant === 'production' ? '' : select('count','Drops',numbers([3,5,8,12,20]))) +
     '<small>'+({production:'Build normally. Ships deploy in batches until victory.',defense:'All humans defend together. Leave at least one slot for invading AI.',assembly:'Buy a fresh fleet each round. Empty orders get an automatic mix. Last team standing wins after the final drop.'})[d.variant]+'</small>' : '') +
     select('planet','Planet',{map:'Map default',...ENV_NAMES}) +
-    select('orbit','Orbit',{near:'Low',standard:'Standard',far:'Distant'});
+    select('orbit','Orbit',{surface:'Skimming',veryLow:'Very low',near:'Low',standard:'Standard',far:'Distant'});
 }

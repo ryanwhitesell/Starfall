@@ -252,7 +252,6 @@ function cleanMap(m) {
   return {
     id: word(m?.id, 'map'), name: word(m?.name, 'Custom map'), size, env: oneOf(m?.env, Object.keys(ENV_NAMES)), seed: num(m?.seed, 0, 1e9, 1) | 0, starts,
     nodes: (Array.isArray(m?.nodes) ? m.nodes : []).slice(0, 90).map((n) => ({ ...point(n), kind: oneOf(n?.kind, ['alloy', 'flux']), amount: num(n?.amount, 500, 30000, 6000) })),
-    objectives: (Array.isArray(m?.objectives) ? m.objectives : []).slice(0, 30).map((o) => ({ ...point(o), kind: oneOf(o?.kind, ['relay', 'derelict']) })),
   };
 }
 
@@ -292,7 +291,7 @@ function wireFields(root, apply) {
 
 // ---------------------------------------------------------------- live previews
 async function openPreview(custom, env = 'void', faction = 'concord') {
-  const map = { ...DATA.maps.duel, env, nodes: [], objectives: [], starts: [{ x: 0, z: 0 }, { x: 60, z: 0 }] };
+  const map = { ...DATA.maps.duel, env, nodes: [], starts: [{ x: 0, z: 0 }, { x: 60, z: 0 }] };
   const players = [0, 1].map((i) => ({ faction: 'concord', team: i, color: i, control: 'none', name: '' }));
   players[0].faction = faction;
   players[0].color = DATA.factions[faction].color;
@@ -631,7 +630,7 @@ screens.ships = {
 
 // ---------------------------------------------------------------- map editor
 let mapDraft = null, mapTool = 'alloy', mapSymmetry = 2;
-const freshMap = () => cleanMap({ id: newId('map'), name: 'My map', size: 420, env: 'azure', starts: [{ x: -300, z: 0 }, { x: 300, z: 0 }], nodes: [], objectives: [{ kind: 'relay', x: 0, z: 0 }] });
+const freshMap = () => cleanMap({ id: newId('map'), name: 'My map', size: 420, env: 'azure', starts: [{ x: -300, z: 0 }, { x: 300, z: 0 }], nodes: [] });
 
 // the point and its rotated copies
 function mirrored(x, z) {
@@ -651,11 +650,6 @@ function drawMapCanvas(canvas) {
   for (const n of m.nodes) {
     c.fillStyle = n.kind === 'alloy' ? '#ffaa46' : '#b46eff';
     c.beginPath(); c.arc(to(n.x), to(n.z), 9, 0, TAU); c.fill();
-  }
-  c.lineWidth = 3;
-  for (const o of m.objectives) {
-    c.strokeStyle = o.kind === 'relay' ? '#dff' : '#8fdc7a';
-    c.strokeRect(to(o.x) - 9, to(o.z) - 9, 18, 18);
   }
   c.font = 'bold 14px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
   m.starts.forEach((s, i) => {
@@ -678,12 +672,10 @@ function editMap(x, z) {
     for (const p of mirrored(x, z)) {
       const near = (q) => Math.hypot(q.x - p.x, q.z - p.z) < m.size * 0.06;
       m.nodes = m.nodes.filter((n) => !near(n));
-      m.objectives = m.objectives.filter((o) => !near(o));
     }
   } else {
     for (const p of mirrored(x, z)) {
       if (mapTool === 'alloy' || mapTool === 'flux') m.nodes.push({ kind: mapTool, amount: mapTool === 'alloy' ? 7000 : 3500, ...p });
-      else m.objectives.push({ kind: mapTool, ...p });
     }
   }
   mapDraft = cleanMap(m);
@@ -694,7 +686,6 @@ function mapWarnings(m) {
     if (!m.nodes.some((n) => n.kind === 'alloy' && Math.hypot(n.x - s.x, n.z - s.z) < 150)) list.push(`Start ${i + 1} has no Alloy within reach`);
     if (m.starts.some((t, j) => j > i && Math.hypot(t.x - s.x, t.z - s.z) < 200)) list.push(`Start ${i + 1} is very close to another start`);
   });
-  if (!m.objectives.length) list.push('No objectives: factions cannot earn their special units quickly');
   return list.slice(0, 4);
 }
 function saveMap() {
@@ -716,7 +707,7 @@ screens.maps = {
         ${slider('size', 'Map size', m.size, 250, 850, 10)}
         ${pick('symmetry', 'Mirror placement', mapSymmetry, [[1, 'Off'], [2, '2-way'], [3, '3-way'], [4, '4-way'], [6, '6-way'], [8, '8-way']])}
         <p class="dim">Choose a tool, then tap the map. With mirroring on, “Start” places one start per copy.</p>
-        <div class="row">${[['alloy', 'Asteroids'], ['flux', 'Nebula'], ['relay', 'Relay'], ['derelict', 'Derelict'], ['start', 'Start'], ['erase', 'Erase']].map(([v, l]) => `<button data-tool="${v}" class="${mapTool === v ? 'active' : ''}">${l}</button>`).join('')}</div>
+        <div class="row">${[['alloy', 'Asteroids'], ['flux', 'Nebula'], ['start', 'Start'], ['erase', 'Erase']].map(([v, l]) => `<button data-tool="${v}" class="${mapTool === v ? 'active' : ''}">${l}</button>`).join('')}</div>
         <p class="error">${warnings.map(esc).join('<br>')}</p>
         <div class="row"><button id="save">Save</button><button id="play">Save and play</button><button id="new">New</button><button data-go="editors">Back</button></div>
         <h3>Your maps</h3>${library(Object.entries(store.get('maps', {})), m.id, 'maps')}

@@ -67,7 +67,6 @@ function createSim(data, setup) {
     mode: setup.mode || 'war', setup, data: content, ships: [], shots: [], beams: [], zones: [], wrecks: [], strikes: [], warps: [], walls: [], fields: [], events: [],
     time: 0, tick: 0, size: map.size, squads: new Map(), byId: new Map(), winner: -1, cap,
     nodes: (war ? map.nodes : []).map((n, i) => { const amount = (n.amount * rules.richness) / 100; return { ...n, id: i, amount, max: amount, owner: 0 }; }),
-    objectives: (war ? map.objectives || [] : []).map((o, i) => ({ ...o, id: i, owner: -1, claim: -1, progress: 0 })),
     players: setup.players.map((p, i) => ({
       id: i, faction: p.faction, sub: subKey(content, p.faction, p.sub), roster: rosterOf(content, p.faction, p.sub), abilityReady: 40, side: p.team, control: p.control, level: p.level || 'normal', alive: p.control !== 'closed',
       alloy: war ? Math.round((rules.alloy * rules.bonus[i]) / 100) : 0, flux: war ? Math.round((rules.flux * rules.bonus[i]) / 100) : 0, data: war ? Math.round((rules.data * rules.bonus[i]) / 100) : 0, alloyRate: 0, fluxRate: 0, dataRate: 0,
@@ -393,7 +392,6 @@ function createSim(data, setup) {
   sim.affords = affords;
 
   // where may this structure go? extractors snap to a free resource field
-  sim.objectiveSupply = (p,o) => o.owner >= 0 && P[o.owner].alive && (o.owner === p || (allyBuild && P[o.owner].side === P[p].side)) ? 110 : 0;
   sim.placement = (p, type, x, z) => {
     let node = null;
     const no = (reason) => ({ ok: false, reason, x, z, node });
@@ -411,7 +409,7 @@ function createSim(data, setup) {
     }
     if (Math.abs(x) > sim.size || Math.abs(z) > sim.size) return no('Outside the battle area');
     if (def.limit && owned(p, type) >= def.limit) return no(`Limit of ${def.limit} reached`);
-    let supplied = sim.objectives.some(o => dlen(o.x-x,o.z-z) < sim.objectiveSupply(p,o)), needs = !def.requires;
+    let supplied = false, needs = !def.requires;
     for (const s of sim.ships) {
       if (!s.alive) continue;
       if (s.p === p && s.type === def.requires && s.progress >= 1) needs = true;
@@ -427,7 +425,6 @@ function createSim(data, setup) {
     if (!needs) return no(`Needs a ${BASE[def.requires].name}`);
     if (!supplied) return no(def.extracts ? 'Too far: send ships to the field' : 'Too far from your base');
     if (!def.extracts && sim.nodes.some((n) => dlen(n.x - x, n.z - z) < def.radius + 16)) return no('Blocked by a resource field');
-    if (!def.extracts && sim.objectives.some((n) => dlen(n.x - x, n.z - z) < def.radius + 20)) return no('Blocked by an objective');
     if (!affords(p, def.cost)) return { ok: false, reason: 'Not enough resources', x, z, node };
     return { ok: true, reason: '', x, z, node };
   };
@@ -591,37 +588,9 @@ function createSim(data, setup) {
     });
   }
 
-  // neutral sites: whoever has ships there alone takes them over
-  function contest(dt) {
-    for (const o of sim.objectives) {
-      const count = [];
-      near(o.x, o.z, 34, (s) => {
-        if (s.alive && !s.def.structure && dlen(s.x - o.x, s.z - o.z) < 34) count[s.p] = (count[s.p] || 0) + 1;
-      });
-      let best = -1, sides = 0;
-      count.forEach((n, p) => {
-        sides |= 1 << P[p].side;
-        if (best < 0 || n > count[best]) best = p;
-      });
-      if (best < 0 || sides & (sides - 1)) continue;                    // empty or contested
-      if (o.owner >= 0 && P[o.owner].alive && P[o.owner].side === P[best].side) { o.progress = 0; continue; }
-      if (o.claim !== best) { o.claim = best; o.progress = 0; }
-      o.progress += dt / 6;
-      if (o.progress >= 1) {
-        o.owner = best; o.progress = 0;
-        sim.events.push({ t: 'captureSite', x: o.x, z: o.z, p: best });
-      }
-    }
-  }
-
   function economy() {
     for (const t of P) t.alloyRate = t.fluxRate = t.dataRate = 0;
     const gain = (t, kind, rate) => { t[kind] += rate * DT * t.income * t.econ; t[`${kind}Rate`] += rate * t.income * t.econ; };
-    for (const o of sim.objectives) {
-      if (o.owner < 0 || !P[o.owner].alive) continue;
-      const t = P[o.owner];
-      if (o.kind === 'relay') gain(t, 'data', 1.2); else gain(t, 'alloy', 3);
-    }
     for (const s of sim.ships) {
       if (!s.alive) continue;
       const def = s.def, t = P[s.p];
@@ -1388,7 +1357,6 @@ function createSim(data, setup) {
     rebuildGrid();
     if (war) {
       if (sim.tick % 6 === 1) survey();
-      if (sim.tick % 15 === 2) contest(0.5);
       if (scavengers && sim.tick % 15 === 7) salvage();
       for (const c of commanders) c.think(DT);
       if (defense) fleetAi();

@@ -2,7 +2,6 @@
 # Balance changes belong here, then:  python tools/make_data.py && python build.py
 import json
 import math
-import random
 import pathlib
 
 DATA = pathlib.Path(__file__).parent.parent / 'data'
@@ -372,9 +371,9 @@ U['doctrine_dominion'] = [up('Plasma Focus', '+6% weapon damage'), up('Hardened 
 U['doctrine_corsairs'] = [up('Black Flag', '+6% ship speed'), up('Blood Money', '+12% speed, +5% damage'), up('Pirate Kings', '+18% speed, +10% damage')]
 
 # ------------------------------------------------------------------ maps
-def make_map(mid, name, starts, size, env, seed, base_r, twist=0.0, rich=1.0, relays=0, wild=0):
+def make_map(mid, name, starts, size, env, seed, base_r, twist=0.0, rich=1.0, extra_fields=()):
     """Rotationally symmetric, so every start has the same opportunities."""
-    nodes, objectives, spawns = [], [], []
+    nodes, spawns = [], []
 
     def polar(r, a):
         return round(math.cos(a) * r), round(math.sin(a) * r)
@@ -398,32 +397,11 @@ def make_map(mid, name, starts, size, env, seed, base_r, twist=0.0, rich=1.0, re
         for kind, r, off, amount in (('alloy', base_r * 0.78, 0.0, 20000), ('flux', base_r * 0.42, 0.0, 9000)):
             x, z = polar(r, mid_a + off)
             nodes.append({'kind': kind, 'x': x, 'z': z, 'amount': round(amount * rich / 100) * 100})
-        x, z = polar(base_r * 0.5, a + step * 0.5 + (0.55 if starts == 2 else 0.0))
-        objectives.append({'kind': 'relay', 'x': x, 'z': z})
-        x, z = polar(base_r * 0.92, mid_a - (0.5 if starts == 2 else 0.18) * step / 2)
-        objectives.append({'kind': 'derelict', 'x': x, 'z': z})
-    objectives.append({'kind': 'relay', 'x': 0, 'z': 0})
-    # more relays on a ring round the middle
-    taken = [(p['x'], p['z']) for p in spawns] + [(n['x'], n['z']) for n in nodes] + [(o['x'], o['z']) for o in objectives]
-    for i in range(relays):
-        # nudged inwards or outwards until it has room of its own
-        for scale in (0.3, 0.24, 0.36, 0.18, 0.42, 0.66):
-            x, z = polar(base_r * scale, i * 2 * math.pi / relays + twist + 0.17)
-            if all(math.hypot(x - tx, z - tz) > 62 for tx, tz in taken):
-                objectives.append({'kind': 'relay', 'x': x, 'z': z})
-                taken.append((x, z))
-                break
-    # extra fields scattered over the open ground, never on top of anything else
-    rng = random.Random(seed)
-    for i in range(wild):
-        for _ in range(200):
-            r, a = base_r * rng.uniform(0.15, 0.95), rng.uniform(0, 2 * math.pi)
-            x, z = polar(r, a)
-            if all(math.hypot(x - tx, z - tz) > 90 for tx, tz in taken):
-                nodes.append({'kind': 'alloy' if i % 3 else 'flux', 'x': x, 'z': z, 'amount': round((12000 if i % 3 else 8000) * rich / 100) * 100})
-                taken.append((x, z))
-                break
-    return {'id': mid, 'name': name, 'size': size, 'env': env, 'seed': seed, 'starts': spawns, 'nodes': nodes, 'objectives': objectives}
+    # Keep the established bonus deposits at their original map coordinates.
+    for i, (x, z) in enumerate(extra_fields):
+        kind, amount = ('alloy', 12000) if i % 3 else ('flux', 8000)
+        nodes.append({'kind': kind, 'x': x, 'z': z, 'amount': round(amount * rich / 100) * 100})
+    return {'id': mid, 'name': name, 'size': size, 'env': env, 'seed': seed, 'starts': spawns, 'nodes': nodes}
 
 
 MAPS = {
@@ -433,18 +411,25 @@ MAPS = {
     'maelstrom': make_map('maelstrom', 'The Maelstrom (8)', 8, 760, 'void', 77, 620),
     # two players
     'pit': make_map('pit', 'The Pit (2)', 2, 300, 'ember', 3301, 200, 0.0, 0.8),
-    'expanse': make_map('expanse', 'Broken Expanse (2)', 2, 620, 'void', 5120, 450, 0.3, 1.3, 2, 8),
-    'dust': make_map('dust', 'Dust Bowl (2)', 2, 480, 'ringed', 1788, 330, 0.9, 0.55, 0, 4),
-    'bounty': make_map('bounty', 'Bountiful Reach (2)', 2, 440, 'azure', 6060, 310, 0.2, 2.0, 2),
-    'diagonal': make_map('diagonal', 'Cinder Diagonal (2)', 2, 520, 'ember', 2468, 380, math.pi / 4, 1.0, 4, 2),
+    'expanse': make_map('expanse', 'Broken Expanse (2)', 2, 620, 'void', 5120, 450, 0.3, 1.3,
+        extra_fields=[(-158, -213), (-64, -257), (22, 333), (283, 313), (-227, 47), (-271, 137), (34, 92), (16, -91)]),
+    'dust': make_map('dust', 'Dust Bowl (2)', 2, 480, 'ringed', 1788, 330, 0.9, 0.55,
+        extra_fields=[(20, 94), (-88, -188), (-62, -100), (-293, 97)]),
+    'bounty': make_map('bounty', 'Bountiful Reach (2)', 2, 440, 'azure', 6060, 310, 0.2, 2.0),
+    'diagonal': make_map('diagonal', 'Cinder Diagonal (2)', 2, 520, 'ember', 2468, 380, math.pi / 4, 1.0,
+        extra_fields=[(-77, 288), (-2, 189)]),
     # three to six
-    'trident': make_map('trident', 'Trident (3)', 3, 560, 'azure', 3003, 430, 0.0, 1.0, 3),
-    'quarters': make_map('quarters', 'Four Quarters (4)', 4, 600, 'azure', 4040, 460, 0.0, 1.1, 0, 6),
-    'pentagon': make_map('pentagon', 'Pentagon (5)', 5, 700, 'ringed', 5055, 540, 0.4, 1.0, 5, 4),
-    'hexgate': make_map('hexgate', 'Hex Gate (6)', 6, 760, 'ember', 6066, 590, 0.0, 1.0, 6, 6),
+    'trident': make_map('trident', 'Trident (3)', 3, 560, 'azure', 3003, 430, 0.0, 1.0),
+    'quarters': make_map('quarters', 'Four Quarters (4)', 4, 600, 'azure', 4040, 460, 0.0, 1.1,
+        extra_fields=[(-63, -69), (-48, 228), (291, 79), (-190, -319), (44, -216), (-26, 99)]),
+    'pentagon': make_map('pentagon', 'Pentagon (5)', 5, 700, 'ringed', 5055, 540, 0.4, 1.0,
+        extra_fields=[(2, -310), (-140, 97), (-334, 290), (306, 270)]),
+    'hexgate': make_map('hexgate', 'Hex Gate (6)', 6, 760, 'ember', 6066, 590, 0.0, 1.0,
+        extra_fields=[(337, 79), (-294, -270), (421, 20), (-448, -43), (-147, 419), (-208, 321)]),
     # a crowd
-    'arena': make_map('arena', 'The Arena (8)', 8, 680, 'azure', 8808, 520, math.pi / 8, 0.9, 8),
-    'ringfort': make_map('ringfort', 'Ring Fort (8)', 8, 840, 'ringed', 8090, 660, 0.0, 1.2, 8, 12),
+    'arena': make_map('arena', 'The Arena (8)', 8, 680, 'azure', 8808, 520, math.pi / 8, 0.9),
+    'ringfort': make_map('ringfort', 'Ring Fort (8)', 8, 840, 'ringed', 8090, 660, 0.0, 1.2,
+        extra_fields=[(394, -316), (409, 99), (-385, -53), (57, -381), (234, -384), (68, -562), (-18, -316), (-273, -319), (-123, 408), (-329, -457), (107, -15), (-285, 348)]),
 }
 
 dump('factions', FACTIONS)

@@ -34,7 +34,7 @@ out = here / 'dist'
 out.mkdir(exist_ok=True)
 # Use the same data, version and validators on the match server.
 server = js + '\n'.join((here / 'src' / f).read_text(encoding='utf8') for f in ['tech.js', 'protocol.js'])
-(out / 'rules.cjs').write_text(server + '\nmodule.exports={DATA,BUILD,PROTOCOL,PAINTS,matchOptions,configureMatch,cleanCommand,cleanName,cleanText,subKey,rosterOf};', encoding='utf8')
+(out / 'rules.cjs').write_text(server + '\nmodule.exports={DATA,BUILD,PROTOCOL,PAINTS,matchOptions,scaleBattleMap,configureMatch,cleanCommand,cleanName,cleanText,subKey,rosterOf};', encoding='utf8')
 js += code
 # everything runs inside one async function; startup errors are shown on screen
 wrapped = ("(async()=>{\n" + js + "\n})().catch(e=>{console.error(e);document.getElementById('loading').hidden=true;"

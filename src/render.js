@@ -75,7 +75,12 @@ async function createRenderer(canvas, qualityName) {
     const base = ENVIRONMENTS[name] || ENVIRONMENTS.azure;
     const k = orbit === 'near' ? 0.57 : orbit === 'far' ? 1.85 : 1;
     const [x,y,z,r] = base.planet;
-    env = {...base, planet:[x*k,y*k,z*k,r]};
+    // At the closest orbits move the horizon toward the map center while
+    // keeping the entire surface below the combat plane, even on large maps.
+    const planet = orbit === 'surface' ? [x*0.08,-r-38,z*0.08,r]
+      : orbit === 'veryLow' ? [x*0.3,-r-115,z*0.3,r]
+      : [x*k,y*k,z*k,r];
+    env = {...base, planet};
     if (inhabited) {
       env.theme = name === 'city' ? 4 : 5;
       env.offset = (seed % 997) / 97;

@@ -285,7 +285,6 @@ function createSound() {
         voice({ wave: 'noise', dur: 0.12, gain: 0.12, filter: 'bandpass', cutoff: 1600, q: 4, delay: 0.06 });
       } else if (e.t === 'ready' && e.p === me) chime([69, 76], 0.1, 0.09);
       else if (e.t === 'research' && e.p === me) chime([69, 73, 76, 81], 0.08, 0.08);
-      else if (e.t === 'captureSite') chime(e.p === me ? [62, 69, 74] : [62, 61], 0.12, e.p === me ? 0.1 : 0.05);
       else if (e.t === 'captured' && e.p === me) chime([57, 64], 0.09, 0.08, 'square');
       else if (e.t === 'eliminated' && G.started) chime([45, 44, 38], 0.22, 0.14, 'sawtooth');
       else if (e.t === 'alert' && e.p === me && ready('alert')) chime([81, 76, 81, 76], 0.13, 0.07, 'square');
