@@ -1,113 +1,27 @@
-# Builds every push to main and publishes it as the "latest-build" release,
-# which the game's Updates screen reads (native/src/update.rs).
-name: Publish latest build
+name: Build browser game
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: write
-
-concurrency:
-  group: latest-build
-  cancel-in-progress: true
+  contents: read
 
 jobs:
-  windows:
-    runs-on: windows-latest
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Build
-        env:
-          STARFALL_COMMIT: ${{ github.sha }}
-          # no extra runtime to install on players' computers
-          RUSTFLAGS: -C target-feature=+crt-static
-        run: |
-          rustup update stable
-          cargo build --release --locked --manifest-path native/Cargo.toml
-
-      - name: Self-test
-        run: ./native/target/release/starfall.exe --selftest
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows
-          path: native/target/release/starfall.exe
-
-  linux:
-    # the oldest runner on offer, so the program runs on as many distributions as possible
-    runs-on: ubuntu-22.04
-    # a Linux problem must not stop Windows players getting updates
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Build tools and libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y pkg-config libasound2-dev libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev
-
-      - name: Build
-        env:
-          STARFALL_COMMIT: ${{ github.sha }}
-        run: |
-          rustup update stable
-          cargo build --release --locked --manifest-path native/Cargo.toml
-
-      - name: Self-test
-        run: ./native/target/release/starfall --selftest
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: linux
-          path: native/target/release/starfall
-
-  publish:
-    needs: [windows, linux]
-    # publish even when the Linux build failed, but never without the Windows one
-    if: ${{ !cancelled() && needs.windows.result == 'success' }}
+  html:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
+      - uses: actions/setup-python@v5
         with:
-          name: windows
-          path: built/windows
-
-      - uses: actions/download-artifact@v4
-        # missing when the Linux build failed
-        continue-on-error: true
+          python-version: '3.12'
+      - run: python build.py
+      - uses: actions/upload-artifact@v4
         with:
-          name: linux
-          path: built/linux
-
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir out
-          cp built/windows/starfall.exe out/starfall-windows.exe
-          [ -f built/linux/starfall ] && cp built/linux/starfall out/starfall-linux
-          cp starfall.html starfall-designer.html out/
-          # the archives people share by hand
-          python3 tools/make_zip.py --exe built/windows/starfall.exe --out out/Starfall-Reach-Windows.zip
-          [ -f built/linux/starfall ] && python3 tools/make_zip.py --linux --exe built/linux/starfall --out out/Starfall-Reach-Linux.tar.gz
-          python3 - <<'PY'
-          import hashlib, json, pathlib, subprocess
-          out = pathlib.Path('out')
-          git = lambda f: subprocess.check_output(['git', 'log', '-1', f'--format={f}'], encoding='utf8').strip()
-          # only what the updater downloads; the archives are for sharing
-          files = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in out.iterdir() if p.suffix not in ('.zip', '.gz')}
-          (out / 'version.json').write_text(json.dumps({'commit': git('%H'), 'date': git('%cs'), 'subject': git('%s'), 'files': files}), encoding='utf8')
-          PY
-          gh release view latest-build >/dev/null 2>&1 || gh release create latest-build --target "$GITHUB_SHA" --title "Latest build" --notes "Built automatically from main. The game's Updates screen downloads these files."
-          for f in out/*; do [ "$(basename "$f")" = version.json ] || gh release upload latest-build "$f" --clobber; done
-          # last, so it never describes files that are not there yet
-          gh release upload latest-build out/version.json --clobber
+          name: Starfall-Reach-HTML
+          path: |
+            starfall.html
+            starfall-designer.html
+          if-no-files-found: error

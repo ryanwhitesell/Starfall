@@ -1,2 +1,0 @@
-# scripts run on Linux, so they keep Unix line endings
-*.sh text eol=lf
