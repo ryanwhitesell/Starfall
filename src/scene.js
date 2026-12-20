@@ -206,6 +206,8 @@ function updateRingFade(time) {
   if (mode === 'always') ringK = 1;
   else if (mode === 'selected' || mode === 'off') ringK = 0;
   ringSel = mode === 'off' ? 0 : Math.max(ringK, 0.45);
+  ringK *= hudLayout.lineBrightness;
+  ringSel *= hudLayout.lineBrightness;
 }
 function buildScene(alpha, dt, time) {
   updateRingFade(time);
@@ -236,9 +238,10 @@ function buildScene(alpha, dt, time) {
     if (unseen(s)) { s.px_ = HIDDEN; continue; }
     const px = (def.radius * pxPerUnit) / depth;   // radius on screen
     s.px_ = px;
-    const look = lookOf(s.p);
+    const preview = s.type === 's_view' && G.shipHover;
+    const look = preview || lookOf(s.p);
     const isSel = G.selected.has(s.id);
-    if (G.inspect === s.id) fx.ring(x, s.ry, z, def.radius * (1.35 + 0.08 * Math.sin(time * 5)), [1.0, 0.35, 0.3], 1.5, 0.9);
+    if (G.inspect === s.id) fx.ring(x, s.ry, z, def.radius * (1.35 + 0.08 * Math.sin(time * 5)), [1.0, 0.35, 0.3], 1.5, 0.9 * hudLayout.lineBrightness);
     if (def.structure) {
       drawStructure(s, time, dt, look, px);
     } else {
@@ -249,14 +252,16 @@ function buildScene(alpha, dt, time) {
       const total = def.hull + def.armor;
       const health = (s.hull + s.armor) / total;
       const thrust = def.speed && !s.cloak ? clamp(s.speed / def.speed, 0.12, 1) : 0.12;
-      const style = G.shipStyles?.[s.p]?.[s.type];
+      const style = preview || G.shipStyles?.[s.p]?.[s.type];
       const hull = s.cloak ? GHOST : style?.hull || (s.def.design && PAINTS[s.def.design.paint]?.[1]) || look.hull, accent = s.cloak ? GHOST : look.accent;
       const roll = bank + dodgeRoll(s.id, time);
       const detailed = px > Q.lodPx;
       const name = style?.mesh || def.model;
       const mesh = meshes.get(detailed ? name : farName(name));
       const damage = health < 1 ? clamp(1 - health, 0, 1) : 0;
-      writeInstance(mesh, x, y, z, heading, 0, roll, def.scale || 1, hull, damage, accent, thrust);
+      const jump = s.jumpTick === undefined ? 0 : Math.max(0,1-(sim.tick-s.jumpTick+alpha)/14);
+      writeInstance(mesh, x, y, z, heading, 0, roll, def.scale || 1, hull, damage, accent, thrust, jump);
+      if (jump > 0.35) continue;
       if (s.cloak && px > 3) fx.ring(x, y, z, def.radius * (1.1 + 0.15 * Math.sin(time * 4 + s.id)), [0.3, 0.8, 1.0], 0.5, 0.3);
       // a green pulse while a repair is under way
       if (s.repairing && px > 3 && sim.time - s.lastHit > REPAIR.quiet) {
@@ -441,11 +446,8 @@ function drawHazards(time) {
   }
   for (const zone of sim.zones) fx.glow(zone.x, -1, zone.z, zone.radius * 1.2, zone.damageType === 'ion' ? [0.75, 0.2, 1.0] : [1.0, 0.25, 0.7], 0.9, Math.min(0.5, zone.time * 0.3));
   for (const w of sim.warps) {
-    // the tunnel opens: a closing ring and a streak that reaches in from behind
-    const near = 1 - w.time / WARP.delay, h = sim.facing(w.p), bx = Math.cos(h), bz = Math.sin(h), r = sim.def(w.p, w.type).radius;
-    fx.ring(w.x, 0, w.z, r * (3 - 2 * near) + 2, [0.45, 0.75, 1.0], 2, 0.5 + near * 0.4);
-    const tail = 500 * (1 - near) + 30;
-    fx.line(w.x - bx * tail, 0, w.z - bz * tail, w.x - bx * tail * 0.1, 0, w.z - bz * tail * 0.1, 0.3 + near * near * 4, [0.6, 0.85, 1.0], 3, 0.25 + near * 0.6);
+    const near = 1 - w.time / WARP.delay, r = sim.def(w.p,w.type).radius;
+    fx.ring(w.x,0,w.z,r*(1.65-0.65*near),[0.32,0.18,0.55],2,0.3+near*0.5);
   }
   for (const s of sim.strikes) {
     const near = 1 - s.time / STRIKE.delay;
@@ -481,7 +483,7 @@ function drawStructure(s, time, dt, look, px) {
   writeInstance(meshes.get(`${def.model}_${faction}${lean}`), x, y, z, yaw, 0, 0, rise, tint, damage, look.accent, dark);
   const head = meshes.get(`${def.model}_head_${faction}${lean}`);
   if (head) writeInstance(head, x, y, z, s.heading, 0, 0, rise, tint, damage, look.accent, dark);
-  if (def.kind === 'nexus') writeInstance(meshes.get(`nexusring_${faction}${lean}`), x, y + 11, z, time * 0.25, 0, 0, rise, look.hull, damage, look.accent, 1);
+  if (def.kind === 'nexus') writeInstance(meshes.get(`nexusring_${faction}${lean}`), x, y + 14.5, z, time * 0.25, 0, 0, rise, look.hull, damage, look.accent, 1);
   if (isSel) fx.ring(x, y - 1, z, def.radius * 1.3, [0.4, 1.0, 0.6], 0.9, 0.65 * ringSel);
   else if (ringK > 0.02) fx.ring(x, y - 1, z, def.radius * 1.3, look.mark, 0.4, 0.18 * ringK);
   if (!built) {
@@ -568,15 +570,19 @@ function drawStructure(s, time, dt, look, px) {
 // rally point, strike reticle and the ghost of a structure being placed
 function drawBuildAids(time) {
   const fx = G.fx, sim = G.sim;
+  if (sim.wave && !(sim.wave.done && sim.wave.variant === 'assembly')) {
+    const at = sim.players[G.me].drop;
+    fx.ring(at.x,0,at.z,32 + 2*Math.sin(time*3),[0.2,1,0.8],1.5,hudLayout.lineBrightness);
+  }
   const yard = selectedOwn((s) => s.queue);
   if (yard && yard.rallyX !== null) {
-    fx.ring(yard.rallyX, 0, yard.rallyZ, 4 + Math.sin(time * 4), [0.4, 1.0, 0.6], 1.6);
-    fx.line(yard.x, 0, yard.z, yard.rallyX, 0, yard.rallyZ, 0.25, [0.4, 1.0, 0.6], 0.8, 0.5);
+    fx.ring(yard.rallyX, 0, yard.rallyZ, 4 + Math.sin(time * 4), [0.4, 1.0, 0.6], 1.6, hudLayout.lineBrightness);
+    fx.line(yard.x, 0, yard.z, yard.rallyX, 0, yard.rallyZ, 0.25, [0.4, 1.0, 0.6], 0.8, 0.5 * hudLayout.lineBrightness);
   }
   if (G.warping) {
     const g = groundAt(mouse.x, mouse.y);
     if (g) {
-      const at = sim.warpSpot(G.me, g.x, g.z), r = sim.def(G.me, G.warping).radius + 4;
+      const at = sim.warpSpot(G.me, g.x, g.z), r = G.warping === 'wave' ? 32 : sim.def(G.me, G.warping).radius + 4;
       fx.ring(at.x, 0, at.z, r, at.ok ? [0.4, 0.8, 1.0] : [1.0, 0.3, 0.2], 2, 0.9);
       fx.ring(at.x, 0, at.z, r * 0.5, at.ok ? [0.4, 0.8, 1.0] : [1.0, 0.3, 0.2], 1, 0.6);
     }
@@ -586,9 +592,13 @@ function drawBuildAids(time) {
     if (g) fx.ring(g.x, 0, g.z, STRIKE.radius, [1.0, 0.5, 0.2], 2, 0.9);
   }
   if (!G.placing) return;
+  for (const o of sim.objectives) {
+    const radius = sim.objectiveSupply(G.me,o);
+    if (radius) fx.ring(o.x,-3,o.z,radius,[0.2,0.7,1],0.5,0.5*hudLayout.lineBrightness);
+  }
   const def = sim.def(G.me, G.placing), faction = G.setup.players[G.me].faction;
   for (const s of sim.ships) {
-    if (s.p === G.me && s.def.structure && s.progress >= 1) fx.ring(s.x, -3, s.z, s.def.buildRange, [0.2, 0.7, 1.0], 0.5, 0.5);
+    if (s.p === G.me && s.def.structure && s.progress >= 1) fx.ring(s.x, -3, s.z, s.def.buildRange, [0.2, 0.7, 1.0], 0.5, 0.5 * hudLayout.lineBrightness);
   }
   const g = groundAt(mouse.x, mouse.y);
   if (!g) return;
@@ -600,5 +610,5 @@ function drawBuildAids(time) {
   if (head) writeInstance(head, at.x, -5, at.z, yaw, 0, 0, 1, tint, 0, tint, 1);
   fx.ring(at.x, -2, at.z, def.radius * 1.3, tint, 2, 1);
   const reach = def.guns.length ? def.guns[0].w.range : def.aura ? def.aura.radius : def.reach;
-  if (reach) fx.ring(at.x, -2, at.z, reach, tint, 0.8, 0.6);
+  if (reach) fx.ring(at.x, -2, at.z, reach, tint, 0.8, 0.6 * hudLayout.lineBrightness);
 }

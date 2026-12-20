@@ -206,6 +206,7 @@ function createSound() {
   sound.events = (events, sim) => {
     if (!sound.ctx || sound.ctx.state !== 'running' || G.preview && currentScreen !== 'weapons') return;
     const me = G.started ? G.me : -1;
+    let booms = 0;
     for (const e of events) {
       if (e.t === 'fire' || e.t === 'beam') {
         const w = e.weapon, kind = e.t === 'beam' ? 'beam' : w.type;
@@ -259,9 +260,12 @@ function createSound() {
         const loud = e.p === me ? Math.max(0.6, g) : g;
         if (loud > 0.05) voice({ wave: 'sawtooth', from: 60, to: 720, dur: 2.5, gain: 0.07 * loud, attack: 1.8, filter: 'lowpass', cutoff: 2400, pan });
       } else if (e.t === 'warpIn') {
+        if (booms >= 3) continue;
         const { g, pan } = place(e);
         const loud = e.p === me ? Math.max(0.6, g) : g;
         if (loud > 0.05) {
+          booms++;
+          voice({ wave:'sine', from:82, to:24, dur:1.1, gain:0.32*loud, pan, send:true });
           voice({ wave: 'noise', dur: 0.7, gain: 0.22 * loud, filter: 'bandpass', cutoff: 3000, cutoffTo: 200, q: 2, pan });
           voice({ wave: 'sine', from: 130, to: 32, dur: 0.8, gain: 0.2 * loud, pan });
         }

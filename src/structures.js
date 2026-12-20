@@ -51,7 +51,7 @@ function stationKit(m, faction) {
 }
 
 // geometry below is drawn at these sizes; scaled up to the sizes in the data
-const STRUCTURE_SCALE = { nexus: 1.4, nexusring: 1.4, bastion: 1.35, bastion_head: 1.35, shipyard: 1.15, lab: 1.25, forge: 1.3, bay: 1.35, reactor: 1.25, market: 1.1 };
+const STRUCTURE_SCALE = { nexus: 1.85, nexusring: 1.85, salvage: 0.83, bastion: 1.18, bastion_head: 1.18, shipyard: 1.15, lab: 1.25, forge: 1.3, bay: 1.35, reactor: 1.25, market: 1.1 };
 const TOWER_HEADS = ['pdturret', 'battery', 'bastion'];
 
 function buildStructure(name, faction, detail) {

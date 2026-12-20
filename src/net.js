@@ -84,7 +84,7 @@ function createSession(name, room) {
         const previous=store.get('online.host',null);
         if (previous && Object.hasOwn(allMaps(),previous.map)) {
           const {map,mode,cap,points,tier,rules}=previous;
-          Object.assign(d,{map,mode,cap,points,tier,rules,slots:defaultSlots(allMaps()[map])});
+          Object.assign(d,{...matchOptions(previous),map,mode,cap,points,tier,rules,slots:defaultSlots(allMaps()[map])});
         }
         d.slots.forEach((s,i)=>{ s.control=i?'open':'human'; delete s.name; delete s.fleet; });
         const pref=hello.preferences;
@@ -135,7 +135,7 @@ function createSession(name, room) {
         store.set('online.player',{faction,sub,color});
         if (!net.me) {
           const {map,mode,cap,points,tier,rules}=net.lobby;
-          store.set('online.host',{map,mode,cap,points,tier,rules});
+          store.set('online.host',{...matchOptions(net.lobby),map,mode,cap,points,tier,rules});
         }
         net.status=m.error || (m.you?'Waiting for the creator to start.':'');
         showScreen(m.you?'join':'host');
@@ -303,7 +303,7 @@ screens.host = {
     const d = lobby.lobby;
     const free = d.slots.filter((s) => s.control === 'open').length;
     return `<h2>Host a match</h2>
-      <div class="row"><label>Game type <select data-field="mode">${option('skirmish', 'Skirmish: build a base', d.mode)}${option('fleet', 'Fleet battle: spend points on ships', d.mode)}</select></label></div>
+      <div class="row"><label>Game type <select data-field="mode">${option('waves','Waves',d.mode)}${option('skirmish', 'Skirmish: build a base', d.mode)}${option('fleet', 'Fleet battle: spend points on ships', d.mode)}</select></label></div>
       ${setupForm(d, true)}
       ${appearancePanel(d.slots[0])}
       ${d.mode === 'fleet' ? fleetBuilder(d, true) : ''}
@@ -328,7 +328,7 @@ screens.host = {
     wireLobbyChat(root);
     root.querySelector('#go').onclick = () => {
       const setup = makeSetup(lobby.lobby);
-      if (soloSide(setup)) { root.querySelector('#warn').textContent = 'At least two different teams need to take part.'; return; }
+      if (soloSide(setup)) { root.querySelector('#warn').textContent = setup.waves?.variant === 'defense' ? 'Choose a larger map or leave a slot for the invading AI.' : 'At least two different teams need to take part.'; return; }
       lobby.start(setup);
     };
   },
@@ -349,9 +349,9 @@ screens.join = {
     const fleet = l.mode === 'fleet';
     l.open = guestOpen;
     return `<h2>Lobby</h2><p>${esc(lobby.status)}</p>
-      <p class="dim">${fleet ? 'Fleet battle' : 'Skirmish'} · Map: ${esc(map)} · ${esc(l.cap)} units per player${fleet ? ` · ${Number(l.points).toLocaleString('en-US')} points${TIER_NAMES[l.tier] && l.tier ? ` · ships start at ${TIER_NAMES[l.tier]}` : ''}` : ''}</p>
+      <p class="dim">${l.mode === 'waves' ? `Waves · ${esc(l.variant)} every ${l.seconds}s${l.variant === 'production' ? '' : ` × ${l.count}`}` : fleet ? 'Fleet battle' : 'Skirmish'} · ${esc(l.planet)} / ${esc(l.orbit)} · Map: ${esc(map)} · ${esc(l.cap)} units per player${fleet ? ` · ${Number(l.points).toLocaleString('en-US')} points${TIER_NAMES[l.tier] && l.tier ? ` · ships start at ${TIER_NAMES[l.tier]}` : ''}` : ''}</p>
       <table class="slots">${l.slots.map((s, i) => `<tr><td style="color:${PLAYER_COLORS[s.color]?.css}">${i === lobby.me ? `<select id="pickColor" style="color:${PLAYER_COLORS[s.color]?.css}">${PLAYER_COLORS.map((c, k) => option(k, `■ ${c.name}`, s.color)).join('')}</select>` : '■'}</td><td>${esc(s.control === 'net' || s.control === 'human' ? s.name : s.control === 'ai' ? `AI ${s.level}` : s.control)}</td>
-        <td>${i === lobby.me ? `<select id="pick">${FACTION_IDS().map((f) => option(f, DATA.factions[f].name, s.faction)).join('')}</select> <select id="pickSub">${subOptions(s.faction, s.sub)}</select>` : DATA.factions[s.faction] ? `${DATA.factions[s.faction].name}<br><small>${esc(subOf(DATA, s.faction, s.sub).name)}</small>` : ''}</td><td>Team ${Number(s.team) + 1}</td><td class="dim">Start ${(s.place ?? i) + 1}</td></tr>`).join('')}</table>
+        <td>${i === lobby.me ? `<select id="pick">${FACTION_IDS().map((f) => option(f, DATA.factions[f].name, s.faction)).join('')}</select> <select id="pickSub">${subOptions(s.faction, s.sub)}</select>` : DATA.factions[s.faction] ? `${DATA.factions[s.faction].name}<br><small>${esc(subOf(DATA, s.faction, s.sub).name)}</small>` : ''}</td><td>${l.mode === 'waves' && l.variant === 'defense' ? (s.control === 'ai' ? 'Invaders' : s.control === 'open' || s.control === 'closed' ? 'Spare' : 'Defenders') : `Team ${Number(s.team)+1}`}</td><td class="dim">Start ${(s.place ?? i) + 1}</td></tr>`).join('')}</table>
       ${appearancePanel(l.slots[lobby.me])}
       ${fleet && l.slots[lobby.me] ? fleetPanel(l, lobby.me, true, true) : ''}
       ${lobbyChat()}

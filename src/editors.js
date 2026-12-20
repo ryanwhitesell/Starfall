@@ -71,11 +71,11 @@ const PRESETS = {
 };
 
 // ---------------------------------------------------------------- ships
-const HULLS = ['needle', 'blade', 'slab', 'hexframe', 'saucer', 'dagger', 'hammerhead', 'manta', 'catamaran', 'reaper', 'spindle', 'wedge', 'orb', 'twinboom', 'barge'];
-const WINGS = ['swept', 'forward', 'delta', 'ring', 'spikes', 'sails', 'talons', 'scythe', 'bat', 'none', 'stub', 'xwing', 'canard', 'fans', 'booms'];
+const HULLS = ['needle', 'blade', 'slab', 'hexframe', 'saucer', 'dagger', 'hammerhead', 'manta', 'catamaran', 'reaper', 'spindle', 'wedge', 'orb', 'twinboom', 'barge', 'reactor', 'carrier', 'fork'];
+const WINGS = ['swept', 'forward', 'delta', 'ring', 'spikes', 'sails', 'talons', 'scythe', 'bat', 'none', 'stub', 'xwing', 'canard', 'fans', 'booms', 'halo', 'feather', 'outrigger'];
 const WINGS2 = ['none', ...WINGS.filter((w) => w !== 'none')];
-const TOWERS = ['none', 'bridge', 'spire', 'dome', 'array'];
-const LAYOUTS = ['row', 'stack', 'ring', 'banks'];
+const TOWERS = ['none', 'bridge', 'spire', 'dome', 'array', 'beacon', 'observatory'];
+const LAYOUTS = ['row', 'stack', 'ring', 'banks', 'arc', 'chevron'];
 // every size and position setting: [key, label, least, most, standard, group]
 const SHAPE = [
   ['size', 'Overall size', 0.6, 1.6, 1, 'Dimensions'], ['length', 'Length', 0.5, 2.2, 1, 'Dimensions'], ['width', 'Width', 0.4, 2.2, 1, 'Dimensions'], ['height', 'Height', 0.4, 2.2, 1, 'Dimensions'],
@@ -91,9 +91,8 @@ const SHAPE = [
 const PICKS = { Wings: [['wings', 'Wings', WINGS]], 'Second wings': [['wings2', 'Second wings', WINGS2]], Fittings: [['prow', 'Prow', null], ['fins', 'Fins', null], ['tower', 'Superstructure', TOWERS]], Engines: [['engineLayout', 'Engine layout', LAYOUTS]] };
 const COUNTS = { 'Side pods': [['pods', 'Pod pairs', 0, 2]], Engines: [['engines', 'Engines', 1, 8]] };
 const GROUPS = ['Dimensions', 'Wings', 'Second wings', 'Fittings', 'Side pods', 'Engines'];
-const PROWS = ['none', 'ram', 'mandibles', 'lance', 'trident', 'cannons'];
-const FINS = ['none', 'dorsal', 'twin', 'crown', 'keel'];
-const PAINTS = { faction: ['Faction colours'], obsidian: ['Obsidian', [0.022, 0.022, 0.03]], blood: ['Blood red', [0.13, 0.012, 0.016]], bone: ['Bone', [0.34, 0.29, 0.2]], steel: ['Bare steel', [0.2, 0.23, 0.27]], venom: ['Venom green', [0.03, 0.1, 0.035]], cobalt: ['Cobalt', [0.022, 0.05, 0.17]] };
+const PROWS = ['none', 'ram', 'mandibles', 'lance', 'trident', 'cannons', 'shield', 'harpoon'];
+const FINS = ['none', 'dorsal', 'twin', 'crown', 'keel', 'forked', 'sail'];
 // special equipment: [label, how much dearer it makes the ship]
 const SYSTEMS = { evade: ['Evasive thrusters (dodges missiles)', 0.2], mend: ['Self-repair', 0.15], lurk: ['Cloaks while holding still', 0.15], lastStand: ['Survives one killing blow', 0.25], intercept: ['First gun shoots down missiles', 0.2], explode: ['Explodes when destroyed', 0.1] };
 const MAX_SYSTEMS = 2;
@@ -115,6 +114,11 @@ function cleanDesign(d) {
 function engineSpots(layout, n) {
   const row = [[0], [0.42, -0.42], [0, 0.65, -0.65], [0.35, -0.35, 1, -1], [0, 0.45, -0.45, 1, -1], [0.28, -0.28, 0.74, -0.74, 1.2, -1.2],
     [0, 0.42, -0.42, 0.84, -0.84, 1.26, -1.26], [0.2, -0.2, 0.6, -0.6, 1.0, -1.0, 1.4, -1.4]][n - 1];
+  if (layout === 'arc' && n > 1) return row.map((_,i) => {
+    const a = Math.PI * (i / (n - 1) - 0.5);
+    return [Math.sin(a) * 1.1, Math.cos(a) * 0.75 - 0.22];
+  });
+  if (layout === 'chevron') return row.map(v => [v, Math.abs(v) * 0.75 - 0.32]);
   if (layout === 'stack') return row.map((v) => [0, v * 0.8]);
   if (layout === 'ring' && n > 1) return row.map((_, i) => { const a = (i / n) * Math.PI * 2 + Math.PI / 2; return [Math.cos(a) * 0.62, Math.sin(a) * 0.62]; });
   if (layout === 'banks' && n > 1) {
@@ -239,7 +243,7 @@ function cleanCustom(custom) {
 }
 
 // ---------------------------------------------------------------- maps
-const ENV_NAMES = { azure: 'Azure (living world)', ringed: 'Ringed giant', ember: 'Ember (lava world)', void: 'Void (ice world)' };
+const ENV_NAMES = { azure: 'Azure (living world)', city: 'Inhabited world', siege: 'Under siege', ringed: 'Ringed giant', ember: 'Ember (lava world)', void: 'Void (ice world)' };
 function cleanMap(m) {
   const size = num(m?.size, 250, 850, 420);
   const point = (p) => ({ x: Math.round(num(p?.x, -size, size, 0)), z: Math.round(num(p?.z, -size, size, 0)) });
@@ -287,9 +291,11 @@ function wireFields(root, apply) {
 }
 
 // ---------------------------------------------------------------- live previews
-async function openPreview(custom, env = 'void') {
+async function openPreview(custom, env = 'void', faction = 'concord') {
   const map = { ...DATA.maps.duel, env, nodes: [], objectives: [], starts: [{ x: 0, z: 0 }, { x: 60, z: 0 }] };
   const players = [0, 1].map((i) => ({ faction: 'concord', team: i, color: i, control: 'none', name: '' }));
+  players[0].faction = faction;
+  players[0].color = DATA.factions[faction].color;
   G.preview = true;
   G.me = 0;
   await prepare({ mode: 'range', map, seed: 7, cap: 500, custom, players });
@@ -380,7 +386,7 @@ screens.weapons = {
     const w = weaponDraft, lib = customContent();
     const uses = (types) => !types || types.includes(w.type);
     return `<h2>Weapon creator</h2>
-      <p class="dim">Right-drag to turn and tilt, middle-drag to move, wheel to zoom.</p>
+      <p class="dim">Hover over design options to preview them. Click to apply or press Escape to cancel. Right-drag to rotate and scroll to zoom.</p>
       <div class="row">${Object.keys(PRESETS).map((n) => `<button data-preset="${n}">${n}</button>`).join('')}</div>
       ${text('name', 'Name', w.name)}
       ${pick('type', 'Weapon type', w.type, WEAPON_TYPES.map((t) => [t, t]))}
@@ -442,16 +448,46 @@ screens.weapons = {
 let shipSpec = null, shipId = null;
 // designs before each Random press (so one can be taken back), when the shape on screen last changed, and whether it is locked
 let designHistory = [], designSince = Date.now(), designSig = '', designLocked = false;
+// Locks belong to the current draft, separate from the ship's stats and undo history.
+const shipSliderLocks = new Set();
+function wireShipLocks(root) {
+  for (const input of root.querySelectorAll('.slider input[type=range]')) {
+    const key = input.dataset.key;
+    const row = input.closest('.slider');
+    const wrapper = document.createElement('div');
+    wrapper.className = 'shipSlider';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.lockSlider = key;
+    button.setAttribute('aria-label', 'Lock ' + row.querySelector('span').textContent + ' during Random shape');
+    button.innerHTML = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="9" width="12" height="9" rx="2"/><path d="M6 9V6a4 4 0 0 1 8 0v3"/><path d="M10 13v1.5"/></svg>';
+    const update = () => {
+      const locked = shipSliderLocks.has(key);
+      button.setAttribute('aria-pressed', String(locked));
+      button.classList.toggle('active', locked);
+      button.title = locked ? 'Unlock for Random shape' : 'Keep this value during Random shape';
+    };
+    button.onclick = () => {
+      if (shipSliderLocks.has(key)) shipSliderLocks.delete(key);
+      else shipSliderLocks.add(key);
+      update();
+    };
+    update();
+    row.replaceWith(wrapper);
+    wrapper.append(row, button);
+  }
+}
 const LOCK_AFTER = 10000;
 const freshShip = () => ({ name: 'New ship', faction: 'concord', role: 'interceptor', design: cleanDesign({ detail: 1 }), tune: { armor: 1, shield: 1, speed: 1, agility: 1, sensors: 1 }, guns: [], systems: [], hardpoints: 0 });
 // a random shape, for inspiration
-function randomDesign(random = Math.random) {
-  const any = (list) => list[(random() * list.length) | 0];
+function randomDesign(random = Math.random, originalCatalog = false) {
+  // Previously saved lobby seeds select by index. Keep their original pool sizes.
+  const any = (list, originalCount) => list[(random() * (originalCatalog ? originalCount : list.length)) | 0];
   const between = (lo, hi) => Math.round((lo + random() * (hi - lo)) * 20) / 20;
   const chance = (p) => random() < p;
   const some = (keys) => Object.fromEntries(SHAPE.filter(([k]) => keys.includes(k)).map(([k, , lo, hi, def]) => [k, between(def + (lo - def) * 0.5, def + (hi - def) * 0.5)]));
-  return cleanDesign({ hull: any(HULLS), wings: any(WINGS), prow: any(PROWS), fins: any(FINS), paint: any(Object.keys(PAINTS)), engines: 1 + ((random() * 4) | 0),
-    wings2: chance(0.3) ? any(WINGS2) : 'none', tower: chance(0.5) ? any(TOWERS) : 'none', engineLayout: any(LAYOUTS), pods: chance(0.25) ? 1 : 0,
+  return cleanDesign({ hull: any(HULLS,15), wings: any(WINGS,15), prow: any(PROWS,6), fins: any(FINS,5), paint: any(Object.keys(PAINTS),7), engines: 1 + ((random() * 4) | 0),
+    wings2: chance(0.3) ? any(WINGS2,15) : 'none', tower: chance(0.5) ? any(TOWERS,5) : 'none', engineLayout: any(LAYOUTS,4), pods: chance(0.25) ? 1 : 0,
     ...some(['length', 'width', 'height', 'nose', 'tail', 'wingSpan', 'wingChord', 'wingPos', 'sweep', 'dihedral', 'wing2Size', 'wing2Pos', 'prowSize', 'finSize', 'engineSize']),
     turrets: (random() * 3) | 0, detail: 1 + ((random() * 2) | 0), spikes: (random() * 4) | 0, plates: (random() * 4) | 0, trim: 1 });
 }
@@ -460,7 +496,8 @@ function showShip() {
   const lib = customContent();
   const ship = makeShip(shipSpec, lib.weapons);
   const custom = { weapons: lib.weapons, ships: { s_view: { ...ship, squad: 1, speed: 0, turn: 0, weapons: [], model: 's_view' } } };
-  openPreview(custom, 'azure').then(() => {
+  openPreview(custom, 'azure', ship.faction).then(() => {
+    if (currentScreen !== 'ships' || G.setup.custom !== custom) return;
     addShipMesh('s_view', customModel(ship.design, ship.radius), ship.radius);
     G.sim.spawn(0, 's_view', 0, 0, 0);
     view.shift = -0.42;
@@ -482,7 +519,7 @@ screens.ships = {
     const known = { ...DATA.weapons, ...lib.weapons };
     const guns = sortEntries('mounts', Object.entries(known).filter(([id, w]) => !/^(pd|heavy|battery)_/.test(id) && w)).map(([id, w]) => [id, `${w.name}${id.startsWith('w_') ? ' (yours)' : ''} · ${Math.round(weaponPoints(w))}`]);
     return `<h2>Ship builder</h2>
-      <p class="dim">Right-drag to turn and tilt, middle-drag to move, wheel to zoom.</p>
+      <p class="dim">Hover over design options to preview them. Click to apply or press Escape to cancel. Right-drag to rotate and scroll to zoom.</p>
       ${text('name', 'Name', s.name)}
       ${pick('faction', 'Faction', s.faction, Object.entries(DATA.factions).map(([id, f]) => [id, f.name]))}
       ${pick('role', 'Class', s.role, Object.entries(ROLE_NAMES))}
@@ -490,7 +527,8 @@ screens.ships = {
       <div class="row"><button id="random" ${designLocked ? 'disabled title="Unlock the shape first"' : 'title="A random design; Undo takes it back"'}>Random shape</button>
         <button id="undoRandom" ${designHistory.length ? '' : 'disabled'}>Undo random (${designHistory.length})</button>
         <button id="lock" class="${designLocked ? 'active' : ''}" ${designLocked || lockReady ? '' : 'disabled'} title="Stops Random replacing a shape you like">${designLocked ? 'Locked: unlock' : 'Lock this shape'}</button></div>
-      <p class="dim">${designLocked ? 'Locked: Random cannot replace this shape. You can still adjust it.' : lockReady ? '' : 'You can lock a shape once you have looked at it for 10 seconds.'}</p>
+      <p class="dim" id="lockHint">${designLocked ? 'Locked: Random cannot replace this shape. You can still adjust it.' : lockReady ? '' : 'You can lock a shape once you have looked at it for 10 seconds.'}</p>
+      <p class="dim">Use a padlock to keep a slider’s value during Random shape. You can still adjust it by hand.</p>
       ${pick('d.hull', 'Hull', d.hull, HULLS.map((h) => [h, h]))}
       ${pick('d.paint', 'Hull paint', d.paint, Object.entries(PAINTS).map(([k, [label]]) => [k, label]))}
       ${GROUPS.map((group) => `<h3>${group}</h3>`
@@ -517,6 +555,8 @@ screens.ships = {
   },
   wire(root) {
     const redraw = () => showScreen('ships');
+    wireShipLocks(root);
+    wireShipPickers(root);
     if (!G.preview) showShip();
     let pending = 0;
     const reshow = () => { clearTimeout(pending); pending = setTimeout(showShip, 200); };
@@ -534,7 +574,7 @@ screens.ships = {
       reshow();
       // sliders redraw the numbers once released
       clearTimeout(screens.ships.later);
-      screens.ships.later = setTimeout(redraw, 350);
+      screens.ships.later = setTimeout(() => { if (currentScreen === 'ships' && !activeShipPicker) redraw(); }, 350);
     });
     root.querySelector('#save').onclick = () => {
       const lib = customContent();
@@ -543,19 +583,32 @@ screens.ships = {
       store.set('custom', lib);
       redraw();
     };
-    const load = (ship) => { shipSpec = { name: ship.name, faction: ship.faction, role: ship.role, design: cleanDesign(ship.design), tune: { ...ship.tune }, guns: ship.weapons.map((g) => g.weapon), systems: cleanSystems(ship.systems), hardpoints: ship.hardpoints || 0 }; };
+    const load = (ship) => {
+      shipSliderLocks.clear();
+      shipSpec = { name: ship.name, faction: ship.faction, role: ship.role, design: cleanDesign(ship.design), tune: { ...ship.tune }, guns: ship.weapons.map((g) => g.weapon), systems: cleanSystems(ship.systems), hardpoints: ship.hardpoints || 0 };
+    };
     root.querySelector('#random').onclick = () => {
       if (designLocked) return;
       designHistory.push(structuredClone(shipSpec.design));
       if (designHistory.length > 30) designHistory.shift();
-      shipSpec.design = randomDesign(); redraw(); reshow();
+      const next = randomDesign();
+      // Random shape only replaces design fields. Tuning and mounts stay intact.
+      for (const key of shipSliderLocks) {
+        if (key.startsWith('d.')) next[key.slice(2)] = shipSpec.design[key.slice(2)];
+      }
+      shipSpec.design = next;
+      redraw(); reshow();
     };
     root.querySelector('#undoRandom').onclick = () => { if (designHistory.length) { shipSpec.design = designHistory.pop(); redraw(); reshow(); } };
     root.querySelector('#lock').onclick = () => { designLocked = !designLocked; redraw(); };
     // the lock button wakes up on its own once the shape has been on screen long enough
     clearTimeout(screens.ships.lockTimer);
     const wait = designSince + LOCK_AFTER - Date.now();
-    if (!designLocked && wait > 0) screens.ships.lockTimer = setTimeout(() => { if (currentScreen === 'ships') redraw(); }, wait + 60);
+    if (!designLocked && wait > 0) screens.ships.lockTimer = setTimeout(() => { if (currentScreen === 'ships') {
+      const lock = $('lock');
+      lock.disabled = false;
+      $('lockHint').textContent = '';
+    } }, wait + 60);
     root.querySelectorAll('[data-load]').forEach((b) => (b.onclick = () => { shipId = b.dataset.load; load(customContent().ships[shipId]); designHistory = []; designLocked = false; redraw(); reshow(); }));
     root.querySelectorAll('[data-remove]').forEach((b) => (b.onclick = () => {
       const lib = customContent();

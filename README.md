@@ -5,7 +5,13 @@ A browser-based space RTS. Visit the game site in a WebGPU-capable browser. Solo
 ## Play
 
 - **Tutorial:** twelve steps, from moving the camera to destroying a base.
+- **Waves** is available from the main menu and the multiplayer game type selector. Pick a drop interval from 30 to 180 seconds. Use **Set drop zone** and click the battlefield or minimap to move your marker before a drop. Enemy structures block nearby jumps. Blocked squads fall back toward your starting area.
+  - **Base production** holds completed ships until the next drop. Waiting ships still use unit capacity. Normal base victory rules apply.
+  - **Co-op defense** puts all human players on one team. Leave at least one slot for the invaders. AI slots each launch attacks, or a spare slot becomes the attacker. Defeat the last attackers after 3 to 20 waves. Friendly drops continue during cleanup.
+  - **Fleet assembly** gives each player a new points budget per drop, without bases. Pick squads during the countdown or leave the order empty for a mixed fleet. Survivors count toward the cap. The last team standing after the final drop wins.
+- **Planet and orbit** settings in match setup override the map backdrop. Inhabited and Under siege worlds generate cities from the match seed. Surface battles are visual only.
 - **Skirmish:** build a base, hold objectives and destroy every enemy Command Nexus. 2 to 8 sides, computer or closed, with teams. Unit cap 100 (standard) to 500 per player.
+  Captured objectives let you build within 110 units of their center, subject to placement rules and the allied building setting.
 - **Fleet battle:** no building; every side spends a points budget (1,000 to 20,000, with a handicap per player) on squads of ships, within the unit cap. A squad costs about a fifth of its Alloy, Flux and Favor price. A side that chooses nothing gets a standard mix. Also playable online: the host switches the game type, and each player picks their own ships in the lobby.
 - **Online multiplayer:** up to 8 players with chat, private invitations and public lobbies.
 - **Galaxy conquest:** win battles to take a galaxy system by system.
@@ -63,7 +69,11 @@ Saves are browser- and site-specific. Use the editors' text export and import to
 
 ## Ship and weapon editors
 
-The ship builder has ten hulls, nine wing sets, bolt-on prows and fins, spines and armour plating, hull paint, up to six engines, two extra gun mounts, and two special systems (missile dodging, self-repair, cloaking, a second life, missile interception or a death blast). Everything that makes a ship stronger also makes it dearer.
+The ship builder offers 18 hulls, 17 wing styles plus wingless flight, a second set of wings, prows, fins, towers, 11 paint choices and up to eight engines. Open a design dropdown and hover or use the arrow keys to preview a part. Click or press Enter to apply it. Escape or clicking away cancels the preview. Weapon choices show the resulting ship cost.
+
+Use the padlock beside a slider to preserve its value during **Random shape**. You can still adjust a locked slider by hand. Individual locks stay with the draft until you load or import another ship.
+
+In battle, **Line brightness** beside **Transparency** dims ship and structure rings, range indicators and rally lines. The browser remembers the setting independently of panel transparency.
 
 The weapon creator can set a firing arc and burst rhythm, specialise a gun against fighters, capital ships or structures, and add jamming, shield drain or shots that pass through targets.
 

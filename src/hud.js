@@ -111,6 +111,11 @@ function startWarp(type) {
 function warpAt(x, z, keep) {
   const at = G.sim.warpSpot(G.me, x, z);
   if (!at.ok) { toast(at.reason, 2); return; }
+  if (G.warping === 'wave') {
+    issue({kind:'dropZone',x:at.x,z:at.z});
+    G.warping = null;
+    return;
+  }
   const waiting = G.sim.players[G.me].reserve.filter((r) => r.type === G.warping).length;
   issue({ kind: 'warpin', type: G.warping, x: at.x, z: at.z });
   if (!keep || waiting <= 1) G.warping = null;
@@ -148,7 +153,8 @@ function toggleRepair() {
 
 function panelAction(act, arg) {
   const yard = selectedYard(), site = selectedSite();
-  if (act === 'build') startPlacing(arg);
+  if (act === 'waveAdd' || act === 'waveClear') issue({kind:act,...(arg && {type:arg})});
+  else if (act === 'build') startPlacing(arg);
   else if (act === 'produce' && yard) issue({ kind: 'produce', id: yard.id, unit: arg });
   else if (act === 'unqueue' && yard) issue({ kind: 'unqueue', id: yard.id });
   else if (act === 'cancel' && site) issue({ kind: 'cancel', id: site.id });
@@ -223,7 +229,7 @@ function updateBuildPanel() {
   let html = '';
   const waiting = new Map();
   for (const r of me.reserve) waiting.set(r.type, (waiting.get(r.type) || 0) + 1);
-  if (G.warping && !waiting.has(G.warping)) G.warping = null;
+  if (G.warping && G.warping !== 'wave' && !waiting.has(G.warping)) G.warping = null;
   let first = true;
   for (const [type, count] of waiting) {
     html += button('warp', type, `Warp in ${sim.def(G.me, type).name}${count > 1 ? ` ×${count}` : ''}`, first ? '0' : '', 'Ready in hyperspace', false, 'Choose where it drops out of light speed', G.warping === type).replace('class="', 'class="wide ');
@@ -364,7 +370,7 @@ function updateCards() {
 
 // ---------------------------------------------------------------- the command windows
 // minimap, selection and build menu: docked along the bottom, or (unlocked) dragged anywhere
-const hudLayout = { alpha: 0.94, locked: true, floating: false, pos: [null, null, null], topPos: null, topScale: 1, ...store.get('hudLayout', {}) };
+const hudLayout = { alpha: 0.94, lineBrightness: 1, locked: true, floating: false, pos: [null, null, null], topPos: null, topScale: 1, ...store.get('hudLayout', {}) };
 const BAR_PANELS = ['mini', 'cards', 'side'], BAR_TITLES = ['Map', 'Selection', 'Build'];
 const saveLayout = () => store.set('hudLayout', hudLayout);
 function setMenuSize(v) { store.set('menuSize', Math.round(clamp(v, 0.6, 1.8) * 100) / 100); hud.timer = 0; }
@@ -399,8 +405,9 @@ function applyLayout() {
   tools.querySelector('#lockBar').textContent = hudLayout.locked ? 'Unlock' : 'Lock';
   tools.querySelector('#dockBar').hidden = !hudLayout.floating && !hudLayout.topPos;
   tools.querySelector('#barAlpha').value = Math.round((1 - hudLayout.alpha) * 100) / 100;
+  tools.querySelector('#lineBrightness').value = hudLayout.lineBrightness;
   // the little toolbar rides on the top edge of the bar, or sits low on the left when the windows float
-  const toolsTop = hudLayout.floating ? innerHeight - 30 : $('bar').getBoundingClientRect().top - 24;
+  const toolsTop = (hudLayout.floating ? innerHeight - 6 : $('bar').getBoundingClientRect().top) - tools.offsetHeight;
   tools.style.top = `${Math.max(40, toolsTop)}px`;
   BAR_PANELS.forEach((id, i) => {
     const grip = document.querySelector(`.grip[data-i="${i}"]`), r = $(id).getBoundingClientRect();
@@ -413,6 +420,7 @@ function wireLayout() {
   tools.querySelector('#dockBar').onclick = () => { hudLayout.floating = false; hudLayout.pos = [null, null, null]; hudLayout.topPos = null; saveLayout(); };
   tools.querySelector('#topScale').oninput = (e) => { hudLayout.topScale = +e.target.value; saveLayout(); };
   tools.querySelector('#barAlpha').oninput = (e) => { hudLayout.alpha = Math.round((1 - +e.target.value) * 100) / 100; saveLayout(); };
+  tools.querySelector('#lineBrightness').oninput = (e) => { hudLayout.lineBrightness = +e.target.value; saveLayout(); };
   // dragging the corner up or down makes every window larger or smaller
   const grow = tools.querySelector('#growBar');
   grow.onpointerdown = (e) => {
@@ -486,6 +494,7 @@ function updateHud(dt, fps) {
   const now = performance.now() / 1000;
   let status = G.net?.waiting ? 'Waiting for players…' : G.paused ? 'PAUSED' : G.speed !== 1 ? `${G.speed}× speed` : '';
   if (G.aiming) status = 'Orbital Lance: choose a target';
+  else if (G.warping === 'wave') status = 'Choose a drop zone on the map or minimap';
   else if (G.warping) status = `Warp in ${sim.def(G.me, G.warping).name}: ${G.touch ? 'tap' : 'click'} where it should arrive (map or minimap)`;
   else if (G.casting) status = `${myPower().name}: ${G.touch ? 'tap' : 'click'} where to use it`;
   else if (G.placing) status = `Place ${sim.def(G.me, G.placing).name}: ${G.touch ? 'tap a spot' : 'click (Shift for more), right click to cancel'}`;
@@ -494,6 +503,7 @@ function updateHud(dt, fps) {
   if ($('status').textContent !== status) $('status').textContent = status;
   if (hud.timer > 0) return;
   hud.timer = 0.2;
+  updateWaves(sim);
   updateTopBar(fps);
   updateCards();
   updateBuildPanel();
@@ -599,6 +609,11 @@ function drawMini(mini, mc) {
   const sim = G.sim, size = sim.size, w = mini.width, { c, s } = miniTurn();
   const to = (x, z) => [((-x * s + z * c) / size + 1) * 0.5 * w, (1 - (x * c + z * s) / size) * 0.5 * w];
   mc.clearRect(0, 0, w, w);
+  if (sim.wave && !(sim.wave.done && sim.wave.variant === 'assembly')) {
+    const at = sim.players[G.me].drop;
+    mc.strokeStyle = '#66ffde'; mc.lineWidth = 3;
+    mc.beginPath(); mc.arc(...to(at.x,at.z),13,0,TAU); mc.stroke();
+  }
   for (const n of sim.nodes) {
     mc.fillStyle = n.kind === 'alloy' ? 'rgba(255,170,70,.65)' : 'rgba(180,110,255,.65)';
     { const [x, y] = to(n.x, n.z); mc.beginPath(); mc.arc(x, y, 6, 0, TAU); mc.fill(); }
@@ -625,4 +640,29 @@ function drawMini(mini, mc) {
   });
   mc.closePath();
   mc.stroke();
+}
+
+function updateWaves(sim) {
+  const box = $('waves'), w = sim.wave, me = sim.players[G.me];
+  box.hidden = !w || !me.alive;
+  if (box.hidden) return;
+  if (w.done && w.variant === 'assembly') {
+    if (G.warping === 'wave') G.warping = null;
+    box.textContent = 'Final wave deployed';
+    return;
+  }
+  if (box.player !== me || !box.querySelector('strong')) {
+    box.player = me;
+    box.innerHTML = '<strong></strong> <button data-act="warp" data-arg="wave">Set drop zone</button><div></div>' +
+      (w.variant === 'assembly' ? '<details open><summary>Assemble fleet</summary>' +
+        me.roster.map(type => '<button data-act="waveAdd" data-arg="'+type+'">'+esc(sim.def(G.me,type).name)+' ('+squadPoints(sim.base[type])+')</button>').join('') +
+        '<button data-act="waveClear">Clear</button></details>' : '');
+  }
+  const seconds = Math.ceil((w.period - sim.tick % w.period)*DT);
+  box.querySelector('strong').textContent = (w.done ? 'Last attack | Reinforcements' : 'Wave '+(w.index+1)+(w.variant === 'production' ? '' : '/'+w.count))+' in '+seconds+'s';
+  const counts = new Map();
+  for (const item of me.batch) counts.set(item.type,(counts.get(item.type)||0)+item.n);
+  box.querySelector('div').textContent = (w.variant === 'assembly' ? (me.points-me.spent)+' pts left | ' : '') +
+    ([...counts].map(([type,n]) => n+' '+sim.def(G.me,type).name).join(', ') ||
+     (w.variant === 'assembly' ? 'Auto fleet' : 'No ships ready'));
 }

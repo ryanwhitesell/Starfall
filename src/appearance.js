@@ -1,7 +1,7 @@
 // Cosmetic choices never replace simulation definitions or use the simulation RNG.
-function shipShape(id, seed) {
+function shipShape(id, {seed, catalog}) {
   const def = DATA.ships[id];
-  return seed ? customModel(randomDesign(makeRng(seed)), def.radius) : MODELS[def.model];
+  return seed ? customModel(randomDesign(makeRng(seed),catalog !== 2), def.radius) : MODELS[def.model];
 }
 
 function loadShipStyles(players) {
@@ -13,7 +13,7 @@ function loadShipStyles(players) {
       if (style.seed) {
         // Reuse these mesh slots between matches, irrespective of the random seed.
         entry.mesh = 'look_' + p + '_' + id;
-        addShipMesh(entry.mesh, shipShape(id,style.seed), DATA.ships[id].radius);
+        addShipMesh(entry.mesh, shipShape(id,style), DATA.ships[id].radius);
       }
       result[id] = entry;
     }
@@ -64,14 +64,14 @@ function wireAppearance(root,net) {
   };
   ship.onchange = draw;
   paint.onchange = () => change({paint:paint.value});
-  panel.querySelector('#rollShape').onclick = () => change({seed:crypto.getRandomValues(new Uint32Array(1))[0] || 1});
+  panel.querySelector('#rollShape').onclick = () => change({seed:crypto.getRandomValues(new Uint32Array(1))[0] || 1,catalog:2});
   panel.querySelector('#resetShape').onclick = () => change({seed:0});
 }
 
 // Draw an angled view of the actual mesh without replacing the menu battle.
 function previewShip(canvas,slot,id,style) {
   const ctx = canvas.getContext('2d');
-  const data = buildModel(shipShape(id,style.seed),true,DATA.ships[id].radius).data;
+  const data = buildModel(shipShape(id,style),true,DATA.ships[id].radius).data;
   const color = PLAYER_COLORS[slot.color];
   const hull = PAINTS[style.paint]?.[1] || DATA.factions[slot.faction].hull;
   const palette = [hull,color.accent,color.engine,[.035,.045,.065],color.engine,[.055,.16,.25]];

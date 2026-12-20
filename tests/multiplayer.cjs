@@ -132,7 +132,7 @@ for(const mode of ['skirmish','fleet']) test(mode+' seeded replay',()=>{
     for(const sim of sims) sim.step(i===3?[cmd]:[]);
     if(i%30===29) assert.equal(sims[0].hash(),sims[1].hash());
   }
-  assert.equal(sims[0].hash(),mode==='fleet'?195621033:3203656824);
+  assert.equal(sims[0].hash(),mode==='fleet'?152570960:3203656824);
 });
 
 test('thirty simulated minutes keep replay and hash buffers bounded',()=>{
@@ -223,4 +223,112 @@ test('restored guest fleets and cosmetic changes are restricted to the current r
   const standard=createSim(DATA,setup);
   for(let i=0;i<180;i++){ styled.step([]); standard.step([]); }
   assert.equal(styled.hash(),standard.hash());
+});
+
+function waveMatch(variant) {
+  const r = roomWith(variant==='defense'?1:2,'waves');
+  Object.assign(r.d,{variant,count:3,seconds:30,planet:'siege',orbit:'near'});
+  r.start({map:DATA.maps.duel});
+  const setup=r.members[0].ws.messages.at(-1).setup;
+  assert.equal(setup.waves.variant,variant);
+  assert.equal(setup.planet,'siege');
+  assert.equal(setup.orbit,'near');
+  setup.seed=4315;
+  return createSim(DATA,setup);
+}
+function advance(sim,to) {
+  while(sim.tick<to) sim.step([]);
+}
+test('assembly waits, validates roster and points, repeats and respects the final drop',()=>{
+  const sims=[waveMatch('assembly'),waveMatch('assembly')];
+  for(const sim of sims) {
+    const p=sim.players[0], type=p.roster[0];
+    assert.equal(sim.ships.length,0);
+    assert.equal(cleanCommand({kind:'dropZone',x:1},0,sim.base),null);
+    sim.step([{kind:'waveAdd',p:0,type:'nexus'}]);
+    assert.equal(p.queued,0);
+    sim.step(Array(512).fill({kind:'waveAdd',p:0,type}));
+    assert.ok(p.spent<=p.points && p.queued<=100);
+    sim.step([{kind:'waveClear',p:0},{kind:'waveAdd',p:0,type},{kind:'dropZone',p:0,x:-120,z:67}]);
+    advance(sim,899);
+    assert.equal(sim.ships.length,0);
+    assert.equal(sim.winner,-1);
+    sim.step([]);
+    assert.equal(p.queued,0);
+    assert.equal(p.spent,0);
+    assert.ok(sim.ships.some(s=>s.p===0 && s.type===type && Math.abs(s.x+120)<15 && s.jumpTick===900));
+    assert.ok(sim.ships.some(s=>s.p===1));
+    advance(sim,2700);
+    assert.equal(sim.wave.done,true);
+    assert.ok(sim.players.every(p=>p.units<=100));
+    sim.step([{kind:'resign',p:1}]);
+    advance(sim,2710);
+    assert.equal(sim.winner,0);
+  }
+  assert.equal(sims[0].hash(),sims[1].hash());
+});
+test('production holds finished squads, rejects hostile drop zones, builds at owned objectives',()=>{
+  const sim=waveMatch('production'), p=sim.players[0], type=p.roster[0];
+  const node=sim.objectives.at(-1);
+  assert.equal(sim.placement(0,'reactor',50,0).ok,false);
+  node.owner=0;
+  assert.equal(sim.placement(0,'reactor',50,0).ok,true);
+  assert.equal(sim.placement(0,'reactor',0,0).ok,false);
+  const yard=sim.spawn(0,'shipyard',-245,40,0).members[0];
+  p.alloy=p.flux=5000;
+  sim.step([{kind:'produce',p:0,id:yard,unit:type},{kind:'dropZone',p:0,x:300,z:0}]);
+  assert.notEqual(p.drop.x,300);
+  advance(sim,899);
+  assert.equal(p.batch.length,1);
+  assert.ok(p.queued>0);
+  sim.step([]);
+  assert.equal(p.queued,0);
+  assert.ok(sim.ships.some(s=>s.jumpTick===900));
+});
+test('defense spawns attackers without bases and ends after the last group dies',()=>{
+  const sim=waveMatch('defense');
+  assert.ok(sim.players[1].invader);
+  sim.ships.find(s=>s.type==='nexus').hull=1e8; // isolate the final-wave victory check
+  advance(sim,899);
+  assert.equal(sim.winner,-1);
+  assert.ok(sim.ships.every(s=>s.p===0));
+  sim.step([]);
+  assert.ok(sim.ships.some(s=>s.p===1 && s.jumpTick===900));
+  advance(sim,2700);
+  assert.equal(sim.winner,-1);
+  sim.step([{kind:'resign',p:1}]);
+  advance(sim,2710);
+  assert.equal(sim.winner,0);
+});
+
+test('co-op defense joins humans on one team and reserves one spare start',()=>{
+  const r=roomWith(3,'waves');
+  Object.assign(r.d,{variant:'defense',seconds:-1,count:10000,orbit:'bad',planet:'bad'});
+  r.start({map:DATA.maps.maelstrom});
+  const setup=r.members[0].ws.messages.at(-1).setup;
+  assert.deepEqual(setup.waves,{variant:'defense',seconds:60,count:5});
+  assert.equal(setup.planet,'map');
+  assert.equal(setup.orbit,'standard');
+  assert.equal(setup.players.filter(p=>p.control==='ai').length,1);
+  assert.ok(setup.players.slice(0,3).every(p=>p.team===0));
+  const sim=createSim(DATA,setup);
+  sim.step([0,1].map(p=>({kind:'resign',p})));
+  advance(sim,10);
+  assert.equal(sim.winner,-1);
+  sim.step([{kind:'resign',p:2}]);
+  advance(sim,20);
+  assert.equal(sim.winner,1);
+});
+
+test('maximum assembly drop respects every player cap and keeps coordinates finite',()=>{
+  const r=roomWith(8,'waves');
+  Object.assign(r.d,{variant:'assembly',seconds:30,count:3,points:50000,cap:500});
+  r.start({map:DATA.maps.maelstrom});
+  const setup=r.members[0].ws.messages.at(-1).setup;
+  setup.seed=42;
+  const sim=createSim(DATA,setup);
+  advance(sim,930);
+  assert.ok(sim.ships.length>3000);
+  assert.ok(sim.players.every(p=>p.units<=500 && p.queued===0));
+  assert.ok(sim.ships.every(s=>Number.isFinite(s.x+s.z+s.hull)));
 });

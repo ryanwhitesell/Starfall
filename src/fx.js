@@ -156,6 +156,7 @@ function createFx(renderer) {
   }
 
   fx.handle = (events, sim, look) => {
+    let jumpRings = 0;
     for (const e of events) {
       if (e.t === 'fire') {
         if (!seen(e.x, e.z)) continue;
@@ -233,19 +234,10 @@ function createFx(renderer) {
         explode(e.x, e.y, e.z, 2.6, [1.0, 0.2, 0.3], [0, 0]);
         ring(e.x, e.y, e.z, 1, e.radius * 1.4, 0.4, [1.0, 0.3, 0.4], 0.7);
       } else if (e.t === 'warpIn') {
-        const bx = Math.cos(e.heading), bz = Math.sin(e.heading);
-        for (let i = 0; i < 50 * amount; i++) {
-          const d = rand(0, 90), side = rand(-e.radius * 0.5, e.radius * 0.5);
-          fx.particle({ x: e.x - bx * d - bz * side, y: rand(-3, 3), z: e.z - bz * d + bx * side, vx: bx * rand(20, 70), vz: bz * rand(20, 70), size: rand(0.5, 1.6), life: rand(0.25, 0.7), color: [0.6, 0.85, 1.0], k: 3 });
-        }
-        // the last of the light-speed streaks, running on past the ship
-        for (let i = 0; i < 9 * amount; i++) {
-          const side = rand(-e.radius, e.radius);
-          fx.particle({ x: e.x - bz * side, y: rand(-4, 5), z: e.z + bx * side, vx: bx * rand(420, 760), vz: bz * rand(420, 760), drag: 7, size: rand(0.3, 0.8), life: rand(0.25, 0.45), color: [0.6, 0.82, 1.0], k: 3.5, kind: 1 });
-        }
-        ring(e.x, 0, e.z, 2, e.radius * 4, 0.6, [0.55, 0.8, 1.0], 0.8);
-        fx.flash(e.x, 6, e.z, e.radius * 9, [0.7, 0.85, 1.0], 12, 0.7);
-        fx.shake = Math.max(fx.shake, 0.5);
+        if (jumpRings >= 48 || !seen(e.x,e.z)) continue;
+        jumpRings++;
+        ring(e.x, 0, e.z, e.radius * 0.8, e.radius * 2.4, 0.48, [0.34,0.21,0.68], 0.6);
+        fx.shake = Math.max(fx.shake, Math.min(0.42,e.radius*0.025));
       } else if (e.t === 'strike') {
         for (let i = 0; i < 16; i++) {
           const a = rand(0, Math.PI * 2), d = rand(0, 30);
@@ -343,7 +335,7 @@ function createFx(renderer) {
 }
 
 // model matrix = translate * rotY(-yaw) * rotZ(pitch) * rotX(roll) * scale
-function writeInstance(mesh, x, y, z, yaw, pitch, roll, scale, hull, damage, accent, power) {
+function writeInstance(mesh, x, y, z, yaw, pitch, roll, scale, hull, damage, accent, power, jump = 0) {
   if (!mesh) return;
   if ((mesh.count + 1) * INST_FLOATS > mesh.data.length) {
     if (mesh.count >= MAX_INSTANCES) return;
@@ -354,7 +346,7 @@ function writeInstance(mesh, x, y, z, yaw, pitch, roll, scale, hull, damage, acc
   const d = mesh.data, o = mesh.count++ * INST_FLOATS;
   const cy = Math.cos(yaw), sy = Math.sin(yaw);
   const cp = pitch ? Math.cos(pitch) : 1, sp = pitch ? Math.sin(pitch) : 0, cr = roll ? Math.cos(roll) : 1, sr = roll ? Math.sin(roll) : 0;
-  d[o] = cy * cp * scale; d[o + 1] = sp * scale; d[o + 2] = sy * cp * scale; d[o + 3] = 0;
+  d[o] = cy * cp * scale; d[o + 1] = sp * scale; d[o + 2] = sy * cp * scale; d[o + 3] = jump;
   d[o + 4] = (-cy * sp * cr - sy * sr) * scale; d[o + 5] = cp * cr * scale; d[o + 6] = (-sy * sp * cr + cy * sr) * scale; d[o + 7] = 0;
   d[o + 8] = (cy * sp * sr - sy * cr) * scale; d[o + 9] = -cp * sr * scale; d[o + 10] = (sy * sp * sr + cy * cr) * scale; d[o + 11] = 0;
   d[o + 12] = x; d[o + 13] = y; d[o + 14] = z; d[o + 15] = 1;

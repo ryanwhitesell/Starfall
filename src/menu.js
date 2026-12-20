@@ -5,6 +5,7 @@ const screens = {};   // name -> () => html, plus optional wire()
 let currentScreen = null;
 
 function showScreen(name) {
+  activeShipPicker?.close();
   currentScreen = name;
   const root = $('menu');
   root.hidden = !name;
@@ -47,6 +48,7 @@ screens.main = {
     <p class="dim">Command a fleet, build a base and hold the objectives your faction needs.</p>
     <div class="stack">
       <button id="learn">Tutorial<small>${store.get('tutorialDone', false) ? 'Play it again' : 'Start here'}</small></button>
+      <button data-go="waves">Waves<small>Timed reinforcements or co-op defense</small></button>
       <button data-go="skirmish">Skirmish<small>Build a base against the computer</small></button>
       <button data-go="fleet">Fleet battle<small>Two fleets, no building</small></button>
       <button data-go="online">Multiplayer<small>Up to eight players</small></button>
@@ -133,7 +135,7 @@ const BONUSES = [50, 75, 100, 125, 150, 200];
 const draft = (mode) => {
   const saved = store.get(`setup.${mode}`, null);
   const map = saved && allMaps()[saved.map] ? saved.map : 'duel';
-  return { mode, map, cap: saved?.cap || 100, points: saved?.points || 4000, slots: defaultSlots(allMaps()[map], saved?.slots), rules: { ...STANDARD_RULES, ...saved?.rules }, rulesOpen: true };
+  return { ...matchOptions(saved), mode, map, cap: saved?.cap || 100, points: saved?.points || 4000, slots: defaultSlots(allMaps()[map], saved?.slots), rules: { ...STANDARD_RULES, ...saved?.rules }, rulesOpen: true };
 };
 
 function factionCard(id) {
@@ -144,6 +146,8 @@ function factionCard(id) {
 const subOptions = (faction, chosen) => Object.entries(DATA.factions[faction].subs).map(([id, x]) => option(id, x.name, subKey(DATA, faction, chosen))).join('');
 
 function slotRows(d, online) {
+  const points = d.mode === 'fleet' || (d.mode === 'waves' && d.variant === 'assembly');
+  const defense = d.mode === 'waves' && d.variant === 'defense';
   return d.slots.map((s, i) => {
     const controls = online
       ? [['open', 'Open for a player'], ['ai-easy', 'AI Easy'], ['ai-normal', 'AI Normal'], ['ai-hard', 'AI Hard'], ['closed', 'Closed']]
@@ -156,8 +160,8 @@ function slotRows(d, online) {
       <td><select data-slot="${i}" data-field="place" title="Where on the map this player starts">${d.slots.map((_, k) => option(k, `Start ${k + 1}`, s.place ?? i)).join('')}</select></td>
       <td><select data-slot="${i}" data-field="faction">${FACTION_IDS().map((f) => option(f, DATA.factions[f].name, s.faction)).join('')}</select></td>
       <td><select data-slot="${i}" data-field="sub">${subOptions(s.faction, s.sub)}</select></td>
-      <td><select data-slot="${i}" data-field="team">${d.slots.map((_, t) => option(t, `Team ${t + 1}`, s.team)).join('')}</select></td>
-      <td><select data-slot="${i}" data-field="bonus" title="${d.mode === 'fleet' ? 'Handicap: scales this player\'s points' : 'Handicap: scales this player\'s starting resources and income'}">${BONUSES.map((v) => option(v, `${v}% ${d.mode === 'fleet' ? 'points' : 'resources'}`, s.bonus || 100)).join('')}</select></td></tr>`;
+      <td>${defense ? (s.control === "ai" ? "Invaders" : s.control === "open" || s.control === "closed" ? "Spare" : "Defenders") : `<select data-slot="${i}" data-field="team">${d.slots.map((_, t) => option(t, `Team ${t + 1}`, s.team)).join('')}</select>`}</td>
+      <td><select data-slot="${i}" data-field="bonus" title="${points ? 'Handicap: scales this player\'s points' : 'Handicap: scales this player\'s starting resources and income'}">${BONUSES.map((v) => option(v, `${v}% ${points ? 'points' : 'resources'}`, s.bonus || 100)).join('')}</select></td></tr>`;
   }).join('');
 }
 
@@ -165,12 +169,13 @@ function setupForm(d, online) {
   const maps = allMaps();
   return `
     <div class="row">
+      ${matchFields(d)}
       <label>Map <select data-field="map">${sortEntries('pickmaps', Object.entries(maps)).map(([id, m]) => option(id, esc(m.name), d.map)).join('')}</select></label>
       ${sortSelect('pickmaps', 'Order maps by')}
       <label>Unit cap per player <select data-field="cap">${CAPS.map(([v, l]) => option(v, l, d.cap)).join('')}</select></label>
-      ${d.mode === 'fleet' ? `<label>Points per player <select data-field="points">${(POINT_CHOICES.includes(d.points) ? POINT_CHOICES : [...POINT_CHOICES, d.points].sort((a, b) => a - b)).map((v) => option(v, v.toLocaleString('en-US'), d.points)).join('')}</select></label>` : ''}
+      ${d.mode === 'fleet' || (d.mode === 'waves' && d.variant === 'assembly') ? `<label>Points per player <select data-field="points">${(POINT_CHOICES.includes(d.points) ? POINT_CHOICES : [...POINT_CHOICES, d.points].sort((a, b) => a - b)).map((v) => option(v, v.toLocaleString('en-US'), d.points)).join('')}</select></label>` : ''}
     </div>
-    <div class="slotsRow"><table class="slots">${slotRows(d, online)}</table>${startChart(d)}</div>${d.mode === 'fleet' ? '' : rulesForm(d)}`;
+    <div class="slotsRow"><table class="slots">${slotRows(d, online)}</table>${startChart(d)}</div>${d.mode === 'fleet' || (d.mode === 'waves' && d.variant === 'assembly') ? '' : rulesForm(d)}`;
 }
 
 // starting resources, speeds and so on; the details tag keeps its place while the screen redraws
@@ -224,7 +229,9 @@ function wireSetup(root, d, redraw, online) {
       }
     } else if (field === 'cap') d.cap = +el.value;
     else if (field === 'points') d.points = +el.value;
-    else if (field === 'mode') d.mode = el.value === 'fleet' ? 'fleet' : 'skirmish';
+    else if (field === 'mode') d.mode = el.value;
+    else if (['seconds','count'].includes(field)) d[field] = +el.value;
+    else if (['variant','planet','orbit'].includes(field)) d[field] = el.value;
     else if (field === 'tier') d.tier = +el.value;
     redraw();
   });
@@ -331,7 +338,7 @@ function makeSetup(d) {
   const map = allMaps()[d.map];
   const custom = cleanCustom(customContent());
   d.mapName = map.name;
-  return {
+  return configureMatch({
     mode: d.mode === 'fleet' ? 'fleet' : 'war', map: { ...map, starts: map.starts.map((_, i) => map.starts[d.slots[i].place ?? i]) }, cap: d.cap, fleetSize: d.cap,
     seed: (Math.random() * 1e9) | 0, custom, balance: cleanBalance(store.get('balance', null)), tier: d.mode === 'fleet' ? d.tier || 0 : 0,
     ...(d.mode === 'fleet' ? {} : { rules: { ...STANDARD_RULES, ...d.rules, bonus: map.starts.map((_, i) => d.slots[i].bonus || 100) } }),
@@ -340,9 +347,9 @@ function makeSetup(d) {
       const closed = s.control === 'closed' || s.control === 'open';
       const name = s.name || (s.control === 'human' ? 'You' : s.control === 'ai' ? `AI ${PLAYER_COLORS[s.color].name}` : `Player ${i + 1}`);
       const fleet = d.mode === 'fleet' && !closed ? s.fleet : undefined;
-      return { faction: s.faction, sub: subKey(DATA, s.faction, s.sub), team: s.team, color: s.color, level: s.level, control: closed ? 'closed' : s.control, name, ...(d.mode === 'fleet' && { points: slotPoints(d, s) }), ...(fleet && { fleet }) };
+      return { faction: s.faction, sub: subKey(DATA, s.faction, s.sub), team: s.team, color: s.color, level: s.level, control: closed ? 'closed' : s.control, name, ...(['fleet','waves'].includes(d.mode) && { points: slotPoints(d, s) }), ...(fleet && { fleet }) };
     }),
-  };
+  }, d);
 }
 const soloSide = (setup) => new Set(setup.players.filter((p) => p.control !== 'closed').map((p) => p.team)).size < 2;
 
@@ -367,13 +374,14 @@ function setupScreen(mode, title, blurb) {
       if (mode === 'fleet') wireFleetBuilder(root, d, () => showScreen(mode));
       root.querySelector('#go').onclick = () => {
         const setup = makeSetup(d);
-        if (soloSide(setup)) { root.querySelector('#warn').textContent = 'At least two different teams need to take part.'; return; }
-        store.set(`setup.${mode}`, { map: d.map, cap: d.cap, points: d.points, slots: d.slots, tier: d.tier, rules: d.rules });
+        if (soloSide(setup)) { root.querySelector('#warn').textContent = setup.waves?.variant === 'defense' ? 'Choose a larger map or leave a slot for the invading AI.' : 'At least two different teams need to take part.'; return; }
+        store.set(`setup.${mode}`, { ...matchOptions(d), map: d.map, cap: d.cap, points: d.points, slots: d.slots, tier: d.tier, rules: d.rules });
         startMatch(setup);
       };
     },
   };
 }
+screens.waves = setupScreen('waves', 'Waves', 'Choose your drop zone in battle. Finished ships wait for the next countdown.');
 screens.skirmish = setupScreen('skirmish', 'Skirmish', 'Build a base, take objectives and destroy every enemy Command Nexus.');
 screens.fleet = setupScreen('fleet', 'Fleet battle', 'No building: each side spends its points on a fleet, up to the unit cap.');
 
@@ -453,4 +461,17 @@ function togglePause() {
   if (!G.started) return;
   if (currentScreen === 'pause') { showScreen(null); G.paused = false; }
   else { if (!G.net) G.paused = true; showScreen('pause'); }
+}
+
+function matchFields(d) {
+  const select = (field,label,choices) => '<label>'+label+' <select data-field="'+field+'">'+
+    Object.entries(choices).map(([key,name]) => option(key,name,String(d[field]))).join('')+'</select></label>';
+  const numbers = a => Object.fromEntries(a.map(n => [n,n]));
+  return (d.mode === 'waves' ?
+    select('variant','Waves',{production:'Base production',defense:'Co-op defense',assembly:'Fleet assembly'}) +
+    select('seconds','Drop interval (seconds)',numbers([30,60,90,120,180])) +
+    (d.variant === 'production' ? '' : select('count','Drops',numbers([3,5,8,12,20]))) +
+    '<small>'+({production:'Build normally. Ships deploy in batches until victory.',defense:'All humans defend together. Leave at least one slot for invading AI.',assembly:'Buy a fresh fleet each round. Empty orders get an automatic mix. Last team standing wins after the final drop.'})[d.variant]+'</small>' : '') +
+    select('planet','Planet',{map:'Map default',...ENV_NAMES}) +
+    select('orbit','Orbit',{near:'Low',standard:'Standard',far:'Distant'});
 }

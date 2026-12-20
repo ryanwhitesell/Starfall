@@ -13,7 +13,7 @@ struct Frame {
   sunColor: vec4f,   // rgb, quality (0 low .. 2 high)
   planet: vec4f,     // centre, radius
   atmosphere: vec4f, // rgb, thickness
-  ring: vec4f,       // inner, outer (in planet radii), nebula brightness, -
+  ring: vec4f,       // inner, outer (in planet radii), nebula brightness, terrain offset
   moon: vec4f,       // centre, radius
   lights: array<Light, 32>,
 }
@@ -129,7 +129,7 @@ fn stars(d: vec3f, scale: f32, threshold: f32, size: f32) -> vec3f {
 @fragment fn surface(i: FullOut) -> @location(0) vec4f {
   let d = uvDir(i.uv);
   let theme = i32(F.sun.w);
-  let p = d * 2.2 + vec3f(F.sun.w * 3.1);
+  let p = d * 2.2 + vec3f(F.sun.w * 3.1 + F.ring.w);
   if (theme == 1) {
     // gas giant: turbulent latitude bands and a few storms
     let swirl = vec3f(fbm(p * 2.0, 5), fbm(p * 2.0 + 5.0, 5), fbm(p * 2.0 + 9.0, 5)) - 0.47;
@@ -191,7 +191,12 @@ fn stars(d: vec3f, scale: f32, threshold: f32, size: f32) -> vec3f {
   let warp = vec3f(fbm(p * 1.5, 5), fbm(p * 1.5 + 3.0, 5), fbm(p * 1.5 + 6.0, 5));
   var cover = smoothstep(0.47, 0.75, fbm(p * 2.0 + warp * 2.6, 7));
   cover *= 0.6 + 0.4 * smoothstep(0.35, 0.65, fbm(p * 7.0 + warp * 4.0, 5));
-  let towns = smoothstep(0.55, 0.72, fbm(p * 4.0, 4)) * step(0.83, hash3(floor(d * 330.0))) + smoothstep(0.62, 0.75, fbm(p * 14.0, 3)) * 0.25 * smoothstep(0.55, 0.7, fbm(p * 4.0, 4));
+  var towns = smoothstep(0.55, 0.72, fbm(p * 4.0, 4)) * step(0.83, hash3(floor(d * 330.0))) + smoothstep(0.62, 0.75, fbm(p * 14.0, 3)) * 0.25 * smoothstep(0.55, 0.7, fbm(p * 4.0, 4));
+  if (F.sun.w >= 4.0) {
+    let metro = smoothstep(0.48,0.68,fbm(p*5.0,4));
+    let lanes = abs(fract(i.uv * vec2f(260.0,130.0) + warp.xy * 4.0) - 0.5);
+    towns += metro * (0.18 + 0.7 * step(min(lanes.x,lanes.y),0.08) + 0.55 * step(0.75,hash3(floor(d*450.0))));
+  }
   let rough = fbm(d * 9.0, 7);
   return vec4f(cover, towns, rough, 1.0);
 }
@@ -248,7 +253,7 @@ fn ringDensity(r: f32) -> f32 {
     let ndl = dot(n, sun);
     let lit = smoothstep(-0.08, 0.35, ndl) * max(ndl, 0.05);
     var col = surf.rgb * F.sunColor.rgb * lit * 0.55;
-    if (theme == 0) {
+    if (theme == 0 || theme >= 4) {
       let cl = textureSampleLevel(cloudTex, samp, skyUv(spin(n, F.eye.w * 0.003)), 0.0).r;
       let shade = textureSampleLevel(cloudTex, samp, skyUv(spin(normalize(n + sun * 0.012), F.eye.w * 0.003)), 0.0).r;
       col *= 1.0 - shade * 0.55;
@@ -256,7 +261,24 @@ fn ringDensity(r: f32) -> f32 {
       let h = normalize(sun - d);
       col += F.sunColor.rgb * pow(max(dot(n, h), 0.0), 90.0) * surf.a * (1.0 - cl) * step(0.0, ndl) * 0.9;
       col = mix(col, F.sunColor.rgb * lit * 0.62, cl);
-      col += vec3f(1.0, 0.62, 0.24) * textureSampleLevel(cloudTex, samp, uv, 0.0).g * smoothstep(0.08, -0.18, ndl) * (1.0 - cl) * 0.7;
+      let lights = textureSampleLevel(cloudTex, samp, uv, 0.0).g;
+      let landMask = 1.0 - smoothstep(0.035,0.08,surf.a);
+      let visibility = select(0.7,landMask * 1.5,theme >= 4);
+      col += vec3f(1.0,0.62,0.24) * lights * (1.0-smoothstep(-0.18,0.08,ndl)) * (1.0-cl) * visibility;
+      if (theme >= 4) {
+        col += vec3f(0.34,0.48,0.63)*lights*landMask*(1.0-cl)*0.48;
+      }
+      if (theme == 5) {
+        let grid = uv * vec2f(104.0,52.0);
+        let cell = floor(grid);
+        let seed = hash3(vec3f(cell,F.ring.w));
+        let phase = fract(F.eye.w * 0.48 + seed * 17.0);
+        let delta = fract(grid)-vec2f(0.25+0.5*seed,0.25+0.5*fract(seed*71.0));
+        let blast = exp(-dot(delta,delta)*180.0) * exp(-phase*12.0);
+        let trail = delta + vec2f(0.21,-0.12)*(1.0-phase);
+        let bolt = exp(-dot(trail,trail)*2600.0)*step(0.55,phase);
+        col += step(0.64,seed)*landMask*(vec3f(4.0,0.96,0.13)*blast + vec3f(1.2,1.9,3.0)*bolt);
+      }
     }
     if (theme == 2) { col = col * 0.3 + surf.rgb * max(surf.a - 0.5, 0.0) * 0.22; }
     if (theme == 1 && F.ring.y > 0.0) {
@@ -342,9 +364,10 @@ struct VOut {
   @location(0) world: vec3f, @location(1) normal: vec3f, @location(2) local: vec3f,
   @location(3) @interpolate(flat) mat: f32, @location(4) @interpolate(flat) hull: vec4f,
   @location(5) @interpolate(flat) accent: vec4f, @location(6) localN: vec3f,
+  @location(7) @interpolate(flat) jump: f32,
 }
 @vertex fn vs(v: VIn) -> VOut {
-  let model = mat4x4f(v.m0, v.m1, v.m2, v.m3);
+  let model = mat4x4f(vec4f(v.m0.xyz,0.0), v.m1, v.m2, v.m3);
   var o: VOut;
   let w = model * vec4f(v.pos, 1.0);
   o.clip = F.viewProj * w;
@@ -352,6 +375,7 @@ struct VOut {
   o.normal = (model * vec4f(v.normal, 0.0)).xyz;
   o.local = v.pos;
   o.localN = v.normal;
+  o.jump = v.m0.w;
   o.mat = v.mat;
   o.hull = v.hull;
   o.accent = v.accent;
@@ -475,6 +499,11 @@ struct VOut {
     let dir = to / max(dist, 0.001);
     let spec = pow(max(dot(n, normalize(dir + view)), 0.0), 40.0) * 1.6;
     col += (diff * 0.8 + f0 * spec) * light.color.rgb * max(dot(n, dir), 0.0) * fall * fall;
+  }
+  if (i.jump > 0.0) {
+    let grain = fract(52.982 * fract(dot(floor(i.clip.xy),vec2f(0.06711,0.00584))));
+    if (grain < smoothstep(0.62,1.0,i.jump)) { discard; }
+    return vec4f(mix(col+emit,vec3f(0.008,0.004,0.023),smoothstep(0.0,0.62,i.jump)),1.0);
   }
   return vec4f(col + emit, 1.0);
 }

@@ -35,6 +35,14 @@ const server=require('../server.cjs').createServer();
     await b.click('#accept');
     await b.waitForSelector('#pick');
     console.log('joined');
+    if(process.argv.includes('waves')){
+      await a.selectOption('[data-field=mode]','waves');
+      await a.selectOption('[data-field=variant]','assembly');
+      await a.selectOption('[data-field=seconds]','30');
+      await a.selectOption('[data-field=planet]','siege');
+      await a.selectOption('[data-field=orbit]','near');
+      await b.waitForFunction(()=>game.lobby.lobby.planet==='siege' && game.lobby.lobby.orbit==='near');
+    }
     if(process.argv.includes('fleet')){
       await a.selectOption('[data-field=mode]','fleet');
       await b.waitForSelector('[data-presets]',{state:'attached'});
@@ -100,6 +108,17 @@ const server=require('../server.cjs').createServer();
         if (!appearance) throw Error('Missing guest ship appearance');
       }
       console.log(await p.evaluate(()=>[game.G.me,game.sim.time,game.G.net.dead,game.G.setup.mode]));
+    }
+    if(process.argv.includes('waves')){
+      await a.locator('#waves [data-act=waveAdd]').first().click();
+      await b.click('#waves [data-act=warp]');
+      await b.click('#mini');
+      await Promise.all([a,b].map(p=>p.waitForFunction(()=>game.sim.players[0].queued && game.sim.players[1].drop.x!==game.sim.setup.map.starts[1].x)));
+      for (const p of [a,b]) {
+        await p.waitForFunction(()=>game.sim.wave.index && game.sim.ships.some(s=>s.jumpTick===900),null,{timeout:150000});
+        if(await p.evaluate(()=>game.errors.length)) throw Error('WebGPU error');
+      }
+      console.log('Wave orders, marker and shared drop passed');
     }
     connections[0].destroy();
     await a.waitForFunction(()=>document.getElementById('log').textContent.includes('Reconnected.'));

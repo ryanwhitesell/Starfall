@@ -12,7 +12,7 @@ let accumulator = 0, loading = false, resolutionScale = 1;
 
 // ships designed in the builder need their own meshes
 function loadCustomMeshes(custom) {
-  for (const [id, ship] of Object.entries(custom?.ships || {})) addShipMesh(id, customModel(ship.design), ship.radius);
+  for (const [id, ship] of Object.entries(custom?.ships || {})) addShipMesh(id, customModel(ship.design, ship.radius), ship.radius);
 }
 
 async function prepare(setup) {
@@ -26,7 +26,7 @@ async function prepare(setup) {
   accumulator = 0;
   resetHud();
   makeScenery();
-  await G.renderer.setEnvironment(setup.map.env);
+  await G.renderer.setEnvironment(setup.planet && setup.planet !== 'map' ? setup.planet : setup.map.env, setup.orbit, setup.seed);
 }
 
 // a battle that plays itself behind the menu
@@ -181,7 +181,7 @@ $('tutorial').addEventListener('click', (e) => {
   const b = e.target.closest('[data-tut]');
   if (b) { tutorialAction(b.dataset.tut); b.blur(); }
 });
-for (const id of ['side', 'research', 'alert', 'actions', 'top', 'cards']) {
+for (const id of ['waves', 'side', 'research', 'alert', 'actions', 'top', 'cards']) {
   $(id).addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b) return;

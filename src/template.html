@@ -58,6 +58,22 @@ h3 { margin: 10px 0 4px; font: 600 12px var(--head); letter-spacing: .18em; text
 .slider select, .slider input[type=text], .slider input[type=color] { grid-column: 2 / -1; min-width: 0; }
 .slider input[type=color] { height: 30px; padding: 2px; }
 .slider input[type=range] { width: 100%; }
+.slider .shipChoice { grid-column: 2 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; padding: 5px 24px 5px 8px; position: relative; font-size: 13px; }
+.shipChoice::after { content: '▾'; color: var(--cyan); position: absolute; right: 8px; }
+.shipChoice[aria-expanded=true] { border-color: var(--cyan); }
+#shipChoices { position: fixed; z-index: 30; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 4px; background: #0b1321; outline: 1px solid var(--line2); font-size: 13px; }
+#shipChoices [role=option] { cursor: pointer; padding: 7px 9px; border-left: 2px solid transparent; }
+#shipChoices [aria-selected=true] { color: var(--amber); border-left-color: var(--amber); }
+#shipChoices .highlight { background: #20374c; color: var(--cyan); }
+#shipChoices small { display: block; color: var(--dim); }
+.paintChoice::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: middle; background: var(--swatch); border: 1px solid #ffffff45; }
+.shipSlider { display: grid; grid-template-columns: minmax(0, 1fr) 30px; align-items: center; gap: 4px; }
+.shipSlider .slider { grid-template-columns: minmax(78px, 38%) minmax(0, 1fr) 34px; gap: 6px; }
+.shipSlider input[type=range] { min-width: 0; }
+.shipSlider button { display: grid; place-items: center; padding: 0; width: 30px; height: 30px; }
+.shipSlider button[aria-pressed=false] { color: var(--dim); background: transparent; }
+.shipSlider button[aria-pressed=false] path:first-of-type { transform: translateX(4px); }
+.shipSlider:has(button.active) output { color: var(--amber); }
 .slider output { font-size: 12px; color: var(--cyan); font-variant-numeric: tabular-nums; }
 .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; font-size: 12.5px; text-align: left; }
 .sort { display: block; margin: 4px 0; font-size: 12.5px; color: var(--dim); text-align: left; }
@@ -106,6 +122,9 @@ details.fleet td.count button { padding: 1px 0; width: 30px; }
 #top .alloy { color: #ffb457; } #top .flux { color: #c396ff; } #top .data { color: #7fd8ff; } #top .favor { color: #ffe07a; } #top .power { color: #8dffb8; } #top .low { color: var(--red); animation: lowflash 0.9s ease-in-out infinite; } #top .low b { color: var(--red); }
 @keyframes lowflash { 50% { opacity: .35; } }
 #top .units { margin-left: auto; color: var(--dim); } #top .clock { border: 0; }
+#waves { position:fixed; left:10px; top:72px; padding:8px; max-width:min(300px,70vw); max-height:40vh; overflow:auto; font-size:13px; pointer-events:auto }
+#waves button { font-size:12px; padding:5px; margin:2px }
+#waves summary { cursor:pointer; color:var(--amber); padding:5px }
 #status { position: fixed; top: 44px; width: 100%; text-align: center; color: var(--amber); font: 600 15px var(--head); letter-spacing: .08em; pointer-events: none; text-shadow: 0 1px 4px #000; }
 #fps { position: fixed; top: 40px; right: 10px; color: #6f7f9c; font-size: 11px; pointer-events: none; }
 
@@ -114,7 +133,8 @@ details.fleet td.count button { padding: 1px 0; width: 30px; }
 #top.panel { background: rgba(10, 13, 20, var(--barAlpha, .94)); }
 #top.floating { right: auto; width: max-content; max-width: calc(100vw - 8px); border-width: 1px; }
 #bar.panel { background: rgba(10, 13, 20, var(--barAlpha, .94)); }
-#barTools { position: fixed; left: 8px; z-index: 3; display: flex; align-items: center; gap: 6px; padding: 2px 6px; font-size: 11px; color: var(--dim); background: rgba(10, 13, 20, .85); border: 1px solid var(--line); }
+#barTools label { display: inline-flex; align-items: center; gap: 6px; }
+#barTools { max-width: calc(100vw - 16px); box-sizing: border-box; flex-wrap: wrap; position: fixed; left: 8px; z-index: 3; display: flex; align-items: center; gap: 6px; padding: 2px 6px; font-size: 11px; color: var(--dim); background: rgba(10, 13, 20, .85); border: 1px solid var(--line); }
 #barTools input { width: 70px; padding: 0; } #barTools button { padding: 1px 8px; font-size: 11px; }
 #growBar { width: 16px; height: 16px; background: linear-gradient(135deg, transparent 50%, var(--dim) 50%); cursor: default; touch-action: none; }
 body.unlocked #growBar { cursor: ns-resize; background: linear-gradient(135deg, transparent 50%, var(--amber) 50%); }
@@ -226,6 +246,7 @@ button.tier { font-size: 11.5px; background: #10283a; color: var(--ink); border-
 
 <div id="hud" hidden>
   <div id="top" class="panel"><button data-act="menu" title="Menu (Esc)">Menu</button><div id="stats"></div></div>
+  <div id="waves" class="panel" hidden></div>
   <div id="status"></div>
   <div id="fps"></div>
   <div id="help" class="panel"><table>
@@ -254,7 +275,11 @@ button.tier { font-size: 11.5px; background: #10283a; color: var(--ink); border-
     <div id="cards"></div>
     <div id="side"><div id="build"></div></div>
   </div>
-  <div id="barTools" title="Locked windows stay where they are"><span>Transparency</span><input type="range" id="barAlpha" min="0" max="0.85" step="0.05"><span>Top bar size</span><input type="range" id="topScale" min="0.6" max="1.6" step="0.05"><button id="lockBar">Unlock</button><button id="dockBar" hidden>Dock</button><i id="growBar" title="Unlock, then drag up or down to make the windows larger or smaller"></i></div>
+  <div id="barTools" title="Locked windows stay where they are">
+    <label>Transparency<input type="range" id="barAlpha" min="0" max="0.85" step="0.05"></label>
+    <label title="Dim rings around units and structures">Line brightness<input type="range" id="lineBrightness" min="0" max="1" step="0.05"></label>
+    <label>Top bar size<input type="range" id="topScale" min="0.6" max="1.6" step="0.05"></label>
+    <button id="lockBar">Unlock</button><button id="dockBar" hidden>Dock</button><i id="growBar" title="Unlock, then drag up or down to make the windows larger or smaller"></i></div>
   <div class="grip" data-i="0" title="Drag to move"><b></b></div><div class="grip" data-i="1" title="Drag to move"><b></b></div><div class="grip" data-i="2" title="Drag to move"><b></b></div><div class="grip" data-i="3" title="Drag the resource bar"><b></b></div>
   <div id="research" class="panel" hidden></div>
   <button id="alert" data-act="jump" hidden>Under attack: go there</button>

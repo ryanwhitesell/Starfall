@@ -67,12 +67,24 @@ async function createRenderer(canvas, qualityName) {
   let env = ENVIRONMENTS.azure;
   function writeEnvironment() {
     const s = env.sun, l = Math.hypot(...s);
-    frameData.set([s[0] / l, s[1] / l, s[2] / l, env.theme, ...env.sunColor, Q.level, ...env.planet, ...env.atmosphere, ...env.ring, env.sky, 0, ...env.moon], 32);
+    frameData.set([s[0] / l, s[1] / l, s[2] / l, env.theme, ...env.sunColor, Q.level, ...env.planet, ...env.atmosphere, ...env.ring, env.sky, env.offset || 0, ...env.moon], 32);
   }
-  async function setEnvironment(name) {
-    env = ENVIRONMENTS[name] || ENVIRONMENTS.azure;
+  let baked;
+  async function setEnvironment(name, orbit, seed = 0) {
+    const inhabited = name === 'city' || name === 'siege';
+    const base = ENVIRONMENTS[name] || ENVIRONMENTS.azure;
+    const k = orbit === 'near' ? 0.57 : orbit === 'far' ? 1.85 : 1;
+    const [x,y,z,r] = base.planet;
+    env = {...base, planet:[x*k,y*k,z*k,r]};
+    if (inhabited) {
+      env.theme = name === 'city' ? 4 : 5;
+      env.offset = (seed % 997) / 97;
+    }
+    const key = env.theme + '/' + env.offset;
     writeEnvironment();
     device.queue.writeBuffer(frameBuffer, 0, frameData);
+    if (baked === key) return;
+    baked = undefined;
     for (const [key, pipe] of bakes) {
       // one texture per submit keeps weak graphics chips responsive
       const enc = device.createCommandEncoder();
@@ -84,6 +96,7 @@ async function createRenderer(canvas, qualityName) {
       device.queue.submit([enc.finish()]);
       await device.queue.onSubmittedWorkDone();
     }
+    baked = key;
   }
 
   // ---------------- pipelines

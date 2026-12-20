@@ -134,7 +134,7 @@ ROLES = {
     'bomber': dict(size='small', fighter=True, squad=4, hull=100, armor=55, shield=45, regen=2.5, speed=24, turn=1.7, accel=24, radius=2.9, sight=115, alloy=260, flux=30, time=18, at='shipyard'),
     'gunship': dict(size='medium', fighter=False, squad=3, hull=260, armor=150, shield=120, regen=4, speed=20, turn=1.2, accel=16, radius=4.4, sight=110, alloy=330, flux=60, time=22, at='shipyard'),
     'frigate': dict(size='large', fighter=False, squad=1, hull=950, armor=520, shield=460, regen=8, speed=12, turn=0.55, accel=7, radius=9.8, sight=140, alloy=620, flux=220, time=34, at='drydock'),
-    'capital': dict(size='large', fighter=False, squad=1, hull=3300, armor=1900, shield=1700, regen=18, speed=7, turn=0.28, accel=3, radius=22, sight=170, alloy=1700, flux=750, time=75, at='drydock'),
+    'capital': dict(size='large', fighter=False, squad=1, hull=3300, armor=1900, shield=1700, regen=18, speed=7, turn=0.28, accel=3, radius=28, sight=170, alloy=1700, flux=750, time=75, at='drydock'),
     'special': dict(size='large', fighter=False, squad=1, hull=1500, armor=750, shield=900, regen=14, speed=13, turn=0.6, accel=8, radius=12, sight=150, alloy=500, flux=200, time=40, at='drydock', favor=100),
 }
 ROLE_ORDER = ['interceptor', 'bomber', 'gunship', 'frigate', 'capital', 'special']
@@ -294,7 +294,7 @@ def building(name, kind, info, hull, armor, shield, radius, alloy, flux, time, p
 
 
 STRUCTURES = {
-    'nexus': building('Command Nexus', 'nexus', 'Headquarters. Lose your last one and you are out.', 4200, 2600, 1800, 22, 0, 0, 1, 16, 'nexus',
+    'nexus': building('Command Nexus', 'nexus', 'Headquarters. Lose your last one and you are out.', 4200, 2600, 1800, 32, 0, 0, 1, 16, 'nexus',
                       shieldRegen=14, sight=100, buildRange=160, income={'alloy': 3, 'flux': 0.6}),
     'extractor': building('Alloy Extractor', 'resource', 'Mines Alloy. Build on an asteroid field.', 420, 220, 150, 7, 150, 0, 12, -2, 'extractor', extracts='alloy', rate=6),
     'siphon': building('Flux Siphon', 'resource', 'Draws Flux. Build on a nebula cloud.', 420, 220, 150, 7, 200, 0, 14, -2, 'siphon', extracts='flux', rate=2.2),

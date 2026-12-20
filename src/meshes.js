@@ -1222,6 +1222,82 @@ const PARTS = {
 
 // more shapes for the ship builder
 Object.assign(PARTS, {
+  hull_reactor(m) {
+    m.loft([[-2.5,.44,.42],[-1.6,.68,.66],[-.9,.42,.4],[.9,.42,.4],[1.6,.7,.52],[3,.08,.08]],10,0);
+    for (const x of [-.8,0,.8]) {
+      m.torus(x,0,0,1.05,.13,3,24,'x');
+      m.torus(x,0,0,.91,.04,4,24,'x');
+      for (const z of [-.7,.7]) m.box(x,0,z,.14,.16,.7,1);
+    }
+  },
+  hull_carrier(m) {
+    m.armor([[-2.4,1.05,.34,.35],[-1,1.28,.46,.4],[1.4,1.2,.35,.32],[2.6,.85,.18,.22]],0);
+    for (const side of [-1,1]) {
+      m.box(0,.34,side*.9,4.5,.22,.58,3);
+      m.box(0,.46,side*.9,4.35,.025,.055,4);
+      for (let i=0;i<5;i++) m.box(-1.8+i*.8,.46,side*1.09,.32,.03,.08,1);
+    }
+  },
+  hull_fork(m) {
+    m.armor([[-2.35,.63,.48,.35],[-1,1.08,.46,.4],[.7,.55,.22,.26]],3);
+    for (const z of [-.78,.78]) {
+      m.loft([[-1.6,.28,.33],[.1,.48,.45],[2.4,.26,.24],[3.35,.055,.08]],6,0,{cz:z});
+      m.spike([.2,.46,z],[2.85,.14,z],.12,1);
+      m.box(.9,0,z*.48,2.2,.07,.06,4);
+    }
+  },
+  wings_halo(m) {
+    for (const z of [-1.7,1.7]) {
+      m.box(-.45,0,z/2,.5,.2,1.7,3);
+      m.torus(-.45,0,z,1.02,.17,0,28);
+      m.torus(-.45,.08,z,.86,.05,4,28);
+      m.box(-.45,0,z,.45,.38,.45,1);
+    }
+  },
+  wings_feather(m) {
+    for (let i=0;i<5;i++) {
+      const x=.9-i*.43, span=2.95-i*.29;
+      m.blades([[x,.22],[x-.7,span],[x-1.4,span+.12],[x-.5,.22]],.2-i*.08,.12,i===1?1:0,.13);
+    }
+  },
+  wings_outrigger(m) {
+    m.blades([[1.3,.25],[.4,2.3],[-.3,2.3],[.15,.25]],.06,.2,0);
+    m.blades([[-1,.25],[-.3,2.3],[-.8,2.3],[-2,.25]],-.08,.18,3);
+    for (const z of [-2.3,2.3]) {
+      m.loft([[-1.8,.18,.2],[-.6,.26,.26],[1.6,.03,.04]],6,1,{cz:z});
+      m.nozzle(-1.8,0,z,.16,.32);
+    }
+  },
+  prow_shield(m) {
+    m.armor([[1.45,.4,.22,.2],[2.5,1.4,.72,.65],[2.86,1.3,.58,.53],[3.2,.18,.24,.2]],0);
+    m.box(2.62,.65,0,.18,.1,1.9,1);
+    m.box(3.05,0,0,.07,.09,1.38,4);
+  },
+  prow_harpoon(m) {
+    m.spike([1,0,0],[4.35,0,0],.25,3);
+    m.blades([[4.4,0],[3.17,.84],[3.55,.13],[2.7,.01]],0,.22,1);
+  },
+  fins_forked(m) {
+    for (const z of [-.32,.32]) {
+      m.fin([[-2,.1],[-2.8,1.45],[-2.25,1.3],[-.8,.08]],z,.15,0,z);
+      m.fin([[-2.8,1.45],[-2.25,1.3],[-2.5,1.8]],z,.12,1,z);
+    }
+  },
+  fins_sail(m) {
+    m.fin([[-2,.2],[-1.5,1.6],[-.9,1.85],[.6,.22]],0,.16,0);
+    m.fin([[-1.5,1.6],[-.9,1.85],[-.25,1.16]],0,.18,1);
+  },
+  tower_beacon(m) {
+    m.box(-.6,.75,0,.24,1,.25,3);
+    m.torus(-.6,1.36,0,.55,.085,0,20,'x');
+    m.torus(-.6,1.36,0,.42,.04,4,20,'x');
+    m.box(-.6,1.36,0,.18,.18,.18,4);
+  },
+  tower_observatory(m) {
+    m.lathe([[.52,.32],[.38,.78],[.68,.98],[.66,1.12],[.26,1.35]],0,{x:-.55,n:10});
+    m.torus(-.55,1.05,0,.67,.06,5,20);
+    m.spike([-.55,1.3,0],[-.55,1.95,0],.075,1);
+  },
   hull_spindle(m) {
     m.loft([[-2.4, 0.12, 0.12], [-1.4, 0.55, 0.55], [0.2, 0.3, 0.3], [1.6, 0.42, 0.42], [3.4, 0.02, 0.02]], 8, 0);
     m.torus(0.4, 0, 0, 0.6, 0.08, 3, 16, 'x');
@@ -1316,7 +1392,15 @@ const KITS = {
 function buildModel(fn, detail, radius = 4) {
   const m = builder(detail, radius * 0.16);
   fn(m);
-  return { data: m.done(), engines: m.engines };
+  const data = m.done();
+  // Authored hulls use model space. Procedural designs already use the unit radius.
+  const capital = fn === MODELS.dawnbringer || fn === MODELS.throne || fn === MODELS.leviathan;
+  const k = capital ? 28/22 : fn === MODELS.lancer ? 0.88 : 1;
+  if (k !== 1) {
+    for (let i=0;i<data.length;i+=7) { data[i]*=k; data[i+1]*=k; data[i+2]*=k; }
+    for (const engine of m.engines) for (let i=0;i<4;i++) engine[i]*=k;
+  }
+  return { data, engines: m.engines };
 }
 
 // lumpy rock, radius 1
