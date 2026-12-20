@@ -1,0 +1,202 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {readFileSync} = require('node:fs');
+const {WebSocket} = require('ws');
+const {createServer, Room} = require('../server.cjs');
+const {BUILD,PROTOCOL,DATA,cleanCommand} = require('../dist/rules.cjs');
+
+function draft(map='duel',mode='skirmish') {
+  return {mode,map,cap:100,points:4000,slots:DATA.maps[map].starts.map((_,i)=>({
+    faction:Object.keys(DATA.factions)[i%3],color:i,place:i,team:i,control:i?'open':'human'
+  }))};
+}
+function fake() {
+  return {readyState:1,messages:[],send(raw){this.messages.push(JSON.parse(raw));},close(){this.readyState=3;}};
+}
+function roomWith(count,mode='skirmish') {
+  const r=new Room('test',true);
+  const lobby=draft(count>2?'maelstrom':'duel',mode);
+  r.join(fake(),{creator:r.creator,lobby});
+  for(let i=1;i<count;i++) r.join(fake(),{name:'Guest '+i});
+  return r;
+}
+
+test('private invites, listings, build checks and last slot over real sockets',{timeout:8000},async t=>{
+  const server=createServer();
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const origin='http://127.0.0.1:'+server.address().port;
+  const api=origin+'/api/rooms';
+  const sockets=[];
+  t.after(()=>{for(const ws of sockets)ws.terminate();server.close();});
+  const list=()=>fetch(api).then(r=>r.json());
+  const create=listed=>fetch(api,{method:'POST',headers:{origin},body:JSON.stringify({listed,name:'Room'})}).then(r=>r.json());
+  function connect(data){
+    return new Promise((resolve,reject)=>{
+      const ws=new WebSocket(origin.replace('http','ws')+'/ws',{origin});
+      sockets.push(ws);
+      ws.on('error',reject);
+      ws.on('open',()=>ws.send(JSON.stringify({t:'hello',version:BUILD,protocol:PROTOCOL,...data})));
+      ws.on('message',raw=>{
+        const m=JSON.parse(raw);
+        if (['refuse','lobby'].includes(m.t)) resolve(m);
+      });
+    });
+  }
+  assert.equal((await fetch(origin)).status,200);
+  assert.equal((await fetch(origin+'/rules.cjs')).status,404);
+  assert.equal((await fetch(api,{method:'POST'})).status,403);
+  const a=await create(false);
+  assert.equal((await connect({...a,lobby:draft()})).you,0);
+  assert.deepEqual(await list(),[]);
+  assert.equal((await connect({id:a.id})).t,'refuse');
+  assert.equal((await connect({...a,version:'old'})).t,'refuse');
+  assert.equal((await connect({id:a.id,secret:a.secret})).you,1);
+  const b=await create(true);
+  await connect({...b,lobby:draft()});
+  assert.deepEqual((await list()).map(r=>r.id),[b.id]);
+  const result=await Promise.all([connect({id:b.id}),connect({id:b.id})]);
+  assert.deepEqual(result.map(m=>m.t).sort(),['lobby','refuse']);
+  assert.deepEqual(await list(),[]);
+});
+
+test('creator transfer, restricted settings and valid fleet choices',()=>{
+  const r=roomWith(3,'fleet');
+  const [a,b,c]=r.members;
+  r.message(b,{t:'start',revision:r.revision});
+  assert.ok(!r.running);
+  const ship=DATA.factions.dominion.units[0];
+  r.message(b,{t:'fleet',fleet:{[ship]:501,invalid:1}});
+  assert.deepEqual(r.d.slots[1].fleet,{});
+  r.message(b,{t:'fleet',fleet:{[ship]:2}});
+  r.remove(a);
+  assert.equal(b.slot,0);
+  assert.equal(r.d.slots[0].fleet[ship],2);
+  assert.equal(c.slot,2);
+  assert.equal(r.d.slots[1].control,'open');
+});
+
+test('eight players, readiness, slot binding, backpressure, resume and departure',()=>{
+  const r=roomWith(8);
+  const [a,b,...others]=r.members;
+  const now=Date.now();
+  r.start({map:DATA.maps.maelstrom});
+  for(const p of others) r.message(p,{t:'ready'});
+  r.message(a,{t:'ready'});
+  r.tick(now);
+  assert.equal(r.turn,0);
+  r.message(b,{t:'ready'});
+  r.message(b,{t:'cmd',cmd:{kind:'repair',p:0,ids:[1],on:false}});
+  for(let i=0;i<40;i++) r.tick(now+i*100);
+  assert.equal(r.turn,25);
+  assert.equal(r.history.get(0).cmds[0].p,1);
+  assert.equal(r.history.get(0).cmds[0].on,false);
+  r.message(b,{t:'ack',turn:100});
+  assert.equal(b.ack,-1);
+  b.ws=null;
+  const ws=fake();
+  r.join(ws,{resume:b.resume,next:20});
+  assert.deepEqual(ws.messages.slice(1).map(m=>m.n),[20,21,22,23,24]);
+  a.ws=null;
+  a.until=now+30000;
+  for(const p of [b,...others]) r.message(p,{t:'ack',turn:24});
+  r.tick(now+30001);
+  assert.equal(r.members.length,7);
+  assert.deepEqual(r.history.get(25).cmds,[{kind:'depart',p:0}]);
+  r.message(b,{t:'ack',turn:25});
+  assert.equal(b.ack,25);
+});
+
+test('desync stops the match and malformed commands are dropped',()=>{
+  assert.equal(cleanCommand({kind:'move',ids:[1]},0,{}),null);
+  const r=roomWith(2);
+  r.start({map:DATA.maps.duel});
+  for(const p of r.members) r.message(p,{t:'ready'});
+  r.tick(Date.now());
+  for(const p of r.members) r.message(p,{t:'ack',turn:0,hash:p.slot});
+  assert.ok(r.closed);
+});
+
+const code=['dmath','tech','ai','sim','powers'].map(f=>readFileSync('src/'+f+'.js','utf8')).join('\n');
+const createSim=new Function('DATA',code+'\nreturn createSim')(DATA);
+for(const mode of ['skirmish','fleet']) test(mode+' seeded replay',()=>{
+  const r=roomWith(2,mode);
+  r.start({map:DATA.maps.duel});
+  const setup=r.members[0].ws.messages.at(-1).setup;
+  setup.seed=4315;
+  setup.fleetSize=100;
+  const sims=[0,1].map(()=>createSim(DATA,structuredClone(setup)));
+  const ids=sims[0].ships.filter(s=>s.p===0&&!s.def.structure).map(s=>s.id);
+  assert.ok(ids.length);
+  const cmd=cleanCommand({kind:'move',x:0,z:0,ids},0,{});
+  for(let i=0;i<180;i++){
+    for(const sim of sims) sim.step(i===3?[cmd]:[]);
+    if(i%30===29) assert.equal(sims[0].hash(),sims[1].hash());
+  }
+  assert.equal(sims[0].hash(),mode==='fleet'?195621033:3203656824);
+});
+
+test('thirty simulated minutes keep replay and hash buffers bounded',()=>{
+  const r=roomWith(8);
+  r.start({map:DATA.maps.maelstrom});
+  for(const p of r.members){
+    r.message(p,{t:'ready'});
+    p.ws.send=()=>{};
+  }
+  const start=Date.now();
+  for(let i=0;i<18000;i++){
+    r.tick(start+i*100);
+    if(i%5===0) for(const p of r.members) r.message(p,{t:'ack',turn:i,hash:i});
+  }
+  assert.equal(r.turn,18000);
+  assert.equal(r.history.size,600);
+  assert.equal(r.hashes.size,20);
+});
+
+test('a missing ready expires without holding the other players',()=>{
+  const r=roomWith(3);
+  r.start({map:DATA.maps.maelstrom});
+  for(const p of r.members.slice(1)) r.message(p,{t:'ready'});
+  r.tick(r.since+60001);
+  assert.equal(r.members.length,2);
+  assert.equal(r.turn,1);
+});
+
+test('AI setup, slot remapping and stale owner changes',()=>{
+  const r=roomWith(2);
+  const [host,guest]=r.members;
+  const larger=draft('maelstrom');
+  larger.slots[7]= {...r.d.slots[1],color:7,place:7};
+  larger.slots[2].control='ai';
+  const revision=r.revision;
+  r.message(host,{t:'settings',revision,lobby:larger});
+  assert.equal(guest.slot,7);
+  r.message(host,{t:'start',revision,setup:{map:DATA.maps.maelstrom}});
+  assert.ok(!r.running);
+  r.message(host,{t:'start',revision:r.revision,setup:{map:DATA.maps.maelstrom}});
+  assert.equal(guest.ws.messages.at(-1).setup.players[2].control,'ai');
+});
+
+test('TLS proxy accepts configured browser origins on HTTP and WebSocket routes',async t=>{
+  const old=process.env.ORIGIN;
+  let server;
+  try {
+    process.env.ORIGIN='https://play.example.org, http://localhost:3000';
+    server=createServer();
+  } finally {
+    if (old===undefined) delete process.env.ORIGIN;
+    else process.env.ORIGIN=old;
+  }
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(()=>server.close());
+  const address='127.0.0.1:'+server.address().port;
+  for(const [origin,allowed] of [['https://play.example.org',true],['http://localhost:3000',true],['https://play.example.org.invalid',false]]) {
+    const response=await fetch('http://'+address+'/api/rooms',{method:'POST',headers:{origin},body:'{}'});
+    assert.equal(response.status,allowed?201:403);
+    const accepted=await new Promise(resolve=>{
+      const ws=new WebSocket('ws://'+address+'/ws',{origin,handshakeTimeout:3000});
+      ws.on('open',()=>{ws.close();resolve(true);});
+      ws.on('error',()=>resolve(false));
+    });
+    assert.equal(accepted,allowed);
+  }
+});

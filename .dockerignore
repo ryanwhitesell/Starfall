@@ -1,0 +1,9 @@
+*
+!build.py
+!package*.json
+!server.cjs
+!admin.cjs
+!src/
+!src/**
+!data/
+!data/**

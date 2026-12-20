@@ -812,11 +812,20 @@ screens.conquest = {
       <label>Sub-faction <select id="mySub">${subOptions(g.faction, g.sub)}</select></label>
       <label>Galaxy <select id="which">${sortEntries('galaxies', Object.entries(galaxies())).map(([id, v]) => option(id, esc(v.name), g.id)).join('')}</select></label>
       ${sortSelect('galaxies', 'Order galaxies by')}
-      <button id="reset">Start over</button><button data-go="main">Back</button></div>`;
+      <button id="reset">Start over</button><button data-go="main">Back</button></div>
+      <p class="dim">Campaign save. Import replaces your current campaign.</p>${shareBox}`;
   },
   wire(root) {
     const g = campaign(), canvas = root.querySelector('#galaxyCanvas');
     const redraw = () => showScreen('conquest');
+    wireShare(root, campaign, (raw) => {
+      const save = cleanGalaxy(raw);
+      if (!save.systems.length || !save.systems.some(s => s.owner === 'player')) throw Error('Invalid campaign');
+      if (!confirm('Replace the current campaign with this save?')) return;
+      if (!store.set('campaign', save)) throw Error('Unable to save');
+      galaxyPick = 0;
+      redraw();
+    });
     drawGalaxy(canvas, g, galaxyPick, reachableSystems(g));
     canvas.onpointerdown = (e) => { const hit = galaxyHit(e, canvas, g); if (hit.index >= 0) { galaxyPick = hit.index; redraw(); } };
     root.querySelector('#attack').onclick = () => { if (reachableSystems(g).has(galaxyPick)) invade(g, galaxyPick); };

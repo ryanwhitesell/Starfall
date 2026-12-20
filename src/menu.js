@@ -53,8 +53,9 @@ screens.main = {
       <button data-go="conquest">Galaxy conquest<small>Take the sector system by system</small></button>
       <button data-go="editors">Editors<small>Ships, weapons, maps and galaxies</small></button>
       <button data-go="settings">Settings<small>Graphics, sound and balance</small></button>
+      <button data-go="admin">Server admin<small>Network settings, updates and restart</small></button>
     </div>
-    <p class="dim">Works offline. Only online multiplayer uses a connection.</p>`,
+    <p class="dim">Solo games run locally after loading.</p>`,
   wire(root) { root.querySelector('#learn').onclick = () => startMatch(tutorialSetup()); },
 };
 
@@ -216,7 +217,7 @@ function wireSetup(root, d, redraw, online) {
       for (const guest of guests.filter((g) => g.at >= map.starts.length)) {
         const at = d.slots.findIndex((s, i) => i && s.control !== 'net');
         Object.assign(d.slots[at], { control: 'net', name: guest.name, faction: guest.faction, sub: guest.sub });
-        for (const peer of lobby.peers) if (peer.slot === guest.at) peer.slot = at;
+        d.slots[at].member = guest.member;
       }
     } else if (field === 'cap') d.cap = +el.value;
     else if (field === 'points') d.points = +el.value;
@@ -395,8 +396,8 @@ screens.settings = {
     <div class="row"><label><input type="checkbox" id="showFps" ${store.get('fps', true) ? 'checked' : ''}> Show frame rate and unit count</label></div>
     <p class="dim">Changing graphics reloads the game.</p>
     <div class="row"><label>Balance file <input type="file" id="balanceFile" accept=".json,application/json"></label>
-      <button id="balanceClear" ${store.get('balance', null) ? '' : 'disabled'}>Remove</button></div>
-    <p class="dim" id="balanceNote">${store.get('balance', null) ? 'A balance file is active in new matches. In online games the host’s file is used.' : 'No balance file: standard values. Make one with starfall-designer.html.'}</p>
+      <a href="/starfall-designer.html" target="_blank" rel="noopener">Open designer</a> <button id="balanceClear" ${store.get('balance', null) ? '' : 'disabled'}>Remove</button></div>
+    <p class="dim" id="balanceNote">${store.get('balance', null) ? 'A balance file is active in new matches. In online games the host’s file is used.' : 'No balance file loaded. Standard values are active.'}</p>
     <button data-go="main">Back</button>`,
   wire(root) {
     root.querySelector('#quality').onchange = (e) => { store.set('quality', e.target.value); location.reload(); };

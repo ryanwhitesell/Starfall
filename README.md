@@ -1,13 +1,13 @@
 # Starfall Reach
 
-A space RTS in one file. Double-click `starfall.html` to play. It needs a browser with WebGPU (current Chrome, Edge or Safari) and no server or internet; only online multiplayer uses a connection.
+A browser-based space RTS. Visit the game site in a WebGPU-capable browser. Solo modes and editors run locally after the page loads. Multiplayer uses the site's session service.
 
 ## Play
 
 - **Tutorial:** twelve steps, from moving the camera to destroying a base.
 - **Skirmish:** build a base, hold objectives and destroy every enemy Command Nexus. 2 to 8 sides, computer or closed, with teams. Unit cap 100 (standard) to 500 per player.
 - **Fleet battle:** no building; every side spends a points budget (1,000 to 20,000, with a handicap per player) on squads of ships, within the unit cap. A squad costs about a fifth of its Alloy, Flux and Favor price. A side that chooses nothing gets a standard mix. Also playable online: the host switches the game type, and each player picks their own ships in the lobby.
-- **Online multiplayer:** up to 8 players with chat, through the relay in `tools/relay.py` (see below).
+- **Online multiplayer:** up to 8 players with chat, private invitations and public lobbies.
 - **Galaxy conquest:** win battles to take a galaxy system by system.
 - **Editors:** weapon creator, ship builder, map editor, galaxy editor.
 
@@ -43,33 +43,19 @@ The Warden, Cantor, Magpie, Mender and Lancer need the Capital Drydock; the othe
 
 ## Tech tree and balance editor
 
-Open `starfall-designer.html`. The first tab shows, for each faction and sub-faction, what every building, ship and technology needs and what it leads to. The second tab charts unit stats and lets you change them as percentages, for everything, one faction or one unit.
+Open **Settings → Open designer**. The first tab shows, for each faction and sub-faction, what every building, ship and technology needs and what it leads to. The second tab charts unit stats and lets you change them as percentages, for everything, one faction or one unit.
 
 Use **Download balance.json** to save your changes. Load the file under **Settings → Balance file**. In online games the host's file applies to everyone. The tutorial always uses standard values.
 
 ## Online multiplayer
 
-A web page cannot accept connections, so players go through a small relay (`tools/relay.py`, Python 3, no extra packages).
+Choose **Multiplayer**, enter your name, and select **Create game**. Games are unlisted by default. Use **Copy invite link** to share a private game or select **List publicly** before creating a room. Guests open the link, enter a name and select **Join invited match**, or choose **Join** beside a public game.
 
-**Start the relay:** on Windows, double-click **`Start the relay.bat`**. It shows the addresses friends can join with and keeps the relay running until you close its window.
+The creator selects Skirmish or Fleet Battle, map, teams and rules. Set unused slots to AI or leave them open. Players choose their own faction and fleet. Start when everyone has joined. Ownership transfers if the creator leaves the lobby. An active match continues independently of the creator.
 
-**With friends, by IP address.** The host runs the relay on their computer (the shortcut above, or the command below) and opens `starfall.html`:
+Keep the tab open. A brief interruption can reconnect for up to 30 seconds using the existing game state. Refreshing loses that state. After departure, the player's units receive no more orders. If the game versions differ, refresh before joining.
 
-```
-python tools/relay.py
-```
-
-Then choose Online multiplayer, then Host a match. Friends open their own `starfall.html`, choose Online multiplayer, type the host's IP address and press Join. Over the internet the host forwards TCP port 7777. Only a browser on the relay's own computer may host.
-
-**As a website.** Serve the game and let anyone host or join from a list of open matches:
-
-```
-python tools/relay.py --web starfall.html
-```
-
-Put it behind a proxy that adds HTTPS if it is reachable from the internet. Options: `--port` (default 7777) and `--bind` (default all addresses).
-
-Everyone must run the same build of the game. The host chooses Skirmish or Fleet battle; in a fleet battle each player picks their own ships in the lobby.
+Saves are browser- and site-specific. Use the editors' text export and import tools to move designs, maps and galaxies from the old file version. Galaxy conquest now offers campaign export and import. An older version without campaign export cannot transfer that progress automatically. Import balance files in Settings.
 
 ## Ship and weapon editors
 
@@ -77,11 +63,49 @@ The ship builder has ten hulls, nine wing sets, bolt-on prows and fins, spines a
 
 The weapon creator can set a firing arc and burst rhythm, specialise a gun against fighters, capital ships or structures, and add jamming, shield drain or shots that pass through targets.
 
-## Building and sharing
+## Local development
 
-Run `python build.py` from the project root to rebuild `starfall.html` and `starfall-designer.html`. Share the game by sending `starfall.html`. The designer is optional.
+Install Node.js 24 with npm and Python 3.12+ on the development machine. From the project root run
 
-Edit the game in `src/`. Ship and base models are generated in the browser from `src/meshes.js` and `src/structures.js`. To change the built-in game data, edit `tools/make_data.py`, run `python tools/make_data.py`, then rebuild the HTML files.
+```sh
+npm ci
+python build.py
+npm test
+npm start
+```
+
+Visit [localhost](http://localhost:3000/) in two browser windows. Rebuild and restart after source or data changes. Python only runs at build time. The server serves the game and designer from `dist/` and keeps the generated server rules private. To regenerate game data edit `tools/make_data.py`, run it and rebuild.
+
+For optional browser checks with Chrome installed, run `npm install --no-save --package-lock=false playwright-core@1.66.1`, then `node tools/smoke.cjs`, `node tools/smoke.cjs fleet` and `node tools/admin-smoke.cjs`. They launch temporary headless Chrome profiles with software WebGPU.
+
+## Server admin
+
+Open **Server admin** from the main menu over HTTPS or localhost. Settings are saved in the git-ignored `server.yaml` beside the server. Set `STARFALL_CONFIG` to choose another file. On first launch the server imports `HOST`, `PORT` and `ORIGIN` from the environment or legacy `.env.starfall`. The first origin becomes the external address and the others become aliases. After that, edit the YAML or use the menu.
+
+On a fresh installation set `STARFALL_ADMIN_PASSWORD` for the first launch to enable administration. Only a salted password hash goes into YAML. To reset it, stop the service, back up the YAML, and initialize a fresh configuration with the new password and desired network settings. Protect the YAML file and restrict admin access at the proxy. The admin session stays in memory for up to ten minutes.
+
+- **Save settings** writes the bind IP, port and external address for the next start. Use `0.0.0.0` for all IPv4 interfaces. A bare public hostname defaults to HTTPS. The external origin is allowed for room creation and WebSocket upgrades and supplies the base URL for invite links. Add other permitted origins to the YAML `aliases` list.
+- **Restart** saves the settings, closes every room and relaunches the game under its Node supervisor. Update your proxy upstream if the listener changes. For recovery, edit the YAML on the server and start Node again.
+- **Update and restart** runs `git pull --ff-only`, builds with Python, checks module loading and then restarts. Use a trusted upstream and a checkout with noninteractive Git access. Conflicts or build errors stop the restart. A successful pull may have changed files on disk even if the build fails. Install new dependencies separately when needed. The runtime Docker image has no Git checkout or Python, so deploy a new image for container updates.
+
+Player names, faction, sub-faction, available color, match title, listing preference and host rules are remembered per browser origin. Room secrets and admin credentials are excluded from player storage.
+
+## Deploying the website
+
+For a PC behind a TLS proxy, set the external address to the public HTTPS origin even when the proxy forwards to HTTP.
+
+Build the Dockerfile and run one long-lived instance. Set `ORIGIN` to the exact public HTTPS origin without a trailing slash. Example for a reverse proxy on the same host
+
+```sh
+docker build -t starfall:release .
+docker run --name starfall -v starfall-config:/config -p 127.0.0.1:3000:3000 -e STARFALL_ADMIN_PASSWORD -e ORIGIN=https://play.example.org starfall:release
+```
+
+Replace the example origin with your domain. Route the whole site including WebSocket upgrades at `/ws` to port 3000. Terminate TLS at the proxy, use a socket timeout longer than the 10-second heartbeat, and limit request rates at the edge. The container accepts `PORT` and binds to all interfaces inside the container. Direct Node runs default to loopback and HTTP for development. Use HTTPS for remote WebGPU players. Static hosting alone cannot run the match service.
+
+Check `/health` for the build ID, live rooms, disconnects, stalls, desyncs and peak tick delay. Rooms live in process memory. Avoid autoscaling, sleep and automatic restarts during matches. On Linux send `SIGUSR2` to stop new admissions and drain rooms before swapping images. Keep the previous image and environment available for rollback. Restarting drops active rooms. CI builds and tests the app without publishing it.
+
+The server assigns players, freezes settings and sequences commands. Browsers simulate the world and compare hashes. This supports casual play and does not enforce competitive anti-cheat. Before public rollout, test on separate networks, verify long games on real devices, and size the service for expected load.
 
 ## Fleet battle customisation
 
@@ -95,13 +119,6 @@ Effects and music are generated while you play, so there are no audio files. Vol
 
 Mouse and keyboard controls are listed in the game (`/` shows them). On a touchscreen: tap to select, tap the ground to move, tap an enemy to attack, drag to pan, pinch to zoom and twist to rotate. **Box select** drags a selection box.
 
-## Online play
-
-Online matches support up to eight players with chat. Everyone needs the same build. Multiplayer requires a compatible Starfall WebSocket relay, which is separate from the HTML files.
-
-- On a site with a relay and match list, choose **Online multiplayer** to host or join a listed match.
-- When opening the file locally, the host needs a relay running on the same computer on TCP port 7777. Friends choose **Join** and enter the host’s IP address.
-
 ## Tablets
 
-Graphics start on Low or Medium on touch devices and can be changed in Settings. Playing needs the file to be opened by a browser with WebGPU. Android Chrome can open some local files; iPads cannot run a local HTML file easily, so there the file needs to be put on any static web host.
+Open the HTTPS site in a WebGPU-capable browser. Graphics start on Low or Medium on touch devices and can be changed in Settings.

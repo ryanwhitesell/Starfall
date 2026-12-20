@@ -3,3 +3,9 @@ releases/
 starfall-save/
 *.exe
 __pycache__/
+
+dist/
+node_modules/
+.env.starfall
+server.yaml
+server.yaml.*

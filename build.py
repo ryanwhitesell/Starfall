@@ -1,4 +1,4 @@
-# Bundles data/*.json and src/*.js into the single self-contained starfall.html.
+# Bundles data/*.json and src/*.js into the hosted game.
 # Run:  python build.py
 import hashlib
 import json
@@ -7,7 +7,7 @@ import pathlib
 here = pathlib.Path(__file__).parent
 # concatenation order matters
 FILES = ['dmath.js', 'state.js', 'tech.js', 'ai.js', 'sim.js', 'powers.js', 'meshes.js', 'structures.js', 'shaders.js', 'render.js', 'fx.js', 'sound.js',
-         'scene.js', 'hud.js', 'input.js', 'menu.js', 'net.js', 'editors.js', 'tutorial.js', 'main.js']
+         'scene.js', 'hud.js', 'input.js', 'menu.js', 'admin.js', 'protocol.js', 'net.js', 'editors.js', 'tutorial.js', 'main.js']
 
 data = {p.stem: json.loads(p.read_text(encoding='utf8')) for p in sorted((here / 'data').glob('*.json'))}
 
@@ -29,18 +29,23 @@ for map_id, m in data['maps'].items():
 code = '\n'.join((here / 'src' / f).read_text(encoding='utf8') for f in FILES)
 js = 'const DATA = ' + json.dumps(data, separators=(',', ':')) + ';\n'
 # online players must run the same game: this stamp changes whenever the code does
-js += f"const BUILD = '{hashlib.sha256(code.encode()).hexdigest()[:12]}';\n"
+js += f"const BUILD = '{hashlib.sha256((code + js).encode()).hexdigest()[:12]}';\n"
+out = here / 'dist'
+out.mkdir(exist_ok=True)
+# Use the same data, version and validators on the match server.
+server = js + '\n'.join((here / 'src' / f).read_text(encoding='utf8') for f in ['tech.js', 'protocol.js'])
+(out / 'rules.cjs').write_text(server + '\nmodule.exports={DATA,BUILD,PROTOCOL,cleanCommand,cleanName,cleanText,subKey,rosterOf};', encoding='utf8')
 js += code
 # everything runs inside one async function; startup errors are shown on screen
 wrapped = ("(async()=>{\n" + js + "\n})().catch(e=>{console.error(e);document.getElementById('loading').hidden=true;"
            "document.getElementById('error').textContent='Failed to start: '+e.message});")
 html = (here / 'src' / 'template.html').read_text(encoding='utf8').replace('/*SCRIPT*/', wrapped)
-(here / 'starfall.html').write_text(html, encoding='utf8')
-print(f'starfall.html: {len(html.encode()) / 1024:.1f} kB')
+(out / 'index.html').write_text(html, encoding='utf8')
+print(f'index.html: {len(html.encode()) / 1024:.1f} kB')
 
 # the designer page: tech tree and balance editor, using the game's own stat rules
 tool = 'const DATA = ' + json.dumps(data, separators=(',', ':')) + ';\n'
 tool += '\n'.join((here / 'src' / f).read_text(encoding='utf8') for f in ['tech.js', 'designer.js'])
 page = (here / 'src' / 'designer.html').read_text(encoding='utf8').replace('/*SCRIPT*/', '(()=>{\n' + tool + '\n})();')
-(here / 'starfall-designer.html').write_text(page, encoding='utf8')
+(out / 'starfall-designer.html').write_text(page, encoding='utf8')
 print(f'starfall-designer.html: {len(page.encode()) / 1024:.1f} kB')

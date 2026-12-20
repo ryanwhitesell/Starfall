@@ -201,7 +201,7 @@ $('watch').onclick = () => { $('end').hidden = true; };
 
 await menuBattle();
 $('boot').hidden = true;
-showScreen('main');
+showScreen(location.hash.startsWith('#join=') ? 'online' : 'main');
 requestAnimationFrame(frame);
 
 // hook for testing from the browser console

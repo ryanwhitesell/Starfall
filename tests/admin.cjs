@@ -1,0 +1,101 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const net = require('node:net');
+const {spawn,execFileSync} = require('node:child_process');
+const {setTimeout:pause} = require('node:timers/promises');
+const {validate,load} = require('../admin.cjs');
+
+test('external host normalization and invalid listener settings',()=>{
+  const base={host:'::1',port:3000};
+  assert.equal(validate({...base,external:'game.example.org:8443'}).external,'https://game.example.org:8443');
+  for (const bad of [{port:0},{port:65536},{host:'*'},{external:'https://name:pass@example.com'},{external:'https://example.com/x'}])
+    assert.throws(()=>validate({...base,...bad}));
+});
+
+async function freePort() {
+  const probe=net.createServer();
+  await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));
+  const port=probe.address().port;
+  await new Promise(resolve=>probe.close(resolve));
+  return port;
+}
+
+test('authenticated save, process restart, local Git update and rebuild',{timeout:60000},async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'starfall-admin-'));
+  const upstream=path.join(dir,'upstream'), work=path.join(dir,'work');
+  const root=path.resolve(__dirname,'..');
+  let proc;
+  t.after(async()=>{
+    if (proc && proc.exitCode===null && !proc.signalCode) {
+      proc.kill();
+      await new Promise(resolve=>proc.once('exit',resolve));
+    }
+    fs.rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:200});
+  });
+  fs.mkdirSync(upstream);
+  for(const name of ['server.cjs','admin.cjs','src','build.py','data'])
+    fs.cpSync(path.join(root,name),path.join(upstream,name),{recursive:true});
+  const git=(...args)=>execFileSync('git',['-c','user.name=Test','-c','user.email=test@example.org','-c','commit.gpgsign=false','-c','core.autocrlf=false',...args],{cwd:upstream,stdio:'pipe'});
+  git('init','-q');
+  git('add','.');
+  git('commit','-qm','initial');
+  git('clone','-q',upstream,work);
+  fs.cpSync(path.join(root,'dist'),path.join(work,'dist'),{recursive:true});
+  const file=path.join(work,'server.yaml');
+  const port=await freePort();
+  const password=require('node:crypto').randomUUID();
+  const env={...process.env,HOST:'127.0.0.1',PORT:String(port),ORIGIN:'https://game.example.org',
+    STARFALL_CONFIG:file,STARFALL_ADMIN_PASSWORD:password,NODE_PATH:path.join(root,'node_modules')};
+  proc=spawn(process.execPath,['server.cjs'],{cwd:work,env,windowsHide:true,stdio:['ignore','ignore','inherit']});
+  let url='http://127.0.0.1:'+port;
+  async function waitForServer(previous) {
+    for(let i=0;i<100;i++){
+      try {
+        const response=await fetch(url+'/health');
+        const health=await response.json();
+        if (health.instance!==previous) return health;
+      } catch {}
+      await pause(100);
+    }
+    throw Error('New server did not start');
+  }
+  let token='';
+  const request=async(action,data={},expected=200,origin=url)=>{
+    const res=await fetch(url+'/api/admin',{method:'POST',headers:{origin,'content-type':'application/json','x-starfall-admin':token},body:JSON.stringify({action,...data})});
+    const body=await res.json();
+    assert.equal(res.status,expected,body.error);
+    return body;
+  };
+  const first=await waitForServer();
+  await request('restart',{},401);
+  await request('login',{password:'wrong'},401);
+  await request('login',{password},403,'https://other.example.org');
+  const auth=await request('login',{password},200,'https://game.example.org');
+  token=auth.token;
+  assert.ok(token);
+  assert.ok(!JSON.stringify(auth).includes('hash'));
+  const config={host:'127.0.0.1',port:await freePort(),external:'new.example.org'};
+  await request('save',{config});
+  assert.equal(load(file).external,'https://new.example.org');
+  assert.ok(!fs.readFileSync(file,'utf8').includes(password));
+  await request('restart',{config},202);
+  url='http://127.0.0.1:'+config.port;
+  const second=await waitForServer(first.instance);
+  await request('save',{config},401);
+  await request('login',{password},403,'https://game.example.org');
+  token=(await request('login',{password},200,'https://new.example.org')).token;
+  fs.appendFileSync(path.join(upstream,'src','admin.js'),'\n// Updated fixture\n');
+  git('commit','-qam','next build');
+  await request('update',{config},202);
+  const third=await waitForServer(second.instance);
+  assert.notEqual(third.build,second.build);
+  assert.match(await (await fetch(url)).text(),/Updated fixture/);
+  token=(await request('login',{password})).token;
+  git('remote','-v');
+  execFileSync('git',['remote','remove','origin'],{cwd:work});
+  await request('update',{config},400);
+  assert.equal((await (await fetch(url+'/health')).json()).instance,third.instance);
+});
