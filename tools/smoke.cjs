@@ -213,7 +213,16 @@ const server=require('../server.cjs').createServer();
     }
     const lobbyState=p=>p.evaluate(()=>[...document.querySelectorAll('[data-field],[data-rule]')].map(el=>el.value).join('|')+document.querySelector('.startChart').innerHTML);
     if (await lobbyState(a)!==await lobbyState(b)) throw Error('Lobby settings mismatch');
-    console.log('Shared lobby, color swatches and permissions passed');
+    await Promise.all([a,b].map(p=>p.click('#lobbyReady')));
+    await a.waitForFunction(()=>document.querySelector('#readyCount').textContent==='Everyone ready');
+    await b.click('#lobbyReady');
+    await a.waitForSelector('[data-ready-slot="1"]:not(.isReady)');
+    await b.click('#lobbyReady');
+    await a.waitForFunction(()=>document.querySelectorAll('.readyBadge.isReady').length===2);
+    await b.selectOption('[data-field=planet]','random');
+    await Promise.all([a,b].map(p=>p.waitForFunction(()=>document.querySelector('#readyCount').textContent==='0 / 2 ready' && game.lobby.lobby.planet==='random')));
+    if (await a.isDisabled('#go')) throw Error('Ready votes blocked start');
+    console.log('Shared lobby, color swatches, ready toggles and settings reset passed');
     if(process.argv.includes('waves')){
       await b.selectOption('[data-field=map]','maelstrom');
       await a.waitForFunction(()=>game.lobby.lobby.map==='maelstrom');
@@ -288,8 +297,14 @@ const server=require('../server.cjs').createServer();
     await b.press('#lobbyText','Enter');
     await a.waitForFunction(()=>document.getElementById('lobbyLog').textContent.includes('Ready!'));
     await a.click('#go');
+    let world;
     for (const p of [a,b]) {
       await p.waitForFunction(()=>game.G.started && game.sim.time>3);
+      if (!process.argv.includes('waves')) {
+        const params=await p.evaluate(()=>Array.from(game.G.renderer.frameData.slice(40,64)));
+        if (!params[19] || (world && world!==JSON.stringify(params))) throw Error('Random planet mismatch');
+        world=JSON.stringify(params);
+      }
       if (await p.evaluate(()=>game.G.net.dead)) throw Error('Match ended early');
       if (process.argv.includes('fleet')) {
         const appearance=await p.evaluate(()=>Object.values(game.G.shipStyles[1]).some(s=>s.hull && game.G.renderer.meshes.has(s.mesh)));

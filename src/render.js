@@ -3,7 +3,7 @@
 // ============================================================================
 const MAX_INSTANCES = 16000, MAX_SPRITES = 70000, MAX_SHIELDS = 500, MAX_LIGHTS = 32;
 const INST_FLOATS = 24, SPRITE_FLOATS = 12, SHIELD_FLOATS = 12;
-const LIGHT_BASE = 56, FRAME_FLOATS = LIGHT_BASE + MAX_LIGHTS * 8;
+const LIGHT_BASE = 64, FRAME_FLOATS = LIGHT_BASE + MAX_LIGHTS * 8;
 const HDR = 'rgba16float';
 
 // what each quality level costs
@@ -20,6 +20,21 @@ const ENVIRONMENTS = {
   ember: { theme: 2, sun: [0.3, 0.45, -0.84], sunColor: [2.5, 1.45, 0.85], planet: [-700, -1200, 500, 500], atmosphere: [0.55, 0.17, 0.05, 0.07], ring: [0, 0], moon: [500, -700, -1200, 110], sky: 0.25 },
   void: { theme: 3, sun: [-0.4, 0.68, 0.62], sunColor: [1.5, 1.75, 2.3], planet: [500, -1300, 650, 470], atmosphere: [0.45, 0.72, 1.0, 0.07], ring: [0, 0], moon: [-800, -1000, -600, 130], sky: 0.4 },
 };
+
+// Independent from simulation RNG. The match seed is shared by all clients.
+function randomPlanet(seed) {
+  const rnd = makeRng(seed ^ 0x5a42bd19);
+  const theme = Math.floor(rnd()*6);
+  const base = [ENVIRONMENTS.azure,ENVIRONMENTS.ringed,ENVIRONMENTS.ember,ENVIRONMENTS.void][theme] || ENVIRONMENTS.azure;
+  const hue = rnd();
+  const tint = h => [0,1,2].map(i=>0.62 + 0.38*Math.cos(2*Math.PI*(h-i/3)));
+  const dark = tint(hue), light = tint(hue + 0.12 + rnd()*0.36);
+  const inner = 1.12 + rnd()*0.32;
+  const ring = rnd()<0.55 ? [inner,inner+0.42+rnd()*0.76] : [0,0];
+  return {...base, theme, ring, offset:1+rnd()*50,
+    atmosphere:[...dark,0.045+rnd()*0.06],
+    palette:[...dark,0.72+rnd()*0.9,...light,rnd()*0.94-0.47]};
+}
 
 async function createRenderer(canvas, qualityName) {
   if (!navigator.gpu) throw new Error('This game needs WebGPU. Open it in a current Chrome, Edge or Safari.');
@@ -68,11 +83,12 @@ async function createRenderer(canvas, qualityName) {
   function writeEnvironment() {
     const s = env.sun, l = Math.hypot(...s);
     frameData.set([s[0] / l, s[1] / l, s[2] / l, env.theme, ...env.sunColor, Q.level, ...env.planet, ...env.atmosphere, ...env.ring, env.sky, env.offset || 0, ...env.moon], 32);
+    frameData.set(env.palette || [0,0,0,0,0,0,0,0],56);
   }
   let baked;
   async function setEnvironment(name, orbit, seed = 0) {
     const inhabited = name === 'city' || name === 'siege';
-    const base = ENVIRONMENTS[name] || ENVIRONMENTS.azure;
+    const base = name === 'random' ? randomPlanet(seed) : ENVIRONMENTS[name] || ENVIRONMENTS.azure;
     const k = orbit === 'near' ? 0.57 : orbit === 'far' ? 1.85 : 1;
     const [x,y,z,r] = base.planet;
     // At the closest orbits move the horizon toward the map center while
@@ -85,7 +101,7 @@ async function createRenderer(canvas, qualityName) {
       env.theme = name === 'city' ? 4 : 5;
       env.offset = (seed % 997) / 97;
     }
-    const key = env.theme + '/' + env.offset;
+    const key = name === 'random' ? 'random/' + seed : env.theme + '/' + env.offset;
     writeEnvironment();
     device.queue.writeBuffer(frameBuffer, 0, frameData);
     if (baked === key) return;

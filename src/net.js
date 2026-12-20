@@ -56,6 +56,7 @@ function createSession(name, room) {
     const order = cleanCommand(cmd,net.me,G.sim.base);
     if (order) send({t:'cmd',cmd:order});
   };
+  net.toggleReady = () => send({t:'lobbyReady',revision,value:!net.readySlots.includes(net.me)});
   net.shareLobby = () => {
     describeLobbyMap(net.lobby);
     send({t:'settings',lobby:net.lobby,revision});
@@ -134,7 +135,12 @@ function createSession(name, room) {
       }
 
       if (m.t==='chat') chatLine(nameOf(m.p),m.text,colorOf(m.p));
+      if (m.t==='lobbyReady' && m.revision===revision) {
+        net.readySlots=m.readySlots;
+        if (lobby===net) updateReadyDisplay(net);
+      }
       if (m.t==='lobby') {
+        net.readySlots=m.readySlots || [];
         revision=m.revision;
         net.room=m.room;
         net.me=m.you;
@@ -229,6 +235,21 @@ function createSession(name, room) {
 // ---------------------------------------------------------------- screens
 let lobby = null;   // the session being set up
 
+function updateReadyDisplay(net) {
+  const button = $('lobbyReady');
+  if (!button) return;
+  const badges = document.querySelectorAll('[data-ready-slot]');
+  for (const badge of badges) {
+    const ready = net.readySlots.includes(+badge.dataset.readySlot);
+    badge.classList.toggle('isReady',ready);
+    badge.textContent = ready ? 'Ready' : 'Waiting';
+  }
+  const mine = net.readySlots.includes(net.me);
+  button.textContent = mine ? 'Unready' : 'Ready';
+  button.setAttribute('aria-pressed',String(mine));
+  $('readyCount').textContent = net.readySlots.length === badges.length
+    ? 'Everyone ready' : net.readySlots.length + ' / ' + badges.length + ' ready';
+}
 function lobbyChat() {
   return '<div id="lobbyLog" class="lobbyLog"></div><form id="lobbyForm" class="row"><input id="lobbyText" maxlength="160" placeholder="Say something" autocomplete="off"><button>Send</button></form>';
 }
@@ -324,6 +345,7 @@ screens.host = screens.join = {
       <p id="warn" class="error">${esc(lobby.status)}</p>
       ${lobbyChat()}
       <p class="dim">Open places nobody joins are left empty.</p>
+      <div class="row"><button id="lobbyReady">Ready</button><span id="readyCount" aria-live="polite"></span></div>
       <button id="go" ${guest ? 'disabled' : ''}>Start the match</button> <button data-go="online">Leave</button>`;
   },
   wire(root) {
@@ -337,6 +359,8 @@ screens.host = screens.join = {
     };
     wireAppearance(root,lobby);
     wireLobbyChat(root);
+    $('lobbyReady').onclick=lobby.toggleReady;
+    updateReadyDisplay(lobby);
     const redraw = () => showScreen(me ? 'join' : 'host');
     const own = field => box.querySelector(`[data-slot="${me}"][data-field="${field}"]`);
     const faction = own('faction'), sub = own('sub'), color = own('color');

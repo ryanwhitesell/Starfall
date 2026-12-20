@@ -155,7 +155,7 @@ function slotRows(d, online) {
       : [['ai-easy', 'AI Easy'], ['ai-normal', 'AI Normal'], ['ai-hard', 'AI Hard'], ['closed', 'Closed']];
     const value = s.control === 'ai' ? `ai-${s.level}` : s.control;
     const who = s.control === 'human' || s.control === 'net'
-      ? `<b>${esc(s.name || (i === 0 ? 'You' : 'Player'))}</b>`
+      ? `<b>${esc(s.name || (i === 0 ? 'You' : 'Player'))}</b>${online ? `<small class="readyBadge" data-ready-slot="${i}"></small>` : ''}`
       : `<select data-slot="${i}" data-field="control">${controls.map(([v, l]) => option(v, l, value)).join('')}</select>`;
     return `<tr><td><select data-slot="${i}" data-field="color" style="color:${PLAYER_COLORS[s.color].css}" title="Colour">${PLAYER_COLORS.map((c, k) => `<option value="${k}" style="color:${c.css};background:#0b0f18" ${k === s.color ? 'selected' : ''}>&#9632; ${c.name}</option>`).join('')}</select></td><td>${who}</td>
       <td><select data-slot="${i}" data-field="place" title="Where on the map this player starts">${d.slots.map((_, k) => option(k, `Start ${k + 1}`, s.place ?? i)).join('')}</select></td>
@@ -488,6 +488,6 @@ function matchFields(d) {
     select('seconds','Drop interval (seconds)',numbers([30,60,90,120,180])) +
     (d.variant === 'production' ? '' : select('count','Drops',numbers([3,5,8,12,20]))) +
     '<small>'+({production:'Build normally. Ships deploy in batches until victory.',defense:'All humans defend together. Leave at least one slot for invading AI.',assembly:'Buy a fresh fleet each round. Empty orders get an automatic mix. Last team standing wins after the final drop.'})[d.variant]+'</small>' : '') +
-    select('planet','Planet',{map:'Map default',...ENV_NAMES}) +
+    select('planet','Planet',{map:'Map default',random:'Randomized',...ENV_NAMES}) +
     select('orbit','Orbit',{surface:'Skimming',veryLow:'Very low',near:'Low',standard:'Standard',far:'Distant'});
 }

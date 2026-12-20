@@ -15,6 +15,8 @@ struct Frame {
   atmosphere: vec4f, // rgb, thickness
   ring: vec4f,       // inner, outer (in planet radii), nebula brightness, terrain offset
   moon: vec4f,       // centre, radius
+  lowTint: vec4f,    // rgb, procedural terrain scale (zero for presets)
+  highTint: vec4f,   // rgb, ring tilt
   lights: array<Light, 32>,
 }
 @group(0) @binding(0) var<uniform> F: Frame;
@@ -126,15 +128,16 @@ fn stars(d: vec3f, scale: f32, threshold: f32, size: f32) -> vec3f {
 }
 
 // planet surface: rgb colour, a = how glossy (oceans)
-@fragment fn surface(i: FullOut) -> @location(0) vec4f {
+fn terrain(i: FullOut) -> vec4f {
   let d = uvDir(i.uv);
   let theme = i32(F.sun.w);
-  let p = d * 2.2 + vec3f(F.sun.w * 3.1 + F.ring.w);
+  let scale = select(1.0,F.lowTint.w,F.lowTint.w > 0.0);
+  let p = d * (2.2 * scale) + vec3f(F.sun.w * 3.1 + F.ring.w);
   if (theme == 1) {
     // gas giant: turbulent latitude bands and a few storms
     let swirl = vec3f(fbm(p * 2.0, 5), fbm(p * 2.0 + 5.0, 5), fbm(p * 2.0 + 9.0, 5)) - 0.47;
     let y = d.y + swirl.y * 0.16 + fbm(vec3f(d.x, d.y * 7.0, d.z) * 3.0 + swirl * 4.0, 6) * 0.09;
-    let bands = fbm(vec3f(y * 13.0, 0.3, 0.7), 5);
+    let bands = fbm(vec3f(y * 13.0 * scale, 0.3, 0.7), 5);
     let fine = fbm(vec3f(d.x * 3.0, y * 46.0, d.z * 3.0) + swirl * 6.0, 4);
     var c = mix(vec3f(0.3, 0.17, 0.09), vec3f(0.72, 0.62, 0.45), smoothstep(0.34, 0.62, bands));
     c = mix(c, vec3f(0.86, 0.8, 0.68), smoothstep(0.55, 0.72, fine) * 0.65);
@@ -184,10 +187,19 @@ fn stars(d: vec3f, scale: f32, threshold: f32, size: f32) -> vec3f {
   return vec4f(c, 0.03);
 }
 
+// Recolour once when baking the surface. Preserve gloss and emissive masks.
+@fragment fn surface(i: FullOut) -> @location(0) vec4f {
+  let s = terrain(i);
+  if (F.lowTint.w == 0.0) { return s; }
+  let value = max(s.r,max(s.g,s.b));
+  let tint = mix(F.lowTint.rgb,F.highTint.rgb,smoothstep(0.05,0.65,value));
+  return vec4f(mix(s.rgb,tint * value * 1.25,0.8),s.a);
+}
+
 // r = clouds, g = city lights, b = general noise for moons and rings
 @fragment fn clouds(i: FullOut) -> @location(0) vec4f {
   let d = uvDir(i.uv);
-  let p = d * 2.4 + vec3f(F.sun.w * 7.7);
+  let p = d * 2.4 + vec3f(F.sun.w * 7.7 + select(0.0,F.ring.w,F.lowTint.w > 0.0));
   let warp = vec3f(fbm(p * 1.5, 5), fbm(p * 1.5 + 3.0, 5), fbm(p * 1.5 + 6.0, 5));
   var cover = smoothstep(0.47, 0.75, fbm(p * 2.0 + warp * 2.6, 7));
   cover *= 0.6 + 0.4 * smoothstep(0.35, 0.65, fbm(p * 7.0 + warp * 4.0, 5));
@@ -218,7 +230,7 @@ fn sphere(o: vec3f, d: vec3f, s: vec4f) -> f32 {
   return -b - sqrt(disc);
 }
 fn spin(n: vec3f, a: f32) -> vec3f { return vec3f(n.x * cos(a) - n.z * sin(a), n.y, n.x * sin(a) + n.z * cos(a)); }
-const RING_AXIS = vec3f(0.2425, 0.9701, 0.0);
+
 
 fn ringDensity(r: f32) -> f32 {
   let a = textureSampleLevel(cloudTex, samp, vec2f(fract(r * 1.9), 0.37), 0.0).b;
@@ -244,6 +256,7 @@ fn ringDensity(r: f32) -> f32 {
   }
 
   let R = F.planet.w;
+  let ringAxis = select(vec3f(0.2425,0.9701,0.0),normalize(vec3f(F.highTint.w,1.0,0.12)),F.lowTint.w > 0.0);
   let t = sphere(eye, d, F.planet);
   var hit = t > 0.0;
   if (hit) {
@@ -281,10 +294,10 @@ fn ringDensity(r: f32) -> f32 {
       }
     }
     if (theme == 2) { col = col * 0.3 + surf.rgb * max(surf.a - 0.5, 0.0) * 0.22; }
-    if (theme == 1 && F.ring.y > 0.0) {
+    if (F.ring.y > 0.0) {
       // the rings throw their shadow on the planet
-      let denom = dot(sun, RING_AXIS);
-      let k = -dot(n * R, RING_AXIS) / denom;
+      let denom = dot(sun, ringAxis);
+      let k = -dot(n * R, ringAxis) / denom;
       if (k > 0.0) { col *= 1.0 - ringDensity(length(n * R + sun * k) / R) * 0.8; }
     }
     // air: brightens and tints towards the edge
@@ -306,14 +319,17 @@ fn ringDensity(r: f32) -> f32 {
   }
 
   if (F.ring.y > 0.0) {
-    let denom = dot(d, RING_AXIS);
-    let k = dot(F.planet.xyz - eye, RING_AXIS) / denom;
+    let denom = dot(d, ringAxis);
+    let k = dot(F.planet.xyz - eye, ringAxis) / denom;
     if (k > 0.0 && (!hit || k < t)) {
       let pos = eye + d * k;
       let r = length(pos - F.planet.xyz) / R;
       if (r > F.ring.x && r < F.ring.y) {
         let density = ringDensity(r);
         var col = mix(vec3f(0.34, 0.26, 0.18), vec3f(0.74, 0.66, 0.54), textureSampleLevel(cloudTex, samp, vec2f(fract(r * 3.1), 0.8), 0.0).b);
+        if (F.lowTint.w > 0.0) {
+          col = mix(F.lowTint.rgb,F.highTint.rgb,col.r) * col.r;
+        }
         col *= F.sunColor.rgb * 0.34;
         if (sphere(pos, sun, F.planet) > 0.0) { col *= 0.07; }
         c = mix(c, col, density * 0.92);

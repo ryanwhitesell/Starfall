@@ -59,6 +59,42 @@ test('private invites, listings, build checks and last slot over real sockets',{
   assert.deepEqual(await list(),[]);
 });
 
+test('lobby readiness is advisory, revision-bound and separate from loading',()=>{
+  const r=roomWith(2), [host,guest]=r.members;
+  const vote=(p,value=true,revision=r.revision)=>r.message(p,{t:'lobbyReady',revision,value});
+  const revision=r.revision;
+  vote(host);
+  vote(guest);
+  assert.deepEqual(host.ws.messages.at(-1).readySlots,[0,1]);
+  assert.equal(r.revision,revision);
+  vote(guest,false);
+  r.message(host,{t:'chat',text:'hello'});
+  r.message(guest,{t:'style',id:'unknown'});
+  assert.deepEqual(r.readySlots(),[0]);
+  vote(guest);
+  r.message(guest,{t:'settings',revision,lobby:{...r.d,planet:'random'}});
+  vote(guest,true,revision);
+  assert.deepEqual(r.readySlots(),[]);
+  vote(guest);
+  r.message(guest,{t:'fleet',fleet:{}});
+  assert.deepEqual(r.readySlots(),[]);
+  vote(host);
+  r.message(host,{t:'start',revision:r.revision,setup:{map:DATA.maps.duel}});
+  assert.ok(r.running);
+  assert.equal(host.ws.messages.at(-1).setup.planet,'random');
+  assert.ok(!host.ready && !guest.ready);
+});
+
+test('joining and leaving clears lobby votes',()=>{
+  const r=roomWith(1), host=r.members[0];
+  r.message(host,{t:'lobbyReady',value:true,revision:r.revision});
+  r.join(fake(),{name:'New player'});
+  assert.deepEqual(r.readySlots(),[]);
+  r.message(host,{t:'lobbyReady',value:true,revision:r.revision});
+  r.remove(r.members[1]);
+  assert.deepEqual(r.readySlots(),[]);
+});
+
 test('guests can edit shared settings and stale writes cannot overwrite them',()=>{
   const r=roomWith(3), [host,guest,other]=r.members;
   const revision=r.revision, lobby=structuredClone(r.d);

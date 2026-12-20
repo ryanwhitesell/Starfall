@@ -106,13 +106,17 @@ class Room {
     this.stalls = 0;
   }
   broadcast(m) { for (const p of this.members) send(p.ws,m); }
+  readySlots() {
+    return this.members.filter(p=>p.lobbyReady).map(p=>p.slot);
+  }
   snapshot(p, error) {
-    send(p.ws,{t:'lobby',lobby:this.d,you:p.slot,revision:this.revision, error,
+    send(p.ws,{t:'lobby',lobby:this.d,readySlots:this.readySlots(),you:p.slot,revision:this.revision, error,
       room:{id:this.id,name:this.name,secret:this.secret,external:this.external}});
   }
   share() {
     this.updated = Date.now();
     this.revision++;
+    for (const p of this.members) p.lobbyReady=false;
     for (const p of this.members) this.snapshot(p);
   }
   join(ws,m) {
@@ -222,6 +226,12 @@ class Room {
     }
     if (!this.running) {
       const s=this.d.slots[p.slot];
+      // Lobby votes never advance the settings revision or signal game loading.
+      if (m.t==='lobbyReady') {
+        if (m.revision!==this.revision) return this.snapshot(p,'Settings changed. Review them before readying up.');
+        p.lobbyReady=m.value===true;
+        return this.broadcast({t:'lobbyReady',readySlots:this.readySlots(),revision:this.revision});
+      }
       if (m.t==='style') {
         if (rosterOf(DATA,s.faction,s.sub).includes(m.id)) p.styles[m.id]=cleanStyle(m.style);
         return;

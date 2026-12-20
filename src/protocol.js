@@ -52,7 +52,7 @@ function matchOptions(d = {}) {
     seconds: pick('seconds', [60,30,90,120,180]),
     count: pick('count', [5,3,8,12,20]),
     orbit: pick('orbit', ['standard','near','far','veryLow','surface']),
-    planet: pick('planet', ['map','azure','ringed','ember','void','city','siege']),
+    planet: pick('planet', ['map','random','azure','ringed','ember','void','city','siege']),
   };
 }
 function configureMatch(setup, d) {
