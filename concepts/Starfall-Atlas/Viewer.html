@@ -1,0 +1,155 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Starfall Reach | Fleet viewer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#060c15;color:#e0ebf7;font:15px system-ui;--accent:#84e3ff}main{display:flex;flex-direction:column;min-height:100dvh}nav,section,footer{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 3vw;background:#0b1421;border-bottom:1px solid #273244}#tabs{display:flex;flex-wrap:wrap}nav b{letter-spacing:.18em;margin-right:auto;color:var(--accent)}button,a{font:inherit;color:#b3c6dd;border:1px solid transparent;background:transparent;padding:7px 11px;border-radius:5px;cursor:pointer;text-decoration:none}button:hover,a:hover{color:white;border-color:#55718d}button[aria-pressed=true],#file{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,#071222);border-color:color-mix(in srgb,var(--accent) 40%,transparent)}section{background:#080f1a}article{position:relative;flex:1;min-height:340px}canvas{display:block;position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}header{position:absolute;top:16px;left:3vw;pointer-events:none;text-shadow:0 1px 6px #000}h1{margin:0;font-size:clamp(22px,2.3vw,36px)}small{color:var(--accent);letter-spacing:.09em;text-transform:uppercase}footer{font-size:14px;color:#a5b7ce}#info{margin-right:auto}aside{padding:7px 3vw;color:#879bad;font-size:13px}#reference{margin-left:auto}@media(max-width:780px){button,a{padding:5px;font-size:13px}nav b{width:100%}header{top:6px}}
+</style>
+<main><nav><b>STARFALL / 3D</b><div id="tabs"></div><a href="Atlas.html">Fleet atlas</a></nav>
+<section id="list"></section>
+<article><canvas id="c"></canvas><header><small id="role"></small><h1 id="titleName"></h1></header></article>
+<footer><span id="info"></span><button onclick="camera(0)">Reset</button><button onclick="camera(1)">Top</button><button onclick="camera(2)">Side</button><button onclick="camera(3)">Stern</button><button id="lod" onclick="detail=!detail;show(model)">Toggle detail</button><a id="file">Download GLB</a></footer>
+<aside>Drag to orbit &nbsp; / &nbsp; Shift-drag to pan &nbsp; / &nbsp; Scroll to zoom &nbsp; / &nbsp; Arrow keys to browse &nbsp; / &nbsp; <a id="reference" target="_blank">Concept art</a></aside></main>
+<script src="citadels.js"></script><script src="fleet.js"></script><script src="stations.js"></script><script>
+const labels=['Meridian Station','Marrow Throne','Port Ransom',...shipNames,...enemyStations],families=['Stations','Lumen Concord','Hollow Dominion','Rustfang Corsairs','Glass Revenants','Abyssal Brood','Iron Votaries'],starts=[0,3,9,15,21,27,33,39],roles=['Earth Star Fleet Command','Mutant Empire','Pirate Consortium',...["Fleet flagship", "Aegis Order escort", "Starwatch sniper", "Verdant Fleet anchor", "Starwatch picket", "Aegis Order assault ship", "Pursuit flagship", "Choir line breaker", "Choir siege ship", "Blight Forge attrition ship", "Null Court ambusher", "Imperial executioner", "Convoy raider", "Redjaw breacher", "Redjaw bombardier", "Ghost Tide ambusher", "Scrap Barons recovery ship", "Consortium gun platform"],...Array(3).fill(["Fighter","Bomber","Corvette","Frigate","Capital","Specialist"]).flat(),'Glass Revenants','Abyssal Brood','Iron Votaries'];
+let dx=0,dy=0;
+const group=i=>i<3||i>=39?0:1+Math.floor((i-3)/6),faction=i=>i>=39?i-36:i<3?i:group(i)-1;
+function pick(i){location.hash=labels[i].replaceAll(' ','-')}
+function loadAsset(){show(Math.max(0,labels.findIndex(n=>n.replaceAll(' ','-')===location.hash.slice(1))))}
+function step(delta){if(!group(model)){let ids=[0,1,2,39,40,41];pick(ids[(ids.indexOf(model)+6+delta)%6]);return}let a=group(model),l=starts[a],n=starts[a+1]-l;pick(l+(model-l+n+delta)%n)}
+function camera(mode,paint=true){
+ dx=dy=0;
+ let i=model;
+ x=mode===3?-Math.PI/2:mode?0:i>=39?[-.32,.31,-.54][i-39]:i<3?[-.29,.04,-.29][i]:-.29;
+ y=mode===1?Math.PI/2:mode===2?0:mode===3?.2:i>=39?[.34,.36,.32][i-39]:i<3?[.42,.19,.23][i]:i>=33?.43:.78;
+ z=i>=39?[.0098,.00935,.00935][i-39]:i<3?[.0102,.0096,.0101][i]:Math.min(.0142,.00925*Math.max(1,c.clientWidth/c.clientHeight));
+ if(paint)draw()
+}
+function menu(i){
+ let a=group(i),f=faction(i);
+ document.body.style.setProperty('--accent',['#84e3ff','#c7fa74','#ffc27e','#7bfff1','#efa5ff','#ffa15c'][f]);
+ tabs.innerHTML=families.map((n,k)=>'<button aria-pressed="'+(k===a)+'" onclick="pick('+starts[k]+')">'+n+'</button>').join('');
+ list.innerHTML=labels.map((n,k)=>group(k)===a?'<button aria-pressed="'+(k===i)+'" onclick="pick('+k+')">'+n+'</button>':'').join('');
+ reference.textContent=i>=39?'Fleet reference':'Concept art';titleName.textContent=labels[i];role.textContent=roles[i];reference.href=(i<3?['MeridianRef','MarrowRef','RansomRef'][i]:['Lumen','Hollow','Rustfang','Revenants','Brood','Votaries'][f])+'.png';
+}
+let g=c.getContext('webgl2',{antialias:true,alpha:false}),p=g.createProgram(),model,detail=true,x=.46,y=.38,z=.009,items;
+function sh(type,s){let h=g.createShader(type);g.shaderSource(h,s);g.compileShader(h);if(!g.getShaderParameter(h,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(h));g.attachShader(p,h)}
+sh(g.VERTEX_SHADER,`#version 300 es
+layout(location=0) in vec3 pos;layout(location=1) in vec3 nor;uniform vec4 cam;uniform vec2 pan;out vec3 n;out vec3 world;
+vec3 rot(vec3 v){float a=cam.x,b=cam.y;float t=v.z*cos(a)-v.x*sin(a);return vec3(v.x*cos(a)+v.z*sin(a),v.y*cos(b)-t*sin(b),v.y*sin(b)+t*cos(b));}
+void main(){world=pos;n=rot(nor);gl_Position=vec4(rot(pos)*vec3(cam.z,cam.w,-.005),1.);gl_Position.xy+=pan;}`);
+sh(g.FRAGMENT_SHADER,`#version 300 es
+precision highp float;
+in vec3 n;in vec3 world;uniform vec4 tint;uniform int mat,station;out vec4 col;
+float hash(vec3 p){
+ p=fract(p*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);
+}
+float noise(vec3 p){
+ vec3 u=fract(p),i=floor(p);u=u*u*(3.-2.*u);
+ vec3 a=vec3(1,0,0),b=a.yxz,c=a.zyx;
+ return mix(mix(mix(hash(i),hash(i+a),u.x),mix(hash(i+b),hash(i+a+b),u.x),u.y),
+ mix(mix(hash(i+c),hash(i+c+a),u.x),mix(hash(i+c+b),hash(i+c+a+b),u.x),u.y),u.z);
+}
+void main(){
+ vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.);
+ vec3 L=normalize(vec3(-.82,.92,.36)),V=vec3(0,0,1);
+ vec3 p=world;
+ float grain=noise(p*5.),rough=noise(p*1.45),cloud=noise(p*.34);
+ float tex=.36*grain+.34*rough+.3*cloud;
+ vec3 paint=tint.rgb;
+ float sheen=.27;
+ if(mat==13){
+   float h=tex+.15*noise(p*.085);
+   vec2 grad=vec2(dFdx(h),dFdy(h));
+   N=normalize(N+vec3(-grad*1.35,0));
+   paint=mix(vec3(.08,.065,.07),vec3(.42,.34,.31),smoothstep(.29,.84,h));
+   sheen=.08;
+ }else if(station==1){
+   paint*=.54+.84*tex;
+   paint+=vec3(.07,.028,.017)*smoothstep(.59,.68,tex);
+   sheen=.43;
+ }else{
+   vec3 cell=abs(fract(p*vec3(.31,.55,.28))-.5);
+   float grid=smoothstep(.46,.493,max(cell.x,max(cell.y,cell.z)));
+   paint*=.84+.25*tex+.1*hash(floor(p*vec3(.31,.55,.28)))-grid*.13;
+   if(station==2)paint=mix(paint,vec3(.43,.21,.095),smoothstep(.52,.84,tex)*.72);
+ }
+ if(mat==4||mat==21||mat==3)sheen=.8;
+ float diff=max(dot(N,L),0.);
+ float spec=pow(max(dot(N,normalize(L+V)),0.),38.);
+ float rim=pow(max(dot(N,normalize(vec3(.97,.36,-.6))),0.),2.);
+ vec3 key=vec3(1.04,.89,.73);
+ vec3 fill=vec3(.19,.23,.34)*(.65+.35*N.y);
+ vec3 edge=station==1?vec3(1.,.25,.16):vec3(.37,.56,.84);
+ if(station==5){
+   key=vec3(1.15,.86,.78);edge=vec3(1.,.135,.045);
+   paint*=.65+.55*tex;
+   sheen=.33;
+ }
+ if(station==4)edge=vec3(.54,.16,.86);
+ if(station==3)edge=vec3(.07,.68,.78);
+ vec3 color=paint*(fill+key*diff)+spec*key*sheen*.72+edge*rim*(.19+sheen);
+ if(station==1) color+=vec3(.25,.57,.015)*exp(-abs(length(p.xz)-16.)*.26)*(.25+tex)*max(0.,-dot(normalize(p.xz),N.xz));
+ if(station==2)color+=vec3(.34,.125,.014)*exp(-.052*length(p-vec3(0,-2,6)));
+ if(tint.w>0.)color=tint.rgb*(1.02+.23*tex);
+ if(mat==39 || mat==40 || mat==41)color+=vec3(.105,.19,.43)*pow(1.-abs(N.z),2.)+vec3(.17,.05,.16)*tex;
+ if(mat==38)color+=vec3(.02,.35,.39)*(.3+tex);
+ if(mat==37)color=vec3(.065,.74,.77)*(.24+.6*diff+.26*tex);
+ if(mat==44)color+=vec3(.42,.002,.001)*tex;
+ if(mat==10)color=vec3(.3,.81,.04)*(.16+.62*diff+.33*tex)+vec3(.17,.15,.08)*spec;
+ if(mat==50)color=vec3(1.,.045,.019);
+ if(mat==45)color=vec3(.82,.063,.017)*(.65+.65*tex);
+ if(mat==4)color+=vec3(.03,.17,.23)*pow(1.-abs(N.z),2.);
+ col=vec4(color,tint.w>0.?1.:.01);
+}`);
+g.linkProgram(p);g.useProgram(p);g.enable(g.DEPTH_TEST);
+function show(i){let changed=model!==i;model=i;menu(i);if(changed)camera(0,false);g.useProgram(p);g.uniform1i(g.getUniformLocation(p,"station"),faction(i));items?.forEach(o=>g.deleteBuffer(o.b));items=geometry(i,detail).map((v,j)=>{let b=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,b);g.bufferData(g.ARRAY_BUFFER,new Float32Array(v),g.STATIC_DRAW);return {b,j,count:v.length/6,color:[...palette[j].match(/../g).map(k=>parseInt(k,16)/255),[5,6,10,12,31,34,37,42,45,50].includes(j)?.75:0]}});
+let name=labels[i].replaceAll(' ','-');file.href=name+(detail?'':'-low')+'.glb';file.download=file.href.split('/').pop();info.textContent=(detail?'Full detail':'Low detail')+' · '+items.reduce((a,b)=>a+b.count/3,0).toLocaleString()+' triangles';draw()}
+const main=p;
+p=g.createProgram();
+sh(g.VERTEX_SHADER,`#version 300 es
+out vec2 uv;
+void main(){uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(uv*2.-1.,0.,1.);}`);
+sh(g.FRAGMENT_SHADER,`#version 300 es
+precision highp float;
+in vec2 uv;uniform sampler2D pic;uniform int station;out vec4 col;
+float rand(vec2 x){vec3 a=fract(x.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
+void main(){
+ vec4 a=texture(pic,uv);vec3 c=a.rgb;
+ if(a.a<.001){
+  vec2 w=gl_FragCoord.xy/5.;
+  float star=rand(floor(w));
+  vec3 haze=station==5?vec3(.245,.023,.012):station==1?vec3(.17,.035,.053):vec3(.027,.069,.125);
+  c=vec3(.012,.019,.037)+haze*exp(-3.*distance(uv,vec2(.36,.63)));
+  if(star>.993)c+=vec3(.86,.91,1.)*pow(star,160.)*exp(-23.*dot(fract(w)-.5,fract(w)-.5));
+ }
+ for(int i=1;i<=5;i++){
+   vec4 b=textureLod(pic,uv,float(i));
+   c+=b.rgb*min(b.a*2.,1.)*.22;
+ }
+ col=vec4(c,1.);
+}`);
+g.linkProgram(p);
+const post=p;p=main;
+const fb=g.createFramebuffer(),depth=g.createRenderbuffer(),tex=g.createTexture();
+g.bindTexture(g.TEXTURE_2D,tex);
+g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);
+g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);
+g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);
+function draw(){g.useProgram(p);g.uniform2f(g.getUniformLocation(p,"pan"),dx,dy);g.enable(g.DEPTH_TEST);
+let w=Math.round(c.clientWidth*2),h=Math.round(c.clientHeight*2);
+g.bindFramebuffer(g.FRAMEBUFFER,fb);
+if(c.width!==w||c.height!==h){
+ c.width=w;c.height=h;
+ g.bindTexture(g.TEXTURE_2D,tex);g.texImage2D(g.TEXTURE_2D,0,g.RGBA8,w,h,0,g.RGBA,g.UNSIGNED_BYTE,null);
+ g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,tex,0);
+ g.bindRenderbuffer(g.RENDERBUFFER,depth);g.renderbufferStorage(g.RENDERBUFFER,g.DEPTH_COMPONENT24,w,h);
+ g.framebufferRenderbuffer(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.RENDERBUFFER,depth);
+}
+g.viewport(0,0,c.width,c.height);let f=Math.min(c.width,c.height)*z;g.uniform4f(g.getUniformLocation(p,'cam'),x,y,f/c.width,f/c.height);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);for(let o of items){if(!o.count)continue;g.bindBuffer(g.ARRAY_BUFFER,o.b);for(let i of [0,1]){g.enableVertexAttribArray(i);g.vertexAttribPointer(i,3,g.FLOAT,false,24,i*12)}g.uniform1i(g.getUniformLocation(p,'mat'),o.j);g.uniform4fv(g.getUniformLocation(p,'tint'),o.color);g.drawArrays(g.TRIANGLES,0,o.count)}
+g.bindFramebuffer(g.FRAMEBUFFER,null);g.bindTexture(g.TEXTURE_2D,tex);g.generateMipmap(g.TEXTURE_2D);
+g.disable(g.DEPTH_TEST);g.useProgram(post);g.uniform1i(g.getUniformLocation(post,'station'),faction(model));g.drawArrays(g.TRIANGLES,0,3);
+}
+c.onpointerdown=e=>c.setPointerCapture(e.pointerId);
+c.onpointermove=e=>{if(e.buttons){if(e.shiftKey){dx+=2*e.movementX/c.clientWidth;dy-=2*e.movementY/c.clientHeight}else{x+=e.movementX*.01;y+=e.movementY*.01}draw()}};
+c.onwheel=e=>{e.preventDefault();z=Math.max(.003,Math.min(.09,z*Math.exp(-e.deltaY*.001)));draw()};
+onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();step(e.key==='ArrowLeft'?-1:1)}};
+onresize=draw;onhashchange=loadAsset;loadAsset()
+</script>

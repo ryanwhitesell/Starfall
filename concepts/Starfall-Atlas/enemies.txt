@@ -1,0 +1,18 @@
+Splinter|sparrow|Needle drones collapse into a single bright line before strafing. Flak punishes the tight formation.
+Reliquary|halberd|Copper shutters expose a crystal payload on the attack run. Intercept before the shutters open.
+Aperture|sentinel|A floating center gun tracks fighters through the hollow triangle. Attack with frigates outside its screen.
+Resonance|resolve|Twin rails alternate ranging flashes, then fire together. Cross its bow during the reset.
+Cairn|dawnbringer|The pyramid lights one tier per charge. Split heavy targets before the apex flashes.
+Eclipse|eraser|The broken ring closes around a jammed target. Keep a second firing group outside its reach.
+Skimmer|needle|Wing lights chase toward the nose during a dive. Draw the pack past point defenses.
+Inkheart|maw|The tentacles spread before the belly sacs release bombs. Send interceptors from the side.
+Clasp|thorn|Claws frame the target while the dorsal guns clear escorts. Pull away and engage at range.
+Ribbon|ossuary|A wave of light runs down the sinuous spine before a lance shot. Rush it after discharge.
+Undertow|throne|The whole leading edge brightens before a plasma volley. Break up dense groups to limit splash.
+Pearlmother|mender|A spiral pulse identifies the healer behind the line. Flank the screen and focus the shell first.
+Vigil|jackal|Cruciform wings flash red as the squad banks into a pass. Cover bombers with flak.
+Censer|cutlass|Paired furnaces vent in sequence before a bomb run. Force an early turn with interceptors.
+Anvil|brawler|Hammer shoulders hold short-range guns. Keep light craft away and use long-range fire.
+Pilgrim|marauder|Gunports light from stern to prow during sustained fire. Engage from a second bearing.
+Basilica|leviathan|Stained-glass decks darken between siege bursts. Advance during the reload.
+Aureole|warden|The brass solar disc traces shield transfers to nearby allies. Separate it from the cathedral first.
