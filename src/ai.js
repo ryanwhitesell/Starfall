@@ -156,7 +156,10 @@ function createCommander(sim, p, level) {
     for (const yard of yards) {
       if (yard.queue.length >= 2 || army >= goal) continue;
       let pick = null, gap = -Infinity;
-      for (const unit of me.roster) {
+      // Rotate tie breaks among same-class hulls in expanded rosters.
+      const offset = me.roster.length>6 ? (yard.id+Math.floor(sim.time/10))%me.roster.length : 0;
+      for (let j=0;j<me.roster.length;j++) {
+        const unit=me.roster[(j+offset)%me.roster.length];
         const o = sim.order(yard, unit);
         if (o.locked) continue;
         const role = sim.def(p, unit).role;
@@ -251,7 +254,7 @@ function createCommander(sim, p, level) {
     const power = subOf(sim.data, me.faction, me.sub).ability;
     if (level === 'easy' || sim.time < me.abilityReady || me.flux < power.flux) return;
     const hurt = (s) => sim.time - s.lastHit < 2;
-    const offensive = ['mark', 'weaken', 'plague', 'silence'].includes(power.effect);
+    const offensive = ['mark', 'weaken', 'plague', 'silence', 'orbital'].includes(power.effect);
     let pool, anchors;
     if (power.effect === 'juryrig') {
       pool = sim.wrecks.filter((w) => w.type);

@@ -237,14 +237,16 @@ function buildScene(alpha, dt, time) {
       const health = (s.hull + s.armor) / total;
       const thrust = def.speed && !s.cloak ? clamp(s.speed / def.speed, 0.12, 1) : 0.12;
       const style = preview || G.shipStyles?.[s.p]?.[s.type];
-      const hull = s.cloak ? GHOST : style?.hull || (s.def.design && PAINTS[s.def.design.paint]?.[1]) || look.hull, accent = s.cloak ? GHOST : look.accent;
+      const branch = !preview && sim.players?.[s.p]?.sub;
+      const livery = s.cloak || !branchPaint[branch] ? 0 : def.faction==='human' ? (branch==='militia'?2:1) : branch==='silent' && !style?.hull ? 4 : 3;
+      const hull = s.cloak ? GHOST : style?.hull || (s.def.design && PAINTS[s.def.design.paint]?.[1]) || branchPaint[branch] || look.hull, accent = s.cloak ? GHOST : branchTrim[branch] || look.accent;
       const roll = bank + dodgeRoll(s.id, time);
       const detailed = px > Q.lodPx;
       const name = style?.mesh || def.model;
       const mesh = meshes.get(detailed ? name : farName(name));
       const damage = health < 1 ? clamp(1 - health, 0, 1) : 0;
       const jump = s.jumpTick === undefined ? 0 : Math.max(0,1-(sim.tick-s.jumpTick+alpha)/14);
-      writeInstance(mesh, x, y, z, heading, 0, roll, def.scale || 1, hull, damage, accent, thrust, jump);
+      writeInstance(mesh, x, y, z, heading, 0, roll, def.scale || 1, hull, damage, accent, thrust, jump, livery, s.id);
       if (jump > 0.35) continue;
       if (s.cloak && px > 3) fx.ring(x, y, z, def.radius * (1.1 + 0.15 * Math.sin(time * 4 + s.id)), [0.3, 0.8, 1.0], 0.5, 0.3);
       // a green pulse while a repair is under way
@@ -343,7 +345,7 @@ function drawShots(alpha, dt, time) {
       const k = Math.min(q.age, 0.22);
       fx.line(x, y, z, x - q.vx * k, y - q.vy * k, z - q.vz * k, v.width, v.trail, 2.2, 0.8);
       fx.glow(x, y, z, v.width * 4.5, v.color, v.glow);
-      if (!G.paused && !thin && Math.random() < dt * 30) fx.particle({ x, y, z, size: v.width, grow: v.width * 2, life: 0.55, color: v.trail, k: 0.8 });
+      if (!G.paused && !thin && Math.random() < dt * 30) fx.particle({ x, y, z, size: v.width, grow: v.width * 2, life: q.w.smoke ? 1.2 : 0.55, color: q.w.smoke ? [.48,.44,.4] : v.trail, k: 0.8 });
     } else if (kind === 'plasma') {
       const k = v.length / (q.w.speed || 1);
       fx.orb(x, y, z, v.width * 2.2, v.color, v.glow * 0.8);
@@ -381,7 +383,9 @@ function drawBeams(dt, time) {
     const ax = s.rx + c * b.at[0] - sn * b.at[2], ay = s.ry + b.at[1], az = s.rz + sn * b.at[0] + c * b.at[2];
     const env = Math.min(1, b.time * 7, (b.w.duration - b.time) * 4);
     const wob = 1 + Math.sin(time * 60) * 0.12;
-    const tx = t.rx + Math.sin(time * 9 + b.ship) * t.def.radius * 0.25, tz = t.rz + Math.cos(time * 7) * t.def.radius * 0.25;
+    const sweep = b.w.sweep ? (b.time/b.w.duration-.5)*1.8*t.def.radius : 0;
+    const tx = t.rx + Math.sin(time * 9 + b.ship) * t.def.radius * 0.25 - sn*sweep;
+    const tz = t.rz + Math.cos(time * 7) * t.def.radius * 0.25 + c*sweep;
     fx.line(ax, ay, az, tx, t.ry, tz, v.width * wob * env, v.color, v.glow);
     fx.line(ax, ay, az, tx, t.ry, tz, v.width * 3 * env, v.color, 0.35);
     fx.glow(ax, ay, az, v.width * 4 * env, v.color, v.glow);

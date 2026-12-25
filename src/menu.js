@@ -283,7 +283,7 @@ const slotPoints = (d, s) => Math.max(POINTS_RANGE[0], Math.min(POINTS_RANGE[1],
 // the mix a fleet has when nothing is chosen, as squads of each type
 function standardFleet(slot, points, cap) {
   const ids = rosterOf(DATA, slot.faction, subKey(DATA, slot.faction, slot.sub));
-  return pointsFleet(ids, DATA.ships, points, cap);
+  return pointsFleet(ids, DATA.ships, points, cap,slot.sub);
 }
 // what a choice of squads comes to, type by type, in the order the battle fills them: points first, then the unit cap
 function countFleet(slot, cap, points) {
@@ -291,7 +291,7 @@ function countFleet(slot, cap, points) {
   let ships = cap, spend = points;
   const done = new Map();
   for (const choice of [...choices.filter(isCapital), ...choices.filter((c) => !isCapital(c))]) {
-    const each = squadPoints(choice.def);
+    const each = squadPoints(choice.def,slot.sub);
     const squads = Math.max(0, Math.min(slot.fleet?.[choice.id] || 0, Math.floor(spend / each)));
     const count = Math.min(squads * choice.def.squad, shipLimit(choice.def, cap), ships);
     spend -= squads * each; ships -= count;

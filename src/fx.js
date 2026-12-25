@@ -231,9 +231,15 @@ function createFx(renderer) {
         if (!seen(e.x, e.z)) continue;
         explode(e.x, e.y, e.z, 2.6, [1.0, 0.2, 0.3], [0, 0]);
         ring(e.x, e.y, e.z, 1, e.radius * 1.4, 0.4, [1.0, 0.3, 0.4], 0.7);
+      } else if (e.t === 'lift' && seen(e.x,e.z)) {
+        fx.particle({x:e.x,y:0,z:e.z,vx:(e.tx-e.x)*2,vy:e.ty*2,vz:(e.tz-e.z)*2,size:.65,life:.5,color:[.2,.95,1],k:3});
       } else if (e.t === 'warpIn') {
         if (jumpRings >= 48 || !seen(e.x,e.z)) continue;
         jumpRings++;
+        if (sim.players[e.p]?.faction==='human') {
+          fx.flash(e.x,0,e.z,e.radius*4,[.45,.8,1],6,.26);
+          ring(e.x,0,e.z,1,e.radius*3,.55,[.62,.86,1],1);
+        }
         ring(e.x, 0, e.z, e.radius * 0.8, e.radius * 2.4, 0.48, [0.34,0.21,0.68], 0.6);
         fx.shake = Math.max(fx.shake, Math.min(0.42,e.radius*0.025));
       } else if (e.t === 'strike') {
@@ -333,7 +339,7 @@ function createFx(renderer) {
 }
 
 // model matrix = translate * rotY(-yaw) * rotZ(pitch) * rotX(roll) * scale
-function writeInstance(mesh, x, y, z, yaw, pitch, roll, scale, hull, damage, accent, power, jump = 0) {
+function writeInstance(mesh, x, y, z, yaw, pitch, roll, scale, hull, damage, accent, power, jump = 0, livery = 0, serial = 0) {
   if (!mesh) return;
   if ((mesh.count + 1) * INST_FLOATS > mesh.data.length) {
     if (mesh.count >= MAX_INSTANCES) return;
@@ -345,8 +351,8 @@ function writeInstance(mesh, x, y, z, yaw, pitch, roll, scale, hull, damage, acc
   const cy = Math.cos(yaw), sy = Math.sin(yaw);
   const cp = pitch ? Math.cos(pitch) : 1, sp = pitch ? Math.sin(pitch) : 0, cr = roll ? Math.cos(roll) : 1, sr = roll ? Math.sin(roll) : 0;
   d[o] = cy * cp * scale; d[o + 1] = sp * scale; d[o + 2] = sy * cp * scale; d[o + 3] = jump;
-  d[o + 4] = (-cy * sp * cr - sy * sr) * scale; d[o + 5] = cp * cr * scale; d[o + 6] = (-sy * sp * cr + cy * sr) * scale; d[o + 7] = 0;
-  d[o + 8] = (cy * sp * sr - sy * cr) * scale; d[o + 9] = -cp * sr * scale; d[o + 10] = (sy * sp * sr + cy * cr) * scale; d[o + 11] = 0;
+  d[o + 4] = (-cy * sp * cr - sy * sr) * scale; d[o + 5] = cp * cr * scale; d[o + 6] = (-sy * sp * cr + cy * sr) * scale; d[o + 7] = livery;
+  d[o + 8] = (cy * sp * sr - sy * cr) * scale; d[o + 9] = -cp * sr * scale; d[o + 10] = (sy * sp * sr + cy * cr) * scale; d[o + 11] = serial;
   d[o + 12] = x; d[o + 13] = y; d[o + 14] = z; d[o + 15] = 1;
   d[o + 16] = hull[0]; d[o + 17] = hull[1]; d[o + 18] = hull[2]; d[o + 19] = damage;
   d[o + 20] = accent[0]; d[o + 21] = accent[1]; d[o + 22] = accent[2]; d[o + 23] = power;

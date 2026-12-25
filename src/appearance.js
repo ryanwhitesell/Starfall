@@ -73,8 +73,9 @@ function previewShip(canvas,slot,id,style) {
   const ctx = canvas.getContext('2d');
   const data = buildModel(shipShape(id,style),true,DATA.ships[id].radius).data;
   const color = PLAYER_COLORS[slot.color];
-  const hull = PAINTS[style.paint]?.[1] || DATA.factions[slot.faction].hull;
-  const palette = [hull,color.accent,color.engine,[.035,.045,.065],color.engine,[.055,.16,.25]];
+  const sub = subKey(DATA,slot.faction,slot.sub);
+  const hull = PAINTS[style.paint]?.[1] || branchPaint[sub] || DATA.factions[slot.faction].hull;
+  const palette = [hull,branchTrim[sub] || color.accent,color.engine,[.035,.045,.065],branchTrim[sub] || color.engine,[.055,.16,.25]];
   const faces = [];
   let extent = 0;
   for (let i=0; i<data.length; i+=21) {

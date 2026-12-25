@@ -38,6 +38,12 @@ const qualitySetting = () => store.get('quality', 'auto');
 const qualityName = () => (qualitySetting() === 'auto' ? detectQuality() : qualitySetting());
 
 // what a player's ships look like
+const branchPaint = {
+  line:[.13,.15,.18],ops:[.035,.043,.06],militia:[.115,.125,.06],engineers:[.64,.69,.76],
+  zealot:[.31,.015,.035],artisans:[.72,.65,.48],vassal:[.135,.045,.28],silent:[.018,.25,.25]
+};
+const branchTrim = {line:[1,.4,.06],ops:[1,.41,.09],militia:[.9,.48,.05],engineers:[.04,.09,.24],
+  zealot:[1,.15,.06],artisans:[1,.59,.09],vassal:[.04,.89,1],silent:[.12,1,.8]};
 const looks = new WeakMap();   // asked for once per ship per frame, so build each only once
 function lookOf(p) {
   const player = G.setup.players[p];

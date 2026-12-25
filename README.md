@@ -23,6 +23,12 @@ A browser-based space RTS. Visit the game site in a WebGPU-capable browser. Solo
 | Lumen Concord | Lasers | None |
 | Hollow Dominion | Plasma | Damage and hull |
 | Rustfang Corsairs | Autocannon and bombs | Speed and damage |
+| Human Navy | Mass drivers, autocannons, missiles | None |
+| Alien Conclave | Guided plasma, crystal shards, beams | None |
+
+**Human Navy** ships trade shields for armour and deal 20% more damage below 65% hull. The Drop Carrier automatically boards a nearby unshielded enemy ship or completed building at 35% hull or less. Command Nexuses are immune. Captures require free unit capacity for ships and have a 45-second cooldown per carrier. Flak Barges, Sawbacks, Brickworks and Citadels can intercept missiles.
+
+**Alien Conclave** ships rely on regenerating shields. Small ships cloak outside combat. Give a move order more than 24 units away to blink up to 38 units, or 85 for a Phase Leaper. Blink recharges in 18 seconds. Hookbills use the boarding rules above on ships only. Spire Anchors and Gravity Snares recover Alloy from nearby wrecks. Six crystal hits within a rolling two-second window trigger a burst.
 
 All factions use Alloy and Flux for ships. Laboratories supply Data. Extractors and siphons harvest Alloy and Flux. Hover over a structure or its build button for details. During placement, a solid cyan outline shows the combined build area. Dashed red lines mark excluded ground. Extractors and siphons highlight eligible fields. Placing, hovering over or selecting a defense shows the current firing range or support radius, including upgrades. Friendly ranges are cyan, enemy ranges red, and placement previews follow build validity. Close research with the pinned Close button, Escape or a click outside.
 
@@ -34,6 +40,14 @@ Pick one with your faction. It adds a passive, a commander ability (`R`, costs F
 
 | Sub-faction | Passive | Ability | Ship |
 |---|---|---|---|
+| Line Navy | Stronger armour and guns | Planetary defence gun | Flak Barge |
+| Black Ops | Idle cloak | Blackout | Siege Barge with nuclear torpedoes |
+| Colonial Militia | Cheaper ships with less hull | Breakthrough | Minelayer |
+| Fleet Engineers | Self-repair | Deploy repair field | Field Tender |
+| The Zealot Order | Stronger beams | Fervour | Spire Anchor |
+| The Artisans | Shield and hull bonuses | Sanctuary | Mender Bloom |
+| Vassal Swarm | Cheaper ships with weaker shields | Swarm surge | Gravity Snare |
+| Silent Blades | Faster camouflage | Ambush | Phase Leaper |
 | Aegis Order | Stronger shields | Bulwark: dome that stops incoming fire | Warden, recharges nearby shields |
 | Verdant Fleet | Slow self-repair | Bloom: area repair | Mender, repairs nearby ships |
 | Starwatch | Longer range and sensors | Farsight: reveals enemies, they take more damage | Lancer, long-range sniper |

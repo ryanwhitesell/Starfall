@@ -76,6 +76,7 @@ function createSim(data, setup) {
     })),
   };
   const P = sim.players;
+  const useFields = war || P.some(p=>p.faction==='human' || p.faction==='alien');
   const waves = setup.waves, defense = waves?.variant === 'defense', assembly = waves?.variant === 'assembly';
   if (waves) {
     sim.wave = { ...waves, index: 0, period: Math.round(waves.seconds / DT), done: false };
@@ -200,7 +201,7 @@ function createSim(data, setup) {
       let left = budget;
       for (const id of [...all.filter(capital), ...all.filter((id) => !capital(id))]) {
         let squads = Object.hasOwn(pick, id) && Number.isFinite(pick[id]) ? Math.min(500, Math.floor(pick[id])) : 0;
-        if (budget !== null) { const each = squadPoints(BASE[id]); squads = Math.min(squads, Math.floor(left / each)); left -= Math.max(0, squads) * each; }
+        if (budget !== null) { const each = squadPoints(BASE[id],P[p].sub); squads = Math.min(squads, Math.floor(left / each)); left -= Math.max(0, squads) * each; }
         if (squads < 1) continue;
         const def = defOf(p, id), per = def.role === 'capital' ? 80 : def.per;
         plan.push([id, squads, per ? Math.max(1, Math.floor(cap / per)) : Infinity]);
@@ -209,7 +210,7 @@ function createSim(data, setup) {
     };
     const pick = setup.players[p].fleet;
     if (budget === null) return pick ? build(pick) : null;
-    return (pick && build(pick)) || build(pointsFleet(P[p].roster, BASE, budget, cap));
+    return (pick && build(pick)) || build(pointsFleet(P[p].roster, BASE, budget, cap,P[p].sub));
   }
   function fleet(p, size) {
     const ids = P[p].roster;
@@ -841,6 +842,18 @@ function createSim(data, setup) {
         cursor += g.width;
         for (const s of g.members) {
           const fx = s.offX - back, fz = (s.offZ + lat) || 0, lim = sim.size;
+          if (cmd.kind === 'move' && (s.type==='phase_leaper' || s.def.faction==='alien' && s.def.size==='small') &&
+              (s.blinkAt || 0)<=sim.time && !s.stun) {
+            const dx=cmd.x-s.x, dz=cmd.z-s.z, dist=dlen(dx,dz);
+            if (dist>24) {
+              const k=Math.min(1,(s.type==='phase_leaper'?85:38)/dist);
+              s.x=s.px=clamp(s.x+dx*k,-lim,lim);
+              s.z=s.pz=clamp(s.z+dz*k,-lim,lim);
+              s.blinkAt=sim.time+18;
+              s.jumpTick=sim.tick;
+              sim.events.push({t:'warpIn',x:s.x,z:s.z,p,radius:s.def.radius,heading:s.heading});
+            }
+          }
           s.order = { kind: cmd.kind, x: clamp(cmd.x + fx * c - fz * sn, -lim, lim), z: clamp(cmd.z + fx * sn + fz * c, -lim, lim), target: 0 };
           s.target = 0;
         }
@@ -951,6 +964,10 @@ function createSim(data, setup) {
   function fireShot(s, gun, target) {
     const w = gun.w;
     const x = mountX(s, gun.at), z = mountZ(s, gun.at), y = s.y + gun.at[1];
+    if (w.recoil) {
+      s.x -= dcos(s.heading)*w.recoil;
+      s.z -= dsin(s.heading)*w.recoil;
+    }
     const dist = dlen(target.x - x, target.z - z);
     const homing = w.type === 'missile';
     const lead = homing ? 0 : dist / w.speed;
@@ -987,7 +1004,7 @@ function createSim(data, setup) {
   }
 
   // how hard this ship hits right now
-  const strength = (s) => (s.group ? 1.1 : 1) * (s.weak > 0 ? 0.5 : 1);
+  const strength = (s) => (s.def.faction==='human' && !s.def.structure && s.hull<s.def.hull*.65 ? 1.2 : 1) * (s.group ? 1.1 : 1) * (s.weak > 0 ? 0.5 : 1);
 
   function fireBeam(s, gun, t) {
     s.fired = sim.time;
@@ -1115,7 +1132,17 @@ function createSim(data, setup) {
           blast(q.p, q.side, hx, hz, w.splash, w.damage * q.k * 0.5, w, hit);
         }
         if (q.cloud) addCloud(q, hx, hz);
-        damage(hit, w.damage * q.k, w, q.px, q.pz, hx, q.y, hz, q.p, false);
+        let bonus = 0;
+        if (w.shards) {
+          hit.shards = hit.shardUntil > sim.time ? hit.shards+1 : 1;
+          hit.shardUntil = sim.time+2;
+          if (hit.shards >= 6) {
+            hit.shards = 0;
+            bonus = 16;
+            sim.events.push({t:'burst',x:hx,y:q.y,z:hz,radius:5,p:q.p});
+          }
+        }
+        damage(hit, w.damage * q.k + bonus, w, q.px, q.pz, hx, q.y, hz, q.p, false);
       } else if (q.life <= 0) {
         q.dead = true;
         if (w.splash) {
@@ -1153,6 +1180,41 @@ function createSim(data, setup) {
   }
 
   // lingering fields, barriers, auras, carriers and orbital strikes
+  // Boarding retains the target's identity, but detaches it from its old squad.
+  function board(s) {
+    let target;
+    near(s.x,s.z,65,o=>{
+      if (o.alive && o.side!==s.side && !hidden(s,o) && !o.temporary && o.type!=='nexus' && o.progress>=1 &&
+          (!o.def.structure || s.type==='drop_carrier') && !o.shield && o.hull<=o.def.hull*.35 &&
+          dlen(o.x-s.x,o.z-s.z)<42+o.def.radius && (!target || o.id<target.id) &&
+          (o.def.structure || P[s.p].units+P[s.p].queued<cap)) target=o;
+    });
+    if (!target) return;
+    const o=target, prev=P[o.p];
+    if (!o.def.structure) { prev.units--; P[s.p].units++; }
+    if (o.queue) {
+      for (const q of o.queue) prev.queued-=q.n;
+      o.queue=[]; o.work=o.work2=0; o.rallyX=null;
+    }
+    const old=sim.squads.get(o.squad);
+    old.members=old.members.filter(id=>id!==o.id);
+    if (!old.members.length) sim.squads.delete(old.id);
+    o.squad=nextSquad++;
+    sim.squads.set(o.squad,{id:o.squad,p:s.p,type:o.type,members:[o.id]});
+    if (s.type==='hookbill') {
+      o.x=o.px=clamp(s.x+dcos(s.heading)*(s.def.radius+o.def.radius+1),-sim.size,sim.size);
+      o.z=o.pz=clamp(s.z+dsin(s.heading)*(s.def.radius+o.def.radius+1),-sim.size,sim.size);
+      o.jumpTick=sim.tick;
+    }
+    o.p=s.p; o.side=s.side; o.target=o.offX=o.offZ=0;
+    o.order={kind:'idle',x:o.x,z:o.z,target:0};
+    o.def=defOf(s.p,o.type);
+    o.hull=o.def.hull*.45; o.armor=o.shield=o.burnTime=0;
+    o.guns=o.def.guns.map(g=>({...g,cd:2,burst:0,gap:0,target:0}));
+    s.boardAt=sim.time+45;
+    sim.events.push({t:'captured',x:o.x,y:o.y,z:o.z,p:s.p});
+  }
+
   const auras = [];
   function fields() {
     for (const zone of sim.zones) {
@@ -1177,6 +1239,19 @@ function createSim(data, setup) {
 
     for (const f of sim.fields) {
       f.time -= DT;
+      if (f.kind==='mine' && !(sim.tick & 3)) {
+        near(f.x,f.z,40,o=>{
+          if (o.alive && o.side!==f.side && dlen(o.x-f.x,o.z-f.z)<f.radius+o.def.radius) f.time=0;
+        });
+        if (f.time<=0) {
+          blast(f.p,f.side,f.x,f.z,22,180,{damageType:'explosive'},null);
+          sim.events.push({t:'burst',x:f.x,y:0,z:f.z,radius:22,p:f.p});
+        }
+      }
+      if (f.kind === 'repair' && !(sim.tick & 3)) near(f.x,f.z,f.radius,(o)=>{
+        if (o.side===f.side && o.progress>=1 && dlen(o.x-f.x,o.z-f.z)<=f.radius)
+          o.hull=Math.min(o.def.hull,o.hull+24*DT*4);
+      });
       if (f.kind !== 'mark' || (sim.tick & 3)) continue;
       near(f.x, f.z, f.radius + maxRadius, (o) => {
         if (o.side === f.side || dlen(o.x - f.x, o.z - f.z) > f.radius + o.def.radius) return;
@@ -1190,6 +1265,11 @@ function createSim(data, setup) {
     captors.length = 0;
     for (const s of sim.ships) {
       if (!s.alive || s.progress < 1) continue;
+      if (s.def.boarding && !s.stun && !s.temporary && !(sim.tick%15) && (s.boardAt||0)<=sim.time) board(s);
+      if (s.type==='minelayer' && !s.stun && !s.temporary && (s.mineAt||0)<=sim.time && sim.fields.length<60) {
+        sim.fields.push({kind:'mine',p:s.p,side:s.side,x:s.x,z:s.z,radius:14,time:45});
+        s.mineAt=sim.time+12;
+      }
       if (s.def.aura) auras.push(s);
       if (s.def.capture) captors.push(s);
       if (s.def.flags.wall) pylons.push(s);
@@ -1273,21 +1353,29 @@ function createSim(data, setup) {
     damage(t, s.def.ram * strength(s), RAM, s.x, s.z, t.x, t.y, t.z, s.p, true);
   }
 
-  // Scrap Barons pick over wrecks near their ships
+  // Gravity lifts and salvage crews recover nearby wrecks.
   function salvage() {
     for (const w of sim.wrecks) {
       if (w.alloy <= 0) continue;
-      let taker = -1;
-      near(w.x, w.z, 30, (o) => { if (taker < 0 && o.alive && !o.def.structure && P[o.p].sub === 'barons' && dlen(o.x - w.x, o.z - w.z) < 30) taker = o.p; });
+      let taker = -1, lift;
+      near(w.x, w.z, 54, (o) => {
+        if (taker>=0 || !o.alive || o.def.structure || o.stun>0) return;
+        const tractor=o.type==='spire_anchor' || o.type==='gravity_snare';
+        if ((tractor || P[o.p].sub==='barons') && dlen(o.x-w.x,o.z-w.z)<(tractor?54:30)) {
+          taker=o.p;
+          if (tractor) lift=o;
+        }
+      });
       if (taker < 0) continue;
-      const take = Math.min(w.alloy, content.factions.corsairs.subs.barons.salvage ?? 0.9);
+      const take = Math.min(w.alloy, lift ? 3 : content.factions.corsairs.subs.barons.salvage ?? 0.9);
+      if (lift) sim.events.push({t:'lift',x:w.x,z:w.z,tx:lift.x,ty:lift.y,tz:lift.z});
       w.alloy -= take;
       P[taker].alloy += take;
     }
   }
 
   const kit = { near, addSquad };
-  const scavengers = P.some((q) => q.sub === 'barons');
+  const scavengers = P.some((q) => q.sub === 'barons' || q.faction==='alien');
 
   // ---------------------------------------------------------------- opponents
   let fleetTimer = 3;
@@ -1324,7 +1412,7 @@ function createSim(data, setup) {
   }
   function queueWave(pl,type,budget) {
     if (!pl.roster.includes(type)) return false;
-    const def = defOf(pl.id,type), cost = squadPoints(BASE[type]);
+    const def = defOf(pl.id,type), cost = squadPoints(BASE[type],pl.sub);
     const n = Math.min(def.squad,cap-pl.units-pl.queued);
     if (n <= 0 || pl.spent+cost > budget || (limitOf(def)<Infinity && owned(pl.id,type)+n>limitOf(def))) return false;
     pl.batch.push({type,n});
@@ -1344,7 +1432,7 @@ function createSim(data, setup) {
       if ((assembly && !pl.batch.length) || pl.invader) {
         const difficulty = pl.level === 'easy' ? 0.7 : pl.level === 'hard' ? 1.4 : 1;
         const budget = assembly ? pl.points : Math.round((200 + wave.index * 300) * difficulty);
-        const mix = pointsFleet(pl.roster,BASE,budget,cap);
+        const mix = pointsFleet(pl.roster,BASE,budget,cap,pl.sub);
         for (const [type,count] of Object.entries(mix)) {
           for (let i=0;i<count;i++) if (!queueWave(pl,type,budget)) break;
         }
@@ -1455,7 +1543,8 @@ function createSim(data, setup) {
     }
     updateShots();
     updateBeams();
-    if (war) { fields(); economy(); }
+    if (useFields) fields();
+    if (war) economy();
     if (waves && (!sim.wave.done || defense) && sim.tick % sim.wave.period === 0) dropWave();
 
     let dead = 0;

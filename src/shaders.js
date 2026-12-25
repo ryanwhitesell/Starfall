@@ -386,6 +386,7 @@ struct VOut {
   @location(3) @interpolate(flat) mat: f32, @location(4) @interpolate(flat) hull: vec4f,
   @location(5) @interpolate(flat) accent: vec4f, @location(6) localN: vec3f,
   @location(7) @interpolate(flat) jump: f32,
+  @location(8) @interpolate(flat) markings: vec2f,
 }
 @vertex fn vs(v: VIn) -> VOut {
   let model = mat4x4f(vec4f(v.m0.xyz,0.0), v.m1, v.m2, v.m3);
@@ -397,6 +398,7 @@ struct VOut {
   o.local = v.pos;
   o.localN = v.normal;
   o.jump = v.m0.w;
+  o.markings = vec2f(v.m1.w,v.m2.w);
   o.mat = v.mat;
   o.hull = v.hull;
   o.accent = v.accent;
@@ -450,6 +452,29 @@ struct VOut {
     let w = uv * vec2f(4.0, 5.5);
     if (an.y < 0.8 && tone > 0.86 && abs(fract(w.y) - 0.5) < 0.2 && abs(fract(w.x) - 0.5) < 0.28 && hash3(vec3f(floor(w), 3.0)) > 0.55) {
       emit += vec3f(1.0, 0.5, 0.2) * 1.3 * clamp(1.0 - aa * 2.5, 0.0, 1.0);
+    }
+  }
+  let fleet = i.markings.x;
+  if (fleet >= 3.0 && mat <= 1) {
+    rough = 0.16;
+    if (fleet == 4.0) {
+      let shift = 1.0 - abs(dot(view,n));
+      albedo = mix(albedo,vec3f(.28,.035,.45),shift);
+    }
+  }
+  if (fleet > 0.0 && fleet < 3.0 && mat <= 1 && an.y > .65) {
+    if (fleet == 2.0 && abs(p.x+2.0)<.5) {
+      albedo = select(vec3f(.026),vec3f(.86,.42,.02),fract(p.z+p.x)>.5);
+    }
+    // Two-digit identification stencil, projected onto dorsal armour.
+    let q = (p.xz + vec2f(1.4,1.0))*2.5;
+    if (aa < .6 && all(q>=vec2f(0.0)) && q.x<7.0 && q.y<5.0) {
+      let glyph = array<u32,10>(31599u,29850u,29671u,31207u,18925u,31183u,31695u,18727u,31727u,31215u);
+      let col = u32(q.x)%4u;
+      let digit = select(u32(i.markings.y)/10u,u32(i.markings.y),q.x>=4.0)%10u;
+      if (col<3u && (glyph[digit] & (1u << (u32(q.y)*3u+col))) != 0u) {
+        albedo = mix(albedo,vec3f(.86),.78);
+      }
     }
   }
   if (mat == 6) {

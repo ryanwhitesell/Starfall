@@ -735,7 +735,7 @@ function updateWaves(sim) {
     box.player = me;
     box.innerHTML = '<strong></strong> <button data-act="warp" data-arg="wave">Set drop zone</button><div></div>' +
       (w.variant === 'assembly' ? '<details open><summary>Assemble fleet</summary>' +
-        me.roster.map(type => '<button data-act="waveAdd" data-arg="'+type+'">'+esc(sim.def(G.me,type).name)+' ('+squadPoints(sim.base[type])+')</button>').join('') +
+        me.roster.map(type => '<button data-act="waveAdd" data-arg="'+type+'">'+esc(sim.def(G.me,type).name)+' ('+squadPoints(sim.base[type],me.sub)+')</button>').join('') +
         '<button data-act="waveClear">Clear</button></details>' : '');
   }
   const seconds = Math.ceil((w.period - sim.tick % w.period)*DT);

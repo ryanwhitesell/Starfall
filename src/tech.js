@@ -26,18 +26,21 @@ function baseDefs(data) {
 // ------------------------------------------------------------ fleet points
 // what a squad of a ship costs in a points battle, from its resource cost (balance files do not change it)
 const POINTS_RANGE = [500, 50000];
-function squadPoints(def) {
+function branchDiscount(sub) {
+  return sub==='militia' ? .75 : sub==='vassal' ? .7 : 1;
+}
+function squadPoints(def,sub) {
   const c = (def && def.cost) || {};
-  return Math.max(1, Math.round(((c.alloy || 0) + (c.flux || 0)) / 5));
+  return Math.max(1, Math.round(((c.alloy || 0) + (c.flux || 0)) * branchDiscount(sub) / 5));
 }
 // the fleet an unchosen side gets: a share of its points for each class, as squads of each type
 // when the unit cap is too small to field them all, every class is scaled down together
-function pointsFleet(ids, defs, points, cap = Infinity) {
+function pointsFleet(ids, defs, points, cap = Infinity, sub) {
   const share = [0.18, 0.14, 0.2, 0.23, 0.25];
   const squads = [];
   let ships = 0;
   for (let i = 0; i < 5; i++) {
-    squads[i] = Math.floor((points * share[i]) / squadPoints(defs[ids[i]]));
+    squads[i] = Math.floor((points * share[i]) / squadPoints(defs[ids[i]],sub));
     ships += squads[i] * defs[ids[i]].squad;
   }
   const k = Math.min(1, cap / Math.max(1, ships));
@@ -138,6 +141,22 @@ function effectiveDef(data, base, faction, levels, has, sub) {
     def.sight *= 1.25;
   }
   if (!def.structure) {
+    if (base.faction === 'alien' && def.size === 'small') def.stealth = true;
+    if (sub === 'line') {
+      def.armor *= 1.2;
+      for (const g of guns) g.w.damage *= 1.1;
+    }
+    if (sub === 'ops' || sub === 'silent') def.flags.lurk = true;
+    if (sub === 'silent') def.flags.quickCloak = true;
+    if (sub === 'engineers') def.flags.repair = true;
+    if (sub === 'artisans') { def.shield *= 1.15; def.flags.mend = true; }
+    if (sub === 'zealot') for (const g of guns) if (g.w.type === 'beam') g.w.damage *= 1.25;
+    if (sub === 'militia' || sub === 'vassal') {
+      const k = branchDiscount(sub);
+      for (const key of ['alloy','flux']) def.cost[key] = Math.round(def.cost[key]*k);
+      if (sub === 'militia') def.hull *= 0.85;
+      else def.shield *= 0.75;
+    }
     if (sub === 'aegis') def.shield *= 1.15;
     if (sub === 'verdant') def.flags.mend = true;
     if (sub === 'ghost') def.flags.lurk = true;

@@ -19,6 +19,20 @@ const server=require('../server.cjs').createServer();
       return p;
     };
     const a=await page(url);
+    if(process.argv.includes('fleets')){
+      await a.click('[data-go=fleet]');
+      for (const [i,faction] of ['human','alien'].entries()){
+        const slot='[data-slot="'+i+'"]';
+        await a.selectOption(slot+'[data-field=faction]',faction);
+        for (let j=0;j<4;j++) await a.selectOption(slot+'[data-field=sub]',{index:j});
+      }
+      await a.click('#go');
+      await a.waitForFunction(()=>game.G.started && game.sim.time>4);
+      const result=await a.evaluate(()=>[game.sim.players.map(p=>p.faction),game.errors]);
+      console.log(result);
+      if(result[0].join()!=='human,alien'||result[1].length) throw Error('Fleet render failed');
+      return;
+    }
     if(process.argv.includes('solo')){
       for(const [mode,percent] of [['skirmish',75],['fleet',150],['waves',175]]){
         await a.click('[data-go='+mode+']');
@@ -211,6 +225,12 @@ const server=require('../server.cjs').createServer();
     await b.click('#accept');
     await b.waitForSelector('#pick');
     console.log('joined');
+    if(process.argv.includes('expansion')){
+      await a.selectOption('#pick','human');
+      await b.waitForFunction(()=>game.lobby.lobby.slots[0].faction==='human');
+      await b.selectOption('#pick','alien');
+      await a.waitForFunction(()=>game.lobby.lobby.slots[1].faction==='alien');
+    }
     for (const p of [a,b]) {
       await p.waitForSelector('.startChart');
       if (await p.locator('[data-field]:disabled,[data-rule]:disabled').count() || await p.isDisabled('#go') !== (p===b)) throw Error('Lobby permissions');

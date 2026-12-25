@@ -16,6 +16,11 @@ function castPower(sim, kit, p, x, z) {
   const field = (kind, time) => sim.fields.push({ kind, p, side: pl.side, x, z, radius: r, time });
 
   switch (power.effect) {
+    case 'orbital':
+      sim.strikes.push({p,side:pl.side,x,z,time:STRIKE.delay});
+      sim.events.push({t:'strikeWarn',x,z,p});
+      break;
+    case 'repairfield': field('repair',15); break;
     case 'dome': field('dome', 10); break;
     case 'mark': field('mark', 10); break;
     case 'bloom':

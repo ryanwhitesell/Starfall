@@ -1,0 +1,96 @@
+"""Expand the two expedition fleets from the game's class baselines."""
+from copy import deepcopy
+
+
+def expand_fleets(data):
+    weapons = data['weapons']
+
+    def gun(key, source, name, **stats):
+        weapons[key] = dict(deepcopy(weapons[source]), name=name, **stats)
+
+    gun('driver','r_siege','Spinal mass driver',damage=185,cooldown=8,burst=1,arc=.38,speed=310,spread=0,recoil=3)
+    gun('heavy_driver','driver','Heavy spinal driver',damage=520,cooldown=10,range=160,recoil=5)
+    gun('nuclear','r_rocket','Nuclear torpedo',damage=650,cooldown=42,burst=1,splash=45,range=150,tracking=.65,spread=0)
+    weapons['nuclear']['visual'].update(width=1.4,impact=25,light=90)
+    gun('swarm','r_rocket','Swarm launcher',damage=10,burst=7,burstGap=.08,smoke=True)
+    gun('guided','d_bolt','Guided plasma',type='missile',tracking=3,speed=95)
+    weapons['guided']['visual']['trail']=[.1,.8,1]
+    gun('shards','d_bolt','Crystal needles',damage=2.8,burst=3,burstGap=.09,cooldown=.8,shards=True)
+    gun('orb','d_bomb','Burning plasma orb',damage=58,effects={'burn':3})
+    gun('sweep','c_lance','Sweeping arc',duration=2.6,damage=95,sweep=True)
+    gun('glass','sweep','Glassing lance',duration=4,damage=510,range=155,cooldown=11,effects={'burn':8})
+    weapons['glass']['visual'].update(width=3,glow=5)
+    for key, base in [('human','corsairs'),('alien','dominion')]:
+        for mount in ['pd','heavy','battery']:
+            weapons[mount+'_'+key]=weapons[mount+'_'+base]
+
+    # Each row begins with the default fleet pick. Last four support ships
+    # are branch exclusives, one per branch in order.
+    human=[
+        'dart:r_gun delta_sabre:swarm',
+        'anvil:r_bomb gravedigger:r_siege stingray:swarm',
+        'sawback:r_flak warhound:swarm nightjar:r_hook',
+        'longbow:driver hammerhead:r_cannon tuning_fork:swarm brickwork:r_siege',
+        'sovereign:heavy_driver citadel:r_siege trident_mass:swarm orbital_hammer:heavy_driver warden_keel:r_cannon',
+        'drop_carrier:r_flak flak_barge:r_flak siege_barge:nuclear minelayer:r_point field_tender:r_point']
+    alien=[
+        'glider:guided stingtail:shards trisk:d_bolt needlefish:shards',
+        'bloat_ray:orb alien_maw:d_bomb shroud:guided',
+        'talon:d_caster wasp_queen:shards hookbill:r_hook',
+        'split_crown:sweep bellflower:orb sabre_ray:c_lance broken_ring:guided',
+        'tide_sovereign:glass sun_lance:glass orchid:sweep',
+        'spire_anchor:sweep mender_bloom:guided gravity_snare:orb phase_leaper:shards']
+    branches=[
+        ('line','Line Navy','+20% armour and +10% gun damage.','Planetary defence gun','orbital','Bombard the marked area after a delay.'),
+        ('ops','Black Ops','Idle ships cloak. Siege barges carry nuclear torpedoes.','Blackout','vanish','Cloak nearby ships.'),
+        ('militia','Colonial Militia','Ships cost 25% less and have 15% less hull.','Breakthrough','frenzy','Accelerate friendly weapons for 8 seconds.'),
+        ('engineers','Fleet Engineers','Ships self-repair out of combat.','Deploy repair field','repairfield','Repair nearby allies for 15 seconds.'),
+        ('zealot','The Zealot Order','Beams deal 25% more damage.','Fervour','frenzy','Accelerate friendly weapons for 8 seconds.'),
+        ('artisans','The Artisans','+15% shields and passive hull repair.','Sanctuary','dome','Deploy a protective dome for 10 seconds.'),
+        ('vassal','Vassal Swarm','Ships cost 30% less with 25% less shielding.','Swarm surge','frenzy','Accelerate friendly weapons for 8 seconds.'),
+        ('silent','Silent Blades','Idle ships cloak and recloak faster.','Ambush','vanish','Cloak nearby ships.')]
+    for race,rows in [('human',human),('alien',alien)]:
+        navy=race=='human'
+        groups=[]
+        for tier,row in enumerate(rows):
+            group=[]
+            groups.append(group)
+            for i,entry in enumerate(row.split()):
+                key,primary=entry.split(':')
+                group.append(key)
+                ship=deepcopy(data['ships'][['sparrow','halberd','sentinel','resolve','dawnbringer','warden'][tier]])
+                ship.pop('aura',None)
+                ship.pop('per',None)
+                ship.update(name=key.removeprefix('alien_').replace('_',' ').title(),model=key,faction=race,systems=[])
+                hp=ship['hull']+ship['armor']+ship['shield']
+                ship.update(hull=round(hp*(.48 if navy else .27)),armor=round(hp*(.57 if navy else .09)),
+                            shield=0 if navy else round(hp*.64),shieldRegen=0 if navy else ship['shieldRegen']*1.55)
+                ship['speed']=round(ship['speed']*[1,1.08,.94,1.12,.9][i],2)
+                for j,m in enumerate(ship['weapons']):
+                    m['weapon']=primary if j==0 else ('r_point' if navy else 'd_point')
+                if tier==0: ship['weapons']=ship['weapons'][:1]
+                if tier==4: ship['weapons'][1]['weapon']='swarm' if navy else 'sweep'
+                if key=='siege_barge': ship['per']=150
+                if key in ('nightjar','shroud'): ship['stealth']=True
+                if primary=='orb': ship['cloud']=True
+                if primary=='glass': ship['systems'].append('trail')
+                if key in ('flak_barge','citadel','brickwork','sawback'): ship['systems'].append('intercept')
+                if key in ('drop_carrier','warden_keel','orchid','wasp_queen'): ship['systems'].append('carrier')
+                if key in ('drop_carrier','hookbill'): ship['boarding']=True
+                if key in ('field_tender','mender_bloom','bellflower'): ship['aura']=dict(radius=60,repair=14,recharge=0 if navy else 18)
+                if key in ('gravity_snare','spire_anchor'): ship['aura']=dict(radius=68,slow=.48)
+                data['ships'][key]=ship
+                data['upgrades'][key]=[
+                    dict(name='Reinforcement',text='+20% hull and armour',stats=dict(hull=1.2,armor=1.2)),
+                    dict(name='Targeting',text='+12% weapon range',weapon=dict(range=1.12)),
+                    dict(name='Overcharge',text='+25% damage',weapon=dict(damage=1.25))]
+        unique=groups[-1][-4:]
+        units=[g[0] for g in groups[:5]]+[k for g in groups for k in g if k not in unique and k not in [r[0] for r in groups[:5]]]
+        subs={}
+        for unit,(key,name,passive,title,effect,text) in zip(unique,branches[:4] if navy else branches[4:]):
+            subs[key]=dict(name=name,unit=unit,passive=passive,durability=1,fleetDurability=1,
+                ability=dict(name=title,text=text,flux=130,cooldown=85,radius=42,effect=effect))
+        data['factions'][race]=dict(name='Human Navy' if navy else 'Alien Conclave',units=units,subs=subs,
+            tech='Ballistics' if navy else 'Phase plasma',color=3 if navy else 4,doctrine=None,
+            hull=[.12,.14,.16] if navy else [.12,.035,.22],weaponColor=[1,.56,.15] if navy else [.1,.85,1],
+            blurb='Damaged hulls hit harder. Drop Carriers board damaged targets.' if navy else 'Regenerating shields, cloaked fighters and phase jumps. Hookbills seize damaged ships.')

@@ -6,10 +6,13 @@ import pathlib
 
 here = pathlib.Path(__file__).parent
 # concatenation order matters
-FILES = ['dmath.js', 'state.js', 'tech.js', 'ai.js', 'sim.js', 'powers.js', 'meshes.js', 'structures.js', 'shaders.js', 'render.js', 'fx.js', 'sound.js',
+FILES = ['dmath.js', 'state.js', 'tech.js', 'ai.js', 'sim.js', 'powers.js', 'meshes.js', 'fleet-models.js', 'structures.js', 'shaders.js', 'render.js', 'fx.js', 'sound.js',
          'scene.js', 'hud.js', 'input.js', 'menu.js', 'admin.js', 'ship-pickers.js', 'protocol.js', 'fleet-presets.js', 'appearance.js', 'net.js', 'editors.js', 'tutorial.js', 'main.js']
 
 data = {p.stem: json.loads(p.read_text(encoding='utf8')) for p in sorted((here / 'data').glob('*.json'))}
+
+from src.fleets import expand_fleets
+expand_fleets(data)
 
 # catch broken content here, not in the middle of a battle
 units = {**data['ships'], **data['structures']}
@@ -21,7 +24,7 @@ for unit_id, unit in units.items():
     assert len(data['upgrades'].get(unit_id, [])) == 3, f'{unit_id}: needs three upgrade tiers'
 for faction_id, faction in data['factions'].items():
     assert all(u in data['ships'] for u in faction['units']), f'{faction_id}: unknown unit'
-    assert len(faction['subs']) == 3 and all(x['unit'] in data['ships'] for x in faction['subs'].values()), f'{faction_id}: sub-factions'
+    assert len(faction['subs']) in (3,4) and all(x['unit'] in data['ships'] for x in faction['subs'].values()), f'{faction_id}: sub-factions'
     assert not faction['doctrine'] or faction['doctrine'] in data['upgrades'], f'{faction_id}: no doctrine'
 for map_id, m in data['maps'].items():
     assert len(m['starts']) >= 2, f'{map_id}: needs at least two starts'
