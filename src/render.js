@@ -40,13 +40,21 @@ async function createRenderer(canvas, qualityName) {
   // browsers hide WebGPU from pages that are not secure, whatever the device can do
   if (!navigator.gpu && !window.isSecureContext) throw new Error('This address is not secure, so the browser has turned WebGPU off. Open the game at its https:// address instead.');
   if (!navigator.gpu) throw new Error('This game needs WebGPU. Open it in a current Chrome, Edge or Safari.');
-  const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
-  if (!adapter) throw new Error('This browser has WebGPU, but cannot use it with this device\'s graphics. Update the browser and the device, or try another device.');
+  // Older phones and tablets have no driver for full WebGPU. Chrome can still run its compatibility mode there, on OpenGL ES.
+  const core = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }), compat = !core;
+  const adapter = core || await navigator.gpu.requestAdapter({ featureLevel: 'compatibility' });
+  if (!adapter) {
+    // name the graphics chip, on screen and in the server's log
+    const gl = document.createElement('canvas').getContext('webgl2'), named = gl?.getExtension('WEBGL_debug_renderer_info');
+    const chip = gl ? `${gl.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}, ${gl.getParameter(gl.VERSION)}` : 'no WebGL 2 either';
+    throw new Error(`This browser has WebGPU, but cannot use it with this device's graphics (${chip}). Update the browser and the device, or try another device.`);
+  }
   const device = await adapter.requestDevice();
   const ctx = canvas.getContext('webgpu');
   const format = navigator.gpu.getPreferredCanvasFormat();
   ctx.configure({ device, format, alphaMode: 'opaque' });
-  const Q = QUALITY[qualityName] || QUALITY.high;
+  // what that mode cannot do: smooth the edges of an HDR picture, or choose which corner a flat value comes from
+  const Q = compat ? { ...QUALITY[qualitySetting() === 'auto' ? 'low' : qualityName] || QUALITY.low, samples: 1 } : QUALITY[qualityName] || QUALITY.high;
   const SAMPLES = Q.samples;
 
   const errors = [];
@@ -60,7 +68,7 @@ async function createRenderer(canvas, qualityName) {
 
   const buffer = (size, usage) => device.createBuffer({ size, usage: usage | GPUBufferUsage.COPY_DST });
   const vertexBuffer = (data) => { const b = buffer(data.byteLength, GPUBufferUsage.VERTEX); device.queue.writeBuffer(b, 0, data); return b; };
-  const module = (code) => device.createShaderModule({ code });
+  const module = (code) => device.createShaderModule({ code: compat ? code.replaceAll('@interpolate(flat)', '@interpolate(flat, either)') : code });
   const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'repeat' });
   const clampSampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
 
@@ -447,5 +455,5 @@ async function createRenderer(canvas, qualityName) {
     device.queue.submit([enc.finish()]);
   }
 
-  return { device, errors, meshes, addMesh, addHull, hullPart, portrait, frameData, spriteData, shieldData, resize, draw, setEnvironment, previewPlanet, quality: Q, stats, gpu: [adapter.info?.vendor, adapter.info?.architecture, adapter.info?.description].filter(Boolean).join(' ') };
+  return { device, errors, meshes, addMesh, addHull, hullPart, portrait, frameData, spriteData, shieldData, resize, draw, setEnvironment, previewPlanet, quality: Q, stats, gpu: [adapter.info?.vendor, adapter.info?.architecture, adapter.info?.description, compat && 'compatibility mode'].filter(Boolean).join(' ') };
 }
