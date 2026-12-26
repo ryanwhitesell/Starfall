@@ -12,6 +12,13 @@ loadMeshes();
 
 let accumulator = 0, loading = false, resolutionScale = 1;
 
+// what every report to the server says about the game at that moment
+crashlog.describe(() => ({
+  screen: currentScreen || 'battle', quality: G.renderer.quality.level, gpu: G.renderer.gpu, room: G.net?.room?.id, online: !!G.net, slot: G.net ? G.me : undefined,
+  mode: G.started ? G.setup?.mode : undefined, map: G.started ? G.setup?.map?.name : undefined, simTime: G.sim && Math.round(G.sim.time), tick: G.sim?.tick, ships: G.sim?.ships.length,
+  fps: Math.round(fps), memoryMB: performance.memory && Math.round(performance.memory.usedJSHeapSize / 1e6), ping: G.net?.ping,
+}));
+
 // ships designed in the builder need their own meshes
 function loadCustomMeshes(custom) {
   for (const [id, ship] of Object.entries(custom?.ships || {})) addShipMesh(id, customModel(ship.design, ship.radius), ship.radius);
@@ -38,10 +45,13 @@ async function prepare(setup) {
   accumulator = 0;
   resetHud();
   makeScenery();
-  // have the ships of this match ready before it opens
-  const fleet = [...new Set([...G.sim.players.flatMap((p) => p.roster || []), ...G.sim.ships.map((s) => s.type)])].filter(FLEET_HULLS.has);
+  // have the ships of this match ready before it opens; an editor only shows what it puts there itself
+  const range = setup.mode === 'range';
+  const fleet = [...new Set([...(range ? [] : G.sim.players.flatMap((p) => p.roster || [])), ...G.sim.ships.map((s) => s.type)])].filter(FLEET_HULLS.has);
   const hulls = Promise.all(fleet.map((id) => hullStore.want(id, 1))).then(() => { fleet.forEach((id) => hullStore.want(id, 0)); });
   await G.renderer.setEnvironment(setup.planet && setup.planet !== 'map' ? setup.planet : setup.map.env, setup.orbit, setup.planetSeed ?? setup.seed);
+  const yards = setup.mode === 'fleet' || range ? null : wantStations(setup.players);
+  await yards;
   await Promise.race([hulls, new Promise((r) => setTimeout(r, 4000))]);
 }
 
@@ -77,6 +87,7 @@ async function startMatch(setup, after = null, net = null) {
   } catch (error) {
     // a map or design that cannot be loaded must not leave the game stuck on this screen
     console.error(error);
+    crashlog.report('match failed to load', error);
     loading = false;
     G.net?.leave();
     G.net = G.after = null;
@@ -93,6 +104,7 @@ async function startMatch(setup, after = null, net = null) {
   cam.dist = cam.wantDist = war ? 210 : 260;
   cam.pitch = 0.92;
   G.started = true;
+  crashlog.note(`match: ${setup.mode} on ${setup.map.name}, ${net ? 'online' : 'solo'}, ${G.sim.ships.length} ships`);
   hud.ended = false;
   $('hud').hidden = false;
   $('chat').hidden = !net;
@@ -131,6 +143,7 @@ function stepSim(commands) {
 let last = performance.now(), fps = 60, simMs = 0, slowFor = 0, miniTimer = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  crashlog.frame(now);
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   if (loading || !G.sim) return;
@@ -173,7 +186,7 @@ function frame(now) {
   if (steps) simMs += ((performance.now() - t0) / steps - simMs) * 0.05;
 
   if (G.started) panKeys(real);
-  else if (G.preview) { updateRange(real); cam.yaw += real * (currentScreen === 'ships' && editorCam.spin ? 0.3 : 0); }
+  else if (G.preview) { panKeys(real); updateRange(real); cam.yaw += real * (currentScreen === 'ships' && editorCam.spin ? 0.3 : 0); }
   else {
     cam.yaw += real * 0.02;
     if (G.sim.winner !== -1 || G.sim.time > 90) { menuBattle(); return; }
@@ -229,6 +242,8 @@ window.game = {
   sound: SOUND, get sim() { return G.sim; }, get lobby() { return lobby; }, G, data: DATA, cam, errors: G.renderer.errors,
   stats: () => ({ fps: +fps.toFixed(1), simMs: +simMs.toFixed(2), scale: resolutionScale, tris: Math.round(G.renderer.stats.triangles), instances: G.renderer.stats.instances, sprites: G.fx.count(), sound: SOUND.ctx?.state, sounds: SOUND.played, level: +SOUND.level().toFixed(3) }),
   screen: (x, z) => project(x, 0, z),
+  // fills the frame's buffers once, for measuring what drawing them costs
+  bufs: () => buildScene(1, 1 / 120, performance.now() / 1000),
   start: startMatch,
   // time whole frames without waiting on the screen: the biggest battle there is, from `at` seconds in
   async bench(at = 25, dist = 900, frames = 300) {

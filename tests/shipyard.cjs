@@ -2,11 +2,11 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const {DATA}=require('../dist/rules.cjs');
-const source=['dmath','tech','ai','sim','powers','meshes','fleet-models','sockets','blueprints','shipyard','fleet/kit','fleet/human','fleet/alien','fleet/hull','fleet/store','protocol','editors','yard-ui']
+const source=['dmath','tech','ai','sim','powers','meshes','fleet-models','sockets','blueprints','shipyard','fleet/kit','fleet/human','fleet/alien','fleet/stations','fleet/hull','fleet/store','protocol','editors','yard-ui']
  .map(f=>readFileSync('src/'+f+'.js','utf8').split('// ---------------------------------------------------------------- maps')[0]).join('\n');
 const {createSim,MODELS,buildModel,stockDesign,makeShip,cleanCustom,CONCEPTS,DRIVES,yardModel,hardpoint,rollBlueprint}=new Function('DATA','screens',source+'\ninstallFleet();return {createSim,MODELS,buildModel,stockDesign,makeShip,cleanCustom,CONCEPTS,DRIVES,yardModel,hardpoint,rollBlueprint}')(DATA,{});
 test('all concepts resolve, normalize, serialize and build at game LODs',()=>{
-  assert.equal(Object.keys(CONCEPTS).length,85);
+  assert.equal(Object.keys(CONCEPTS).length,95);
   const unique=new Set(),cost=[0,0];
   for(const b of Object.values(CONCEPTS)){
     const d=stockDesign(b.id),s=makeShip({design:d},{});
@@ -22,7 +22,7 @@ test('all concepts resolve, normalize, serialize and build at game LODs',()=>{
       if(detail===true)unique.add(require('node:crypto').createHash('sha256').update(m.data).digest('hex'));
     }
   }
-  assert.equal(unique.size,85);
+  assert.equal(unique.size,95);
   console.log('Average far / near triangles',cost.map(v=>Math.round(v/85)));
 });
 test('six proof hulls accept all drives at both levels',()=>{
@@ -156,7 +156,7 @@ test('rigged propulsion bounds remain finite across all 1020 hull and drive pair
 test('every fleet ship fires from the guns on its hull, in turn',()=>{
   const {sockets,loadHulls}=require('../tools/sockets.cjs');
   const hulls=loadHulls(),table=sockets(DATA,hulls);
-  assert.equal(Object.keys(table).length,44);
+  assert.equal(Object.keys(table).length,54);
   const written=new Function(readFileSync('src/sockets.js','utf8')+';return SOCKETS')();
   assert.deepEqual(written,table,'run node tools/sockets.cjs');
   for(const unit of Object.keys(table)){

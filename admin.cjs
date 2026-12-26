@@ -85,7 +85,7 @@ async function update(root) {
   }
 }
 
-function createAdmin({file, active, restart, roomCount, instance}) {
+function createAdmin({file, active, restart, roomCount, instance, log}) {
   let saved = active;
   let busy = false;
   const sessions = new Map();
@@ -125,6 +125,7 @@ function createAdmin({file, active, restart, roomCount, instance}) {
     const token=req.headers['x-starfall-admin'];
     if (!sessions.has(token)) return error(401,'Session expired. Open Server admin again.');
     if (m.action==='logout') { sessions.delete(token); return reply(200,{}); }
+    if (m.action==='logs') return reply(200,{entries:log.recent().reverse()});
     if (busy) return error(409,'A server change is already in progress.');
     if (!['save','restart','update'].includes(m.action)) return error(400,'Unknown action.');
     busy=true;
@@ -135,6 +136,7 @@ function createAdmin({file, active, restart, roomCount, instance}) {
       try { save(file,next); }
       catch { throw Error('Could not write server.yaml. Check file permissions.'); }
       saved=next;
+      log.info('admin '+m.action);
       if (m.action==='save') {
         busy=false;
         return reply(200,status());
@@ -143,6 +145,7 @@ function createAdmin({file, active, restart, roomCount, instance}) {
       reply(202,status());
     } catch (e) {
       busy=false;
+      log.warn('admin '+m.action+' failed',{message:e.message});
       return error(400,e.message);
     }
   };

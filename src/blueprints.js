@@ -58,6 +58,8 @@ Gravity impellers|Twin wells, radial vanes, thick belt|26 6 0|H46
 Bow drives|Forward outriggers, long trails, slim core|14 6 0|H47|dart
 Plasma trench|Forked tail, glowing channel, chisel nose|25 6 0|H48
 Vengeance|Upright blade hull, twin arms, four great guns|0 6 0||vengeance
+Vesper|Notched flying wing, canted tails, line drive|-2 8 0||vesper
+Umbra|Faceted mountain, stepped keep, twin line drives|-6 20 0||umbra
 `)
 catalog('A',`
 Swift|Needle bow, swept fins, satellite blades|8 5 0||stingtail
@@ -96,6 +98,14 @@ Harvester|Broad sweeping wings, inner ribs, needle|-4 6 0||hookbill
 Lattice|Oval cage, zigzag ribs, inner dart|-14 5 0
 Ascendant|Twin high arches, thick keel, braided tail|2 7 0
 Thorn|Bronze crest, seven spears, black core|-12 8 0
+Dread Maw|Ring of jaws, swallowed star, torn ribs|-6 14 0||dread_maw
+Thorn Cathedral|Outer scythes, caged sun, crown spires|-14 16 0||thorn_cathedral
+Ravager|Upright carapace, twin fists, four plasma lances|0 10 0||ravager
+Brood Ark|Broad shell, flank hives, launch throats|-8 16 0||brood_ark
+Eclipse Gate|Broken silver rings, long needle|-6 6 0||eclipse_gate
+Widow|Eight reaching blades, burning abdomen|-20 14 0||widow
+Basilisk|Rearing serpent, spread hood, scythe arms|-4 46 0||basilisk
+Obelisk|Upright spindle, four tall scythes, lances|0 14 0||obelisk
 `)
 const DRIVES=Object.keys(CONCEPTS).filter(k=>CONCEPTS[k].drive===k);
 const CONCEPT_BY_UNIT=Object.fromEntries(Object.values(CONCEPTS).filter(b=>b.ship).map(b=>[b.ship,b.id]));
@@ -135,7 +145,7 @@ function yardScale(d,r) {
   const k=r/52;
   return [k*(d.length||1),k*(d.height||1),k*(d.width||1)];
 }
-// The 44 fleet ships carry their own guns: every muzzle on the hull, in world units.
+// The fleet ships carry their own guns: every muzzle on the hull, in world units.
 function muzzlesOf(d,i,weapon,r){
   const unit=CONCEPTS[d.blueprint].ship, rows=SOCKETS[unit];
   if(!rows)return null;

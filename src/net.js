@@ -74,6 +74,7 @@ function createSession(name, room) {
     channel?.close();
   };
   function fail(why) {
+    crashlog.report(running?'match dropped':'lobby closed',why,{},running?'error':'warn');
     net.status=why;
     net.dead=true;
     net.waiting=false;
@@ -111,12 +112,13 @@ function createSession(name, room) {
       }
       send(hello);
     };
-    channel.onclose = () => {
+    channel.onclose = e => {
       if (closed) return;
       if (!running) return fail('Disconnected. Return to Online multiplayer and try again.');
       if (!deadline) {
         deadline=Date.now()+30000;
         net.waiting=true;
+        crashlog.report('connection lost','Reconnecting (code '+e.code+')',{turn},'warn');
         chatLine('Game','Reconnecting… Keep this page open.');
       }
       if (Date.now()>=deadline) return fail('Reconnect expired. Leave via the menu.');
@@ -130,6 +132,7 @@ function createSession(name, room) {
       if (m.t==='pong') net.ping=Math.round(performance.now()-m.time);
       if (m.t==='resumed') {
         deadline=null;
+        crashlog.note('reconnected');
         chatLine('Game','Reconnected.');
         if (loaded) send({t:'ready'});
       }
@@ -167,7 +170,8 @@ function createSession(name, room) {
           await startMatch(setup,'online',net);
           loaded=true;
           send({t:'ready'});
-        } catch {
+        } catch (error) {
+          crashlog.report('match failed to load',error);
           running=false;
           fail('Match data could not be loaded. Return to multiplayer and try again.');
         }

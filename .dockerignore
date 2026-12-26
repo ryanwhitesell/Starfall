@@ -3,6 +3,7 @@
 !package*.json
 !server.cjs
 !admin.cjs
+!log.cjs
 !src/
 !src/**
 !data/

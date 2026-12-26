@@ -2,7 +2,9 @@ const http = require('node:http');
 const {readFileSync} = require('node:fs');
 const {randomBytes, randomInt} = require('node:crypto');
 const {WebSocketServer} = require('ws');
+const path = require('node:path');
 const admin = require('./admin.cjs');
+const {createLog, describe} = require('./log.cjs');
 const {DATA, BUILD, PROTOCOL, PAINTS, DRIVES, CONCEPT_BY_UNIT, matchOptions, configureMatch, cleanName, cleanText, cleanCommand, subKey, rosterOf} = require('./dist/rules.cjs');
 
 const token = () => randomBytes(18).toString('base64url');
@@ -13,6 +15,7 @@ function send(ws, message) {
   if (ws.bufferedAmount > 2e6) return ws.terminate();
   ws.send(JSON.stringify(message));
 }
+const quiet = createLog();
 function refuse(ws, why) {
   send(ws, {t:'refuse', why});
   ws.close();
@@ -92,7 +95,8 @@ function settings(d, members, editor = members[0]) {
 }
 
 class Room {
-  constructor(name,listed) {
+  constructor(name,listed,log=quiet) {
+    this.log = log;
     this.id = token();
     this.name = name;
     this.creator = token();
@@ -105,6 +109,11 @@ class Room {
     this.hashes = new Map();
     this.pending = [];
     this.stalls = 0;
+  }
+  // who is in it and how far they are, for the log
+  state() {
+    return {room:this.id,name:this.name,turn:this.turn,seconds:this.since&&Math.round((Date.now()-this.since)/1000),
+      players:this.members.map(p=>({slot:p.slot,name:p.name,ack:p.ack,ready:!!p.ready,connected:!!p.ws}))};
   }
   broadcast(m) { for (const p of this.members) send(p.ws,m); }
   readySlots() {
@@ -130,6 +139,7 @@ class Room {
       ws.player = p;
       previous?.terminate();
       p.until = null;
+      this.log.info('player reconnected',{room:this.id,slot:p.slot,name:p.name,turn:this.turn});
       send(ws,{t:'resumed'});
       for (let n=m.next;n<this.turn;n++) send(ws,this.history.get(n));
       return;
@@ -169,6 +179,7 @@ class Room {
   }
   remove(p) {
     this.members = this.members.filter(x=>x!==p);
+    if (this.running) this.log.info('player left',{room:this.id,slot:p.slot,name:p.name,turn:this.turn});
     if (!this.members.length) return this.end('Room closed.');
     if (this.running) {
       this.pending.push({kind:'depart',p:p.slot});
@@ -216,6 +227,9 @@ class Room {
     check(JSON.stringify(start).length<=512000);
     this.running=true;
     this.since=Date.now();
+    this.record={build:BUILD,setup:start.setup,turns:[]};
+    this.log.info('match started',{room:this.id,mode:start.setup.mode,map:d.map,cap:d.cap,bytes:JSON.stringify(start).length,
+      players:players.map((p,i)=>({slot:i,control:p.control,name:p.name,faction:p.faction,sub:p.sub}))});
     this.broadcast(start);
   }
   message(p,m) {
@@ -265,9 +279,12 @@ class Room {
       p.ack=m.turn;
       p.progress=Date.now();
       if (m.turn%30===0 && ['number','string'].includes(typeof m.hash)) {
-        if (this.hashes.has(m.turn) && this.hashes.get(m.turn)!==m.hash)
+        const first=this.hashes.get(m.turn);
+        if (first && first.hash!==m.hash) {
+          this.mismatch={hashes:[first,{hash:m.hash,slot:p.slot,name:p.name}],mismatchTurn:m.turn};
           return this.end('Desync in room '+this.id+' at turn '+m.turn);
-        this.hashes.set(m.turn,m.hash);
+        }
+        if (!first) this.hashes.set(m.turn,{hash:m.hash,slot:p.slot,name:p.name});
       }
     }
   }
@@ -279,27 +296,41 @@ class Room {
     for (const p of [...this.members]) {
       if (p.until && now>=p.until) this.remove(p);
       else if (!p.until && (!p.ready || this.turn-p.ack>25) && now-(p.progress||this.since)>60000) {
+        this.log.error('player timed out',{...this.state(),slot:p.slot,saved:this.log.match(this.record)});
         refuse(p.ws,'Loading or playback timed out.');
         this.remove(p);
       }
     }
     if (this.closed) return;
     if (this.members.some(p=>!p.ready || this.turn-p.ack>25)) {
-      if (!this.waiting && this.turn) this.stalls++;
+      if (!this.waiting && this.turn) {
+        this.stalls++;
+        this.waitingSince=now;
+      }
+      // Short waits are ordinary. Name the player holding up a long one, once.
+      if (this.waitingSince && now-this.waitingSince>3000) {
+        this.waitingSince=0;
+        this.log.warn('match held up',this.state());
+      }
       this.waiting=true;
       return;
     }
     this.waiting=false;
+    this.waitingSince=0;
     const n=this.turn++;
     const turn={t:'turn',n,cmds:this.pending.splice(0)};
+    if (turn.cmds.length) this.record.turns.push([n,turn.cmds]);
     this.history.set(n,turn);
     this.history.delete(n-600);
     this.hashes.delete(n-600);
     this.broadcast(turn);
   }
   end(reason) {
+    if (this.closed) return;
     this.desync=reason.startsWith('Desync');
     this.closed=true;
+    const broken=this.running && this.members.length>0;
+    if (this.running) this.log[broken?'error':'info'](this.desync?'desync':'match ended',{...this.state(),reason,...this.mismatch,saved:broken?this.log.match(this.record):undefined});
     for (const p of this.members) if (p.ws) refuse(p.ws,reason);
     this.members=[];
   }
@@ -308,8 +339,9 @@ class Room {
 function createServer(options={}) {
   const instance=token();
   const active=options.active;
+  const log=options.log || createLog();
   const rooms=new Map();
-  const handleAdmin=active && admin.createAdmin({...options,instance,roomCount:()=>rooms.size});
+  const handleAdmin=active && admin.createAdmin({...options,instance,roomCount:()=>rooms.size,log});
   const files=new Map(['index.html','starfall-designer.html'].map(f=>['/'+f,readFileSync(__dirname+'/dist/'+f)]));
   // TLS may terminate at the proxy. Match the browser origin independently
   // of the internal Host header, for both room creation and socket upgrades.
@@ -317,6 +349,7 @@ function createServer(options={}) {
   const originOK = req => origins.size
     ? origins.has(req.headers.origin)
     : req.headers.origin === 'http://' + req.headers.host;
+  const reports=[];
   let draining=false, lastTick=Date.now();
   const metrics={disconnects:0,desyncs:0,stalls:0,maxTickDelayMs:0};
   const server=http.createServer(async(req,res)=>{
@@ -330,7 +363,28 @@ function createServer(options={}) {
     if (path==='/api/admin' && handleAdmin) {
       if (!originOK(req)) return reply(403,{error:'Origin is not allowed.'});
       try { return await handleAdmin(req,res,reply); }
-      catch { return reply(500,{error:'Server administration unavailable.'}); }
+      catch (error) { log.error('admin error',describe(error)); return reply(500,{error:'Server administration unavailable.'}); }
+    }
+    if (path==='/api/log' && req.method==='POST') {
+      if (!originOK(req)) return reply(403,{});
+      // Anyone can post here, so a flood is dropped instead of filling the log.
+      const now=Date.now();
+      while (reports.length && reports[0]<now-60000) reports.shift();
+      if (reports.length>=60) return reply(429,{});
+      reports.push(now);
+      try {
+        let body='';
+        req.setEncoding('utf8');
+        for await (const chunk of req) {
+          body+=chunk;
+          if (body.length>32768) return reply(413,{});
+        }
+        const {event,level,time,...details}=JSON.parse(body);
+        if (typeof event!=='string') return reply(400,{});
+        const player=rooms.get(details.room)?.members.find(p=>p.slot===details.slot)?.name;
+        log.write(level,'player: '+cleanText(event).slice(0,60),{player,...details});
+        return reply(202,{});
+      } catch { return reply(400,{}); }
     }
     if (path==='/api/rooms' && req.method==='POST') {
       if (!originOK(req)) return reply(403,{});
@@ -343,7 +397,7 @@ function createServer(options={}) {
         }
         const m=JSON.parse(body);
         if (draining || rooms.size>=100) return reply(503,{});
-        const room=new Room(cleanText(m.name).slice(0,32)||'Match',m.listed===true);
+        const room=new Room(cleanText(m.name).slice(0,32)||'Match',m.listed===true,log);
         room.external=active?.external;
         rooms.set(room.id,room);
         return reply(201,{id:room.id,name:room.name,creator:room.creator,secret:room.secret});
@@ -358,7 +412,8 @@ function createServer(options={}) {
   const sockets=new WebSocketServer({server,path:'/ws',maxPayload:512000,
     verifyClient:({req})=>originOK(req)&&sockets.clients.size<800});
   sockets.on('connection',ws=>{
-    ws.on('error',()=>ws.terminate());
+    const who=()=>({room:ws.player?.room.id,slot:ws.player?.slot,name:ws.player?.name});
+    ws.on('error',error=>{ log.warn('socket error',{...who(),message:error.message}); ws.terminate(); });
     ws.alive=true;
     ws.on('pong',()=>ws.alive=true);
     const deadline=setTimeout(()=>{if (!ws.player) ws.terminate();},10000);
@@ -366,7 +421,10 @@ function createServer(options={}) {
     ws.on('message',(raw,binary)=>{
       if (ws.readyState!==1) return;
       if (Date.now()-start>=1000) { start=Date.now(); count=bytes=0; }
-      if (binary || ++count>100 || (bytes+=raw.length)>1e6) return ws.terminate();
+      if (binary || ++count>100 || (bytes+=raw.length)>1e6) {
+        log.warn('player cut off for sending too much',{...who(),messages:count,bytes});
+        return ws.terminate();
+      }
       const p=ws.player;
       try {
         const m=JSON.parse(raw);
@@ -378,27 +436,32 @@ function createServer(options={}) {
         const room=rooms.get(m.id);
         if (!room || room.closed || (draining && !room.running)) return refuse(ws,'Room unavailable or expired.');
         room.join(ws,m);
-      } catch {
+      } catch (error) {
+        log.warn('message refused',{...who(),running:p?.room.running,...describe(error)});
         if (p && !p.room.running) p.room.snapshot(p,'Invalid lobby settings.');
         else refuse(ws,'Invalid session message.');
       }
     });
-    ws.on('close',()=>{
+    ws.on('close',code=>{
       clearTimeout(deadline);
       const p=ws.player;
       if (!p || p.ws!==ws || !p.room.members.includes(p)) return;
       if (!p.room.running) return p.room.remove(p);
       metrics.disconnects++;
+      log.warn('player disconnected',{...who(),code,turn:p.room.turn});
       p.ws=null;
       p.until=Date.now()+30000;
     });
   });
   const clock=setInterval(()=>{
     const now=Date.now();
+    if (now-lastTick>2000) log.warn('server paused',{seconds:Math.round((now-lastTick)/1000)});
     metrics.maxTickDelayMs=Math.max(metrics.maxTickDelayMs,now-lastTick-100);
     lastTick=now;
     for (const r of rooms.values()) {
-      r.tick(now);
+      // One broken match must not take the others down.
+      try { r.tick(now); }
+      catch (error) { log.error('match error',{room:r.id,...describe(error)}); r.end('The server hit an error in this match.'); }
       metrics.stalls+=r.stalls;
       r.stalls=0;
       if (r.closed) {
@@ -422,10 +485,23 @@ module.exports={createServer,Room};
 if (require.main===module) {
   const file=process.env.STARFALL_CONFIG || __dirname+'/server.yaml';
   if (process.argv.includes('--worker')) {
+    const log=createLog(path.join(path.dirname(file),'logs'));
+    const fatal=error=>{ log.error('server crashed',describe(error)); console.error(error); process.exit(1); };
+    process.on('uncaughtException',fatal);
+    process.on('unhandledRejection',fatal);
     const active=admin.load(file);
-    const server=createServer({file,active,restart:()=>process.exit(75)});
+    const server=createServer({file,active,log,restart:()=>process.exit(75)});
     server.listen(active.port,active.host,()=>{
       console.log('Starfall listening on',active.host,active.port);
+      // Stopping the server ends its matches for everyone in them. Say so if that happened.
+      const open=new Map();
+      for (const e of log.recent()) {
+        if (e.event==='match started') open.set(e.room,e);
+        else if (e.event==='match ended' || e.event==='desync') open.delete(e.room);
+        else if (e.event==='server started') open.clear();
+      }
+      if (open.size) log.warn('server had stopped during a match',{matches:[...open.values()].map(e=>({room:e.room,started:e.time,mode:e.mode,map:e.map}))});
+      log.info('server started',{build:BUILD,pid:process.pid,node:process.version,host:active.host,port:active.port});
       process.send?.('ready');
     });
     process.on('SIGUSR2',server.drain);
@@ -442,8 +518,9 @@ if (require.main===module) {
           previous=admin.load(file);
         }
       });
-      child.on('exit',code=>{
+      child.on('exit',(code,signal)=>{
         if (stopping) return;
+        if (code!==75) createLog(path.join(path.dirname(file),'logs')).error('server process ended',{code,signal});
         if (code===75 && ready) return launch();
         if (!ready && previous) {
           console.error('Startup failed. Restoring the previous listener settings.');

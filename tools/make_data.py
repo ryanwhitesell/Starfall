@@ -167,8 +167,8 @@ LOADOUT = {
     'marauder': ['r_cannon', 'r_point', 'r_point'], 'leviathan': ['r_siege', 'r_cannon', 'r_cannon', 'r_point'], 'magpie': ['r_hook', 'r_point', 'r_point'],
 }
 
-# Corsair hulls are built bigger than everyone else's
-SIZE = {'corsairs': 1.4}
+# a faction whose hulls are built to another size than the roles above
+SIZE = {}
 
 SHIPS = {}
 for fac, info in FACTIONS.items():
@@ -228,9 +228,9 @@ specialist('rotwing', 'Rotwing', 'dominion', 'thorn', ['d_blight'], 30, **scaled
 specialist('eraser', 'Eraser', 'dominion', 'thorn', ['d_eraser', 'd_eraser'], 40, **scaled('thorn', 0.95),
            radius=4.2, stealth=True, squad=2, builtAt='shipyard', speed=23)
 specialist('ripper', 'Ripper', 'corsairs', 'brawler', ['r_ripper', 'r_ripper'], 30, **scaled('brawler', 1.15),
-           radius=6.4, ram=55, squad=3, builtAt='shipyard', speed=29, turn=1.7)
+           radius=4.6, ram=55, squad=3, builtAt='shipyard', speed=29, turn=1.7)
 specialist('wraith', 'Wraith', 'corsairs', 'jackal', ['r_wraith'], 22, **scaled('jackal', 1.5),
-           radius=3.6, stealth=True, squad=6, builtAt='shipyard', speed=34)
+           radius=2.6, stealth=True, squad=6, builtAt='shipyard', speed=34)
 
 # ------------------------------------------------------------------ sub-factions
 def subfaction(name, unit, passive, ability, text, flux, cooldown, radius, effect):
@@ -267,7 +267,7 @@ SUBS = {
 # found by simulating thousands of full computer-vs-computer matches between sub-factions
 SUB_DURABILITY = {'aegis': 1.017, 'verdant': 1.113, 'starwatch': 1.027, 'choir': 1.052, 'blight': 1.057, 'nullcourt': 1.039, 'redjaw': 1.07, 'ghost': 1.176, 'barons': 0.81}
 # Fleet battles are a single clash with no economy, so they are balanced separately
-FLEET_DURABILITY = {'aegis': 0.969, 'verdant': 1.044, 'starwatch': 0.969, 'choir': 1.004, 'blight': 1.003, 'nullcourt': 0.978, 'redjaw': 1.036, 'ghost': 1.036, 'barons': 1.031}
+FLEET_DURABILITY = {'aegis': 0.96, 'verdant': 1.05, 'starwatch': 0.965, 'choir': 1.115, 'blight': 1.14, 'nullcourt': 1.11, 'redjaw': 0.995, 'ghost': 1.065, 'barons': 0.995}
 # Alloy a Scrap Barons fleet strips from one wreck every half second
 SUBS['corsairs']['barons']['salvage'] = 0.45
 for fac, subs in SUBS.items():
@@ -280,34 +280,36 @@ for fac, subs in SUBS.items():
 # ------------------------------------------------------------------ structures
 def building(name, kind, info, hull, armor, shield, radius, alloy, flux, time, power, model, **extra):
     d = {'name': name, 'kind': kind, 'model': model, 'info': info, 'hull': hull, 'armor': armor, 'shield': shield, 'shieldRegen': 5,
-         'radius': radius, 'sight': 70, 'turn': 0, 'buildRange': 75, 'cost': {'alloy': alloy, 'flux': flux}, 'buildTime': time,
+         'radius': radius, 'sight': 70, 'turn': 0, 'buildRange': 82, 'cost': {'alloy': alloy, 'flux': flux}, 'buildTime': time,
          'power': power, 'size': 'structure', 'weapons': []}
     d.update(extra)
     return d
 
 
 STRUCTURES = {
-    'nexus': building('Command Nexus', 'nexus', 'Headquarters. Lose your last one and you are out.', 4200, 2600, 1800, 32, 0, 0, 1, 16, 'nexus',
-                      shieldRegen=14, sight=100, buildRange=160, income={'alloy': 3, 'flux': 0.6}),
-    'extractor': building('Alloy Extractor', 'resource', 'Mines Alloy. Build on an asteroid field.', 420, 220, 150, 7, 150, 0, 12, -2, 'extractor', extracts='alloy', rate=6),
-    'siphon': building('Flux Siphon', 'resource', 'Draws Flux. Build on a nebula cloud.', 420, 220, 150, 7, 200, 0, 14, -2, 'siphon', extracts='flux', rate=2.2),
-    'salvage': building('Salvage Array', 'resource', 'Turns nearby wrecks into Alloy.', 420, 220, 150, 7, 150, 0, 12, -2, 'salvage', reach=90, salvage=10),
-    'reactor': building('Reactor', 'resource', 'Supplies Power. Towers and factories slow down when you run short.', 650, 330, 220, 9, 200, 0, 14, 16, 'reactor'),
-    'market': building('Trade Hub', 'resource', 'A steady income of Alloy and a little Flux wherever you build it. Costs Power. Limit of five.', 520, 280, 200, 8, 350, 0, 16, -3, 'market',
+    'nexus': building('Command Nexus', 'nexus', 'Headquarters. Lose your last one and you are out.', 4200, 2600, 1800, 40, 0, 0, 1, 16, 'nexus',
+                      shieldRegen=14, sight=100, buildRange=170, income={'alloy': 3, 'flux': 0.6}),
+    'extractor': building('Alloy Extractor', 'resource', 'Mines Alloy. Build on an asteroid field.', 420, 220, 150, 9, 150, 0, 12, -2, 'extractor', extracts='alloy', rate=6),
+    'siphon': building('Flux Siphon', 'resource', 'Draws Flux. Build on a nebula cloud.', 420, 220, 150, 9, 200, 0, 14, -2, 'siphon', extracts='flux', rate=2.2),
+    'salvage': building('Salvage Array', 'resource', 'Turns nearby wrecks into Alloy.', 420, 220, 150, 9, 150, 0, 12, -2, 'salvage', reach=90, salvage=10),
+    'reactor': building('Reactor', 'resource', 'Supplies Power. Towers and factories slow down when you run short.', 650, 330, 220, 11, 200, 0, 14, 16, 'reactor'),
+    'market': building('Trade Hub', 'resource', 'A steady income of Alloy and a little Flux wherever you build it. Costs Power. Limit of five.', 520, 280, 200, 10, 350, 0, 16, -3, 'market',
                        trade=2.4, tradeFlux=0.35, limit=5),
-    'shipyard': building('Shipyard', 'production', 'Builds fighters, bombers and gunships.', 1200, 600, 400, 15, 300, 0, 20, -4, 'shipyard'),
-    'drydock': building('Capital Drydock', 'production', 'Builds frigates, capital ships and your faction flagship. Needs a Shipyard.', 2400, 1300, 900, 24, 600, 200, 36, -7, 'drydock', requires='shipyard'),
-    'lab': building('Laboratory', 'research', 'Produces Data and researches upgrades.', 700, 350, 280, 10, 250, 0, 18, -3, 'lab', dataRate=1.5),
-    'forge': building('Weapon Forge', 'research', 'Its upgrades raise the damage of all your weapons.', 900, 500, 300, 11, 250, 60, 20, -3, 'forge'),
-    'bay': building('Engineering Bay', 'research', 'Its upgrades toughen all your ships.', 900, 500, 300, 11, 250, 0, 20, -3, 'bay'),
-    'pdturret': building('Point Defence', 'defence', 'Small, fast guns against fighters and bombers.', 420, 240, 150, 4.2, 140, 0, 9, -2, 'pdturret',
-                         turn=5, sight=94, weapons=[{'weapon': 'pd', 'at': [3.4, 4.6, 0.8]}, {'weapon': 'pd', 'at': [3.4, 4.6, -0.8]}]),
-    'battery': building('Missile Battery', 'defence', 'Homing missiles with area damage.', 650, 380, 220, 6.5, 250, 60, 18, -4, 'battery',
-                        turn=3, sight=156, weapons=[{'weapon': 'battery', 'at': [2.0, 8.0, 2.0]}, {'weapon': 'battery', 'at': [2.0, 8.0, -2.0]}]),
-    'bastion': building('Heavy Bastion', 'defence', 'A large long-range gun against warships.', 1500, 1000, 500, 10, 360, 120, 26, -5, 'bastion',
-                        turn=1.8, sight=165, weapons=[{'weapon': 'heavy', 'at': [12.0, 9.0, 1.2]}, {'weapon': 'heavy', 'at': [12.0, 9.0, -1.2]}]),
-    'pylon': building('Shield Pylon', 'defence', 'Recharges the shields of nearby allies.', 550, 300, 500, 5.5, 200, 80, 16, -4, 'pylon', aura={'radius': 55, 'recharge': 20}),
-    'disruptor': building('Disruptor Spire', 'defence', 'Slows nearby enemies.', 600, 300, 250, 5.5, 250, 120, 18, -4, 'disruptor', aura={'radius': 72, 'slow': 0.38}),
+    'shipyard': building('Shipyard', 'production', 'Builds fighters, bombers and gunships.', 1200, 600, 400, 20, 300, 0, 20, -4, 'shipyard'),
+    'drydock': building('Capital Drydock', 'production', 'Builds frigates, capital ships and your faction flagship. Needs a Shipyard.', 2400, 1300, 900, 36, 600, 200, 36, -7, 'drydock', requires='shipyard'),
+    'lab': building('Laboratory', 'research', 'Produces Data and researches upgrades.', 700, 350, 280, 12, 250, 0, 18, -3, 'lab', dataRate=1.5),
+    'forge': building('Weapon Forge', 'research', 'Its upgrades raise the damage of all your weapons.', 900, 500, 300, 13, 250, 60, 20, -3, 'forge'),
+    'bay': building('Engineering Bay', 'research', 'Its upgrades toughen all your ships.', 900, 500, 300, 13, 250, 0, 20, -3, 'bay'),
+    'pdturret': building('Point Defence', 'defence', 'Small, fast guns against fighters and bombers.', 420, 240, 150, 5, 140, 0, 9, -2, 'pdturret',
+                         turn=5, sight=94, weapons=[{'weapon': 'pd', 'at': [3.6, 4.6, 0.9]}, {'weapon': 'pd', 'at': [3.6, 4.6, -0.9]}]),
+    'battery': building('Missile Battery', 'defence', 'Homing missiles with area damage.', 650, 380, 220, 8, 250, 60, 18, -4, 'battery',
+                        turn=3, sight=156, weapons=[{'weapon': 'battery', 'at': [2.2, 7.0, 2.6]}, {'weapon': 'battery', 'at': [2.2, 7.0, -2.6]}]),
+    'bastion': building('Heavy Bastion', 'defence', 'A large long-range gun against warships.', 1500, 1000, 500, 12, 360, 120, 26, -5, 'bastion',
+                        turn=1.8, sight=165, weapons=[{'weapon': 'heavy', 'at': [16.6, 9.0, 1.5]}, {'weapon': 'heavy', 'at': [16.6, 9.0, -1.5]}]),
+    'pylon': building('Shield Pylon', 'defence', 'Recharges the shields of nearby allies.', 550, 300, 500, 7, 200, 80, 16, -4, 'pylon', aura={'radius': 55, 'recharge': 20}),
+    'gate': building('Acceleration Ring', 'gate', 'Throws every ship of yours that flies into it to a far exit. Select it and right-click to choose the exit; it cannot open near an enemy base.', 900, 500, 400, 24, 400, 150, 22, -5, 'gate',
+                     requires='shipyard', limit=4, throw=420, throwWait=8),
+    'disruptor': building('Disruptor Spire', 'defence', 'Slows nearby enemies.', 600, 300, 250, 7, 250, 120, 18, -4, 'disruptor', aura={'radius': 72, 'slow': 0.38}),
 }
 
 
@@ -365,6 +367,7 @@ U['pdturret'] = [up('Fire rate', '+33% rate of fire', weapon={'cooldown': 0.75})
 U['battery'] = [up('Larger salvo', '+2 missiles per salvo', weaponAdd={'burst': 2}), up('Seeker upgrade', 'Much better homing', weapon={'tracking': 1.7}), up('Cluster warheads', '+80% blast radius', weapon={'splash': 1.8, 'damage': 1.1})]
 U['bastion'] = [up('Range', '+20% range', weapon={'range': 1.2}, stats={'sight': 1.2}), up('Armour piercing', 'Half the damage ignores armour', flags=['pierce']), up('Overpenetration', 'Shots pass through targets', flags=['through'])]
 U['pylon'] = [up('Radius', '+35% field radius', aura={'radius': 1.35}), up('Recharge', '+70% recharge rate', aura={'recharge': 1.7}), up('Barrier link', 'Nearby pylons form a wall against fire', flags=['wall'])]
+U['gate'] = [up('Longer throw', '+50% reach', **stats(throw=1.5)), up('Quick charge', 'Ships can be thrown again in half the time', **stats(throwWait=0.5)), up('Slingshot', 'Ships arrive firing 60% faster for 4 seconds', flags=['sling'])]
 U['disruptor'] = [up('Stronger slow', 'Slows much more', aura={'slow': 1.6}), up('Shield drain', 'Also drains enemy shields', flags=['drain']), up('EMP pulse', 'Periodically silences enemy guns', flags=['emp'])]
 # faction doctrines, purchased with Data
 U['doctrine_dominion'] = [up('Plasma Focus', '+6% weapon damage'), up('Hardened Shells', '+12% damage, +5% hull'), up('Dominion Ascendant', '+18% damage, +10% hull')]

@@ -314,7 +314,7 @@ async function openPreview(custom, env = 'void', faction = 'concord') {
 let framed = null;
 
 // looking around the preview with the mouse: right-drag turns and tilts, middle-drag moves,
-// the wheel zooms (input.js). The ship turns by itself until you take the camera.
+// the wheel zooms, WASD moves and Q/E turn (input.js). The ship turns by itself until you take the camera.
 const editorCam = { spin: true, drag: null };
 addEventListener('pointerdown', (e) => {
   if (!G.preview || (e.button !== 1 && e.button !== 2) || e.target.closest?.('#menu .box')) return;
@@ -340,7 +340,7 @@ function frameCamera(editor, size, place) {
   if (framed?.editor !== editor) { Object.assign(cam, place); editorCam.spin = true; }
   // a much bigger or smaller class of ship: same angle, pulled back or moved in to match
   else if (editor === 'ships' && framed.size !== size) cam.dist = cam.wantDist = cam.wantDist * (size / framed.size);
-  framed = { editor, size };
+  framed = { editor, size, home: place.wantDist, fire: editor === 'ships' && fireTest };
 }
 function closePreview() {
   if (!G.preview) return;
@@ -354,14 +354,14 @@ function closePreview() {
 // ---------------------------------------------------------------- weapon creator
 let weaponDraft = null, weaponId = null, rangeInfo = null;
 
+const targetDummy = (name, size, radius, cls) => ({ ...DATA.ships.resolve, name, size, fighter: false, squad: 1, radius, weapons: [], speed: 0, turn: 0, accel: 0, hull: 1e6, armor: 0, shield: 0, shieldRegen: 0, sight: 0, model: cls, custom: false });
 function firingRange() {
   const w = { ...weaponDraft };
-  const dummy = (name, size, radius, cls) => ({ ...DATA.ships.resolve, name, size, fighter: false, squad: 1, radius, weapons: [], speed: 0, turn: 0, accel: 0, hull: 1e6, armor: 0, shield: 0, shieldRegen: 0, sight: 0, model: cls, custom: false });
   const custom = {
     weapons: { w_test: w },
     ships: {
       s_gun: { ...DATA.ships.sentinel, squad: 1, speed: 0, turn: 3, sight: 250, radius: 4.4, weapons: [{ weapon: 'w_test', at: [2.5, 0.8, 0] }], model: 'sentinel' },
-      s_big: dummy('Target hulk', 'large', 10, 'marauder'), s_mid: dummy('Target barge', 'medium', 4.4, 'brawler'),
+      s_big: targetDummy('Target hulk', 'large', 10, 'marauder'), s_mid: targetDummy('Target barge', 'medium', 4.4, 'brawler'),
     },
   };
   openPreview(custom).then(() => {
@@ -396,7 +396,7 @@ screens.weapons = {
     const w = weaponDraft, lib = customContent();
     const uses = (types) => !types || types.includes(w.type);
     return `<h2>Weapon creator</h2>
-      <p class="dim">Hover over design options to preview them. Click to apply or press Escape to cancel. Right-drag to rotate and scroll to zoom.</p>
+      <p class="dim">Click a number to type it, double-click a slider to reset it. Camera: WASD, Q and E or right-drag, scroll.</p>
       <div class="row">${Object.keys(PRESETS).map((n) => `<button data-preset="${n}">${n}</button>`).join('')}</div>
       ${text('name', 'Name', w.name)}
       ${pick('type', 'Weapon type', w.type, WEAPON_TYPES.map((t) => [t, t]))}
@@ -410,10 +410,8 @@ screens.weapons = {
       <label class="slider"><span>Colour</span><input type="color" data-key="color" value="${hex(w.visual.color)}"></label>
       ${w.type === 'missile' ? `<label class="slider"><span>Trail colour</span><input type="color" data-key="trail" value="${hex(w.visual.trail || w.visual.color)}"></label>` : ''}
       ${Object.entries(LOOK_FIELDS).map(([k, [label, lo, hi, step]]) => slider(`v.${k}`, label, w.visual[k], lo, hi, step)).join('')}
-      <p><b id="points">Power ${Math.round(weaponPoints(w))}</b> <span class="dim">A standard fighter gun is about 13. Stronger weapons make ships dearer.</span></p>
-      <p id="dps" class="dim">Measuring…</p>
-      <div class="row"><button id="save">Save weapon</button><button data-go="editors">Back</button></div>
-      <h3>Your weapons</h3>${library(Object.entries(lib.weapons), weaponId, 'weapons')}${shareBox}`;
+      <h3>Your weapons</h3>${library(Object.entries(lib.weapons), weaponId, 'weapons')}${shareBox}
+      ${editBar('weapons', `<p><b id="points">Power ${Math.round(weaponPoints(w))}</b> <span class="dim">A standard fighter gun is about 13. More power makes ships dearer.</span></p><p id="dps" class="dim">Measuring…</p>`)}`;
   },
   wire(root) {
     const redraw = () => { showScreen('weapons'); };
@@ -451,6 +449,7 @@ screens.weapons = {
       redraw();
     }));
     wireShare(root, () => ({ weapon: weaponDraft }), (data) => { weaponDraft = cleanWeapon(data.weapon); weaponId = null; redraw(); refire(); });
+    wireEditor(root, 'weapons');
   },
 };
 
@@ -505,14 +504,24 @@ function randomDesign(random = Math.random, originalCatalog = false) {
 function showShip() {
   const lib = customContent();
   const ship = makeShip(shipSpec, lib.weapons);
-  const custom = { weapons: lib.weapons, ships: { s_view: { ...ship, squad: 1, speed: 0, turn: 0, weapons: [], model: 's_view' } } };
+  const custom = { weapons: lib.weapons, ships: { s_view: { ...ship, squad: 1, speed: 0, turn: 0, weapons: fireTest ? ship.weapons : [], model: 's_view', ...(fireTest && { sight: 260 }) } } };
+  if (fireTest) custom.ships.s_big = targetDummy('Target hulk', 'large', 10, 'marauder');
+  const known = { ...DATA.weapons, ...lib.weapons };
+  fireGap = Math.max(ship.radius * 2 + 24, Math.min(110, ...ship.weapons.map((g) => (known[g.weapon] || DATA.weapons[`${g.weapon}_${ship.faction}`]).range * 0.75)));
   openPreview(custom, 'azure', ship.faction).then(() => {
     if (currentScreen !== 'ships' || G.setup.custom !== custom) return;
     addShipMesh('s_view', customModel(ship.design, ship.radius), ship.radius);
     G.sim.spawn(0, 's_view', 0, 0, 0);
+    rangeInfo = null;
+    if (fireTest) {
+      G.sim.spawn(1, 's_big', fireGap, 0, Math.PI);
+      rangeInfo = { start: 0, last: 1e6, total: 0, time: 0 };
+    }
     view.shift = -0.42;
-    const reach = ship.radius * 6 * Math.max(1, ship.design.length * 0.8, ship.design.width * 0.8) + 4;
-    frameCamera('ships', reach, { x: 0, z: 0, yaw: -2.3, pitch: 0.55, dist: reach, wantDist: reach });
+    let reach = ship.radius * 6 * Math.max(1, ship.design.length * 0.8, ship.design.width * 0.8) + 4;
+    if (fireTest) reach = Math.max(reach, fireGap * 1.7);
+    if (framed?.fire !== fireTest) cam.x = fireOffset(), cam.z = 0;
+    frameCamera('ships', reach, { x: fireOffset(), z: 0, yaw: -2.3, pitch: 0.55, dist: reach, wantDist: reach });
   });
 }
 
@@ -529,7 +538,7 @@ screens.ships = {
     const known = { ...DATA.weapons, ...lib.weapons };
     const guns = sortEntries('mounts', Object.entries(known).filter(([id, w]) => !/^(pd|heavy|battery)_/.test(id) && w)).map(([id, w]) => [id, `${w.name}${id.startsWith('w_') ? ' (yours)' : ''} · ${Math.round(weaponPoints(w))}`]);
     return `<h2>Ship builder</h2>
-      <p class="dim">Hover over design options to preview them. Click to apply or press Escape to cancel. Right-drag to rotate and scroll to zoom.</p>
+      <p class="dim">Hover over an option to preview it. Click a number to type it, double-click a slider to reset it. Camera: WASD, Q and E or right-drag, scroll.</p>
       ${text('name', 'Name', s.name)}
       <button data-go="conceptHangar">Concept hangar</button>
       ${d.blueprint?yardControls(ship):`      ${pick('faction', 'Faction', s.faction, Object.entries(DATA.factions).map(([id, f]) => [id, f.name]))}
@@ -561,10 +570,9 @@ screens.ships = {
       ${sortSelect('mounts', 'Order weapons by')}
       ${slider('hardpoints', 'Extra gun mounts', s.hardpoints || 0, 0, 2, 1)}
       ${d.blueprint?yardWeapons(ship):ship.weapons.map((g, i) => pick(`g.${i}`, `Mount ${i + 1}`, g.weapon, guns)).join('')}
-      <p><b>${ship.cost.alloy} Alloy${ship.cost.flux ? ` · ${ship.cost.flux} Flux` : ''}</b> · ${ship.buildTime}s · squad of ${ship.squad}<br><span class="dim">Hull ${ship.hull} · armour ${ship.armor} · shield ${ship.shield} · speed ${ship.speed}. Built at the ${DATA.structures[ship.builtAt].name}.</span></p>
-      <div class="row"><button id="save">Save ship</button><button data-go="editors">Back</button></div>
       <h3>Your ships</h3>${library(Object.entries(lib.ships), shipId, 'ships')}${shareBox}
-      <p class="dim">Saved ships appear in the build panel for that faction.</p>`;
+      <p class="dim">Saved ships appear in the build panel for that faction.</p>
+      ${editBar('ships', `<div id="shipBar">${shipBar(ship)}</div>`)}`;
   },
   wire(root) {
     const redraw = () => showScreen('ships');
@@ -587,6 +595,7 @@ screens.ships = {
       else s[field] = value;
       if (field === 'name') return;
       if (field === 'faction' || field === 'role') s.guns = [];
+      root.querySelector('#shipBar').innerHTML = shipBar(makeShip(s, customContent().weapons));
       reshow();
       // sliders redraw the numbers once released
       clearTimeout(screens.ships.later);
@@ -644,38 +653,64 @@ screens.ships = {
       designHistory = []; designLocked = false;
       redraw(); reshow();
     });
+    wireEditor(root, 'ships');
   },
 };
 
 // ---------------------------------------------------------------- map editor
-let mapDraft = null, mapTool = 'alloy', mapSymmetry = 2;
+let mapDraft = null, mapTool = 'alloy', mapSymmetry = 2, mapRich = 1;
 const freshMap = () => cleanMap({ id: newId('map'), name: 'My map', size: 420, env: 'azure', starts: [{ x: -300, z: 0 }, { x: 300, z: 0 }], nodes: [] });
 
+const turned = (x, z, i) => {
+  const a = (i / mapSymmetry) * TAU;
+  return { x: Math.round(x * Math.cos(a) - z * Math.sin(a)), z: Math.round(x * Math.sin(a) + z * Math.cos(a)) };
+};
+// the start or field under the pointer, with the mirrored ones that should move with it
+function mapGrab(x, z) {
+  const m = mapDraft, near = (list, p, d) => list.reduce((a, q) => { const far = Math.hypot(q.x - p.x, q.z - p.z); return far < d && (!a || far < a.far) ? { q, far } : a; }, null)?.q;
+  const start = near(m.starts, { x, z }, m.size * 0.05), one = start || near(m.nodes, { x, z }, m.size * 0.035);
+  if (!one) return null;
+  const list = start ? m.starts : m.nodes.filter((n) => n.kind === one.kind), moving = new Map([[one, 0]]);
+  for (let i = 1; i < mapSymmetry; i++) {
+    const q = near(list, turned(one.x, one.z, i), m.size * 0.03);
+    if (q && !moving.has(q)) moving.set(q, i);
+  }
+  return { moving, dx: one.x - x, dz: one.z - z };
+}
 // the point and its rotated copies
 function mirrored(x, z) {
   const out = [];
   for (let i = 0; i < mapSymmetry; i++) {
-    const a = (i / mapSymmetry) * TAU;
-    const p = { x: Math.round(x * Math.cos(a) - z * Math.sin(a)), z: Math.round(x * Math.sin(a) + z * Math.cos(a)) };
+    const p = turned(x, z, i);
     if (!out.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 30)) out.push(p);
   }
   return out;
 }
-function drawMapCanvas(canvas) {
+function drawMapCanvas(canvas, ghost) {
   const c = canvas.getContext('2d'), m = mapDraft, w = canvas.width, to = (v) => ((v + m.size) / (2 * m.size)) * w;
   c.fillStyle = '#060c18'; c.fillRect(0, 0, w, w);
   c.strokeStyle = '#14243f'; c.lineWidth = 1;
   for (let v = -m.size; v <= m.size; v += 100) { c.beginPath(); c.moveTo(to(v), 0); c.lineTo(to(v), w); c.moveTo(0, to(v)); c.lineTo(w, to(v)); c.stroke(); }
   for (const n of m.nodes) {
     c.fillStyle = n.kind === 'alloy' ? '#ffaa46' : '#b46eff';
-    c.beginPath(); c.arc(to(n.x), to(n.z), 9, 0, TAU); c.fill();
+    c.beginPath(); c.arc(to(n.x), to(n.z), 9 * Math.sqrt(clamp(n.amount / (n.kind === 'alloy' ? 7000 : 3500), 0.4, 2.5)), 0, TAU); c.fill();
   }
   c.font = 'bold 14px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
   m.starts.forEach((s, i) => {
     c.fillStyle = PLAYER_COLORS[i].css;
     c.beginPath(); c.arc(to(s.x), to(s.z), 15, 0, TAU); c.fill();
     c.fillStyle = '#000'; c.fillText(i + 1, to(s.x), to(s.z));
+    // what an extractor can be built on in the opening minutes
+    c.strokeStyle = PLAYER_COLORS[i].css; c.globalAlpha = 0.25; c.lineWidth = 1.5;
+    c.beginPath(); c.arc(to(s.x), to(s.z), (150 / (2 * m.size)) * w, 0, TAU); c.stroke();
+    c.globalAlpha = 1;
   });
+  if (!ghost) return;
+  // where a click would put things
+  c.globalAlpha = 0.45;
+  c.fillStyle = { alloy: '#ffaa46', flux: '#b46eff', start: '#fff', erase: '#ff5a4a' }[mapTool];
+  for (const p of mirrored(ghost.x, ghost.z)) { c.beginPath(); c.arc(to(p.x), to(p.z), mapTool === 'start' ? 15 : mapTool === 'erase' ? w * 0.03 : 9 * Math.sqrt(mapRich), 0, TAU); c.fill(); }
+  c.globalAlpha = 1;
 }
 function editMap(x, z) {
   const m = mapDraft;
@@ -694,7 +729,7 @@ function editMap(x, z) {
     }
   } else {
     for (const p of mirrored(x, z)) {
-      if (mapTool === 'alloy' || mapTool === 'flux') m.nodes.push({ kind: mapTool, amount: mapTool === 'alloy' ? 7000 : 3500, ...p });
+      if (mapTool === 'alloy' || mapTool === 'flux') m.nodes.push({ kind: mapTool, amount: (mapTool === 'alloy' ? 7000 : 3500) * mapRich, ...p });
     }
   }
   mapDraft = cleanMap(m);
@@ -725,25 +760,49 @@ screens.maps = {
         ${pick('env', 'Environment', m.env, Object.entries(ENV_NAMES))}
         ${slider('size', 'Map size', m.size, 250, 850, 10)}
         ${pick('symmetry', 'Mirror placement', mapSymmetry, [[1, 'Off'], [2, '2-way'], [3, '3-way'], [4, '4-way'], [6, '6-way'], [8, '8-way']])}
-        <p class="dim">Choose a tool, then tap the map. With mirroring on, “Start” places one start per copy.</p>
+        ${pick('rich', 'New fields', mapRich, [[0.5, 'Poor (half)'], [1, 'Normal'], [2, 'Rich (double)']])}
+        <p class="dim">Choose a tool, then tap the map. Drag anything to move it and its mirrored copies; right-click erases. Rings show what each start can reach.</p>
         <div class="row">${[['alloy', 'Asteroids'], ['flux', 'Nebula'], ['start', 'Start'], ['erase', 'Erase']].map(([v, l]) => `<button data-tool="${v}" class="${mapTool === v ? 'active' : ''}">${l}</button>`).join('')}</div>
         <p class="error">${warnings.map(esc).join('<br>')}</p>
-        <div class="row"><button id="save">Save</button><button id="play">Save and play</button><button id="new">New</button><button data-go="editors">Back</button></div>
         <h3>Your maps</h3>${library(Object.entries(store.get('maps', {})), m.id, 'maps')}
         <div class="row">${Object.entries(DATA.maps).map(([id, v]) => `<button data-copy-map="${id}">Copy ${esc(v.name)}</button>`).join('')}</div>${shareBox}
-      </div></div>`;
+      </div></div>${editBar('maps', '', '<button id="play">Save and play</button><button id="new">New</button>')}`;
   },
   wire(root) {
     const redraw = () => showScreen('maps');
     const canvas = root.querySelector('#mapCanvas');
     drawMapCanvas(canvas);
-    canvas.onpointerdown = (e) => {
+    const at = (e) => {
       const b = canvas.getBoundingClientRect(), size = mapDraft.size;
-      editMap(((e.clientX - b.left) / b.width) * 2 * size - size, ((e.clientY - b.top) / b.height) * 2 * size - size);
+      return { x: ((e.clientX - b.left) / b.width) * 2 * size - size, z: ((e.clientY - b.top) / b.height) * 2 * size - size };
+    };
+    let held = null;
+    canvas.oncontextmenu = (e) => e.preventDefault();
+    canvas.onpointerdown = (e) => {
+      const p = at(e), tool = mapTool;
+      if (e.button === 2) mapTool = 'erase';
+      held = mapTool === 'erase' ? null : mapGrab(p.x, p.z);
+      if (held) { try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic */ } return; }
+      editMap(p.x, p.z);
+      mapTool = tool;
       redraw();
     };
+    canvas.onpointermove = (e) => {
+      const p = at(e);
+      if (!held) { canvas.style.cursor = mapTool !== 'erase' && mapGrab(p.x, p.z) ? 'grab' : 'crosshair'; return drawMapCanvas(canvas, p); }
+      const lim = mapDraft.size;
+      for (const [item, i] of held.moving) {
+        const q = turned(p.x + held.dx, p.z + held.dz, i);
+        item.x = clamp(q.x, -lim, lim);
+        item.z = clamp(q.z, -lim, lim);
+      }
+      drawMapCanvas(canvas);
+    };
+    canvas.onpointerup = canvas.onpointercancel = () => { if (held) { held = null; mapDraft = cleanMap(mapDraft); redraw(); } };
+    canvas.onpointerleave = () => { if (!held) drawMapCanvas(canvas); };
     wireFields(root, (key, value) => {
       if (key === 'symmetry') { mapSymmetry = +value; return; }
+      if (key === 'rich') { mapRich = +value; return; }
       mapDraft[key] = key === 'size' ? +value : value;
       if (key === 'name') return;
       mapDraft = cleanMap(mapDraft);
@@ -773,6 +832,7 @@ screens.maps = {
       redraw();
     }));
     wireShare(root, () => ({ map: mapDraft }), (data) => { mapDraft = cleanMap({ ...data.map, id: newId('map') }); redraw(); });
+    wireEditor(root, 'maps');
   },
 };
 
@@ -916,9 +976,8 @@ screens.galaxy = {
           ${pick('s.level', 'Defence', s.level, [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']])}
           ${pick('s.map', 'Battle map', s.map, Object.entries(allMaps()).map(([id, m]) => [id, esc(m.name)]))}
           ${pick('s.env', 'Sky', s.env, Object.entries(ENV_NAMES))}` : ''}
-        <div class="row"><button id="save">Save</button><button id="playIt">Save and conquer</button><button id="new">New</button><button data-go="editors">Back</button></div>
         <h3>Your galaxies</h3>${library(Object.entries(store.get('galaxies', {})), g.id, 'galaxies')}${shareBox}
-      </div></div>`;
+      </div></div>${editBar('galaxy', '', '<button id="playIt">Save and conquer</button><button id="new">New</button>')}`;
   },
   wire(root) {
     const redraw = () => showScreen('galaxy');
@@ -967,6 +1026,7 @@ screens.galaxy = {
       redraw();
     }));
     wireShare(root, () => ({ galaxy: galaxyDraft }), (data) => { galaxyDraft = cleanGalaxy({ ...data.galaxy, id: newId('galaxy') }); galaxyPick = 0; redraw(); });
+    wireEditor(root, 'galaxy');
   },
 };
 

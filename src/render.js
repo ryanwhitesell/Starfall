@@ -48,10 +48,11 @@ async function createRenderer(canvas, qualityName) {
   const SAMPLES = Q.samples;
 
   const errors = [];
-  device.addEventListener('uncapturederror', (e) => { if (errors.length < 20) errors.push(e.error.message); console.error(e.error.message); });
+  device.addEventListener('uncapturederror', (e) => { crashlog.report('graphics error', e.error); if (errors.length < 20) errors.push(e.error.message); console.error(e.error.message); });
   device.pushErrorScope('validation');
   device.lost.then((info) => {
     if (info.reason === 'destroyed') return;
+    crashlog.report('graphics device lost', info.message || info.reason);
     document.getElementById('error').textContent = 'The graphics device was reset. Reload the page to carry on.';
   });
 
@@ -190,12 +191,12 @@ async function createRenderer(canvas, qualityName) {
   const plainBind = bind(plainLayout, []);
 
   const additive = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
-  const pipeline = (code, group, { buffers = [], vs = 'vs', fs = 'fs', depthWrite = true, depthCompare = 'less', blend, cull = 'none' } = {}) => {
+  const pipeline = (code, group, { buffers = [], vs = 'vs', fs = 'fs', depthWrite = true, depthCompare = 'less', blend, cull = 'none', constants } = {}) => {
     const m = module(code);
     return device.createRenderPipeline({
       layout: device.createPipelineLayout({ bindGroupLayouts: [group] }),
       vertex: { module: m, entryPoint: vs, buffers },
-      fragment: { module: m, entryPoint: fs, targets: [{ format: HDR, blend }] },
+      fragment: { module: m, entryPoint: fs, constants, targets: [{ format: HDR, blend }] },
       primitive: { topology: 'triangle-list', cullMode: cull },
       depthStencil: { format: 'depth24plus', depthWriteEnabled: depthWrite, depthCompare },
       multisample: { count: SAMPLES },
@@ -203,27 +204,29 @@ async function createRenderer(canvas, qualityName) {
   };
   const attrs = (stride, stepMode, list) => ({ arrayStride: stride * 4, stepMode, attributes: list.map(([loc, off, n]) => ({ shaderLocation: loc, offset: off * 4, format: n === 1 ? 'float32' : `float32x${n}` })) });
 
-  const skyPipe = pipeline(WGSL_SKY, skyLayout, { vs: 'fullscreen', fs: 'sky', depthWrite: false, depthCompare: 'always' });
-  const meshPipe = pipeline(WGSL_MESH, meshLayout, {
+  const skyPipe = pipeline(WGSL_SKY, skyLayout, { vs: 'backdrop', fs: 'sky', depthWrite: false, depthCompare: 'less-equal' });
+  // ships warping in dissolve pixel by pixel, which costs every hull drawn that way its early depth test
+  const [meshPipe, meshJumpPipe] = [0, 1].map((WARP) => pipeline(WGSL_MESH, meshLayout, {
+    constants: { WARP },
     buffers: [
       attrs(7, 'vertex', [[0, 0, 3], [1, 3, 3], [2, 6, 1]]),
       attrs(INST_FLOATS, 'instance', [[3, 0, 4], [4, 4, 4], [5, 8, 4], [6, 12, 4], [7, 16, 4], [8, 20, 4]]),
     ],
-  });
+  }));
   // the fleet hulls: smaller vertices, their own shading, and a scale and stripes for each mesh
   const hullLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: stages, buffer: {} }] });
   const fleetModule = module(WGSL_FLEET);
-  const fleetPipe = device.createRenderPipeline({
+  const [fleetPipe, fleetJumpPipe] = [0, 1].map((WARP) => device.createRenderPipeline({
     layout: device.createPipelineLayout({ bindGroupLayouts: [meshLayout, hullLayout] }),
     vertex: { module: fleetModule, entryPoint: 'vs', buffers: [
       { arrayStride: HULL_VERTEX, stepMode: 'vertex', attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'snorm8x4' }, { shaderLocation: 2, offset: 16, format: 'uint8x4' }] },
       attrs(INST_FLOATS, 'instance', [[3, 0, 4], [4, 4, 4], [5, 8, 4], [6, 12, 4], [7, 16, 4], [8, 20, 4]]),
     ] },
-    fragment: { module: fleetModule, entryPoint: 'fs', targets: [{ format: HDR }] },
+    fragment: { module: fleetModule, entryPoint: 'fs', constants: { WARP }, targets: [{ format: HDR }] },
     primitive: { topology: 'triangle-list' },
     depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' },
     multisample: { count: SAMPLES },
-  });
+  }));
   const spritePipe = pipeline(WGSL_SPRITE, plainLayout, { buffers: [attrs(SPRITE_FLOATS, 'instance', [[0, 0, 4], [1, 4, 4], [2, 8, 4]])], depthWrite: false, blend: additive });
   const shieldPipe = pipeline(WGSL_SHIELD, plainLayout, {
     buffers: [attrs(3, 'vertex', [[0, 0, 3]]), attrs(SHIELD_FLOATS, 'instance', [[1, 0, 4], [2, 4, 4], [3, 8, 4]])],
@@ -290,7 +293,16 @@ async function createRenderer(canvas, qualityName) {
     meshes.set(name, { name, buffer: vertexBuffer(data), verts: data.length / 7, data: new Float32Array(16 * INST_FLOATS), count: 0, tips: tipsOf(data), ...extra });
   }
 
-  const hullBuffer = (verts) => vertexBuffer(verts);
+  // a welded piece of hull on the graphics card; verts counts the corners drawn
+  // a second list of triangles can share the corners of an earlier piece
+  function hullPart({ verts, index }, corners) {
+    const small = verts.byteLength / HULL_VERTEX < 65536, list = small ? new Uint16Array(index.length + (index.length & 1)) : index;
+    if (small) list.set(index);
+    const gpu = corners ? corners.buffer.gpu : vertexBuffer(verts), lines = buffer(list.byteLength, GPUBufferUsage.INDEX);
+    device.queue.writeBuffer(lines, 0, list);
+    return { buffer: { gpu, destroy: () => { gpu.destroy(); lines.destroy(); } }, index: lines, format: small ? 'uint16' : 'uint32', verts: index.length };
+  }
+  const drawPart = (pass, p, count) => { pass.setVertexBuffer(0, p.buffer.gpu); pass.setIndexBuffer(p.index, p.format); pass.drawIndexed(p.verts, count); };
   function hullBind({ scale, tone, stripes, glow }) {
     const data = new Float32Array(72);
     data.set([...scale, Math.min(8, stripes.length), tone, ...(glow || [0, 0, 0])]);
@@ -353,9 +365,8 @@ async function createRenderer(canvas, qualityName) {
     pass.setBindGroup(0, S.mesh);
     pass.setBindGroup(1, group);
     for (const p of info.parts()) {
-      pass.setVertexBuffer(0, p.buffer);
       pass.setVertexBuffer(1, S.instance);
-      pass.draw(p.verts, 1);
+      drawPart(pass, p, 1);
     }
     pass.end();
     full(enc, S.context.getCurrentTexture().createView(), finalPipe, S.final);
@@ -365,6 +376,7 @@ async function createRenderer(canvas, qualityName) {
   }
 
   const stats = { triangles: 0, instances: 0 };
+  const staged = new Float32Array(MAX_INSTANCES * INST_FLOATS);
   function draw(counts) {
     writeEnvironment();
     device.queue.writeBuffer(frameBuffer, 0, frameData);
@@ -373,11 +385,13 @@ async function createRenderer(canvas, qualityName) {
     for (const m of meshes.values()) {
       m.offset = offset;
       m.draw = Math.min(m.count, MAX_INSTANCES - offset);
-      if (m.draw) device.queue.writeBuffer(instanceBuffer, offset * INST_FLOATS * 4, m.data, 0, m.draw * INST_FLOATS);
+      if (m.draw) staged.set(m.draw * INST_FLOATS === m.data.length ? m.data : m.data.subarray(0, m.draw * INST_FLOATS), offset * INST_FLOATS);
       offset += m.draw;
       if (m.hull) m.now = m.draw ? m.parts() : [];
       stats.triangles += (m.draw * (m.hull ? m.now.reduce((a, p) => a + p.verts, 0) : m.verts)) / 3;
     }
+    // hundreds of small uploads cost far more than one large one
+    if (offset) device.queue.writeBuffer(instanceBuffer, 0, staged, 0, offset * INST_FLOATS);
     stats.instances = offset;
     const sprites = Math.min(counts.sprites, Q.sprites), shields = Math.min(counts.shields, Q.shields);
     if (sprites) device.queue.writeBuffer(spriteBuffer, 0, spriteData, 0, sprites * SPRITE_FLOATS);
@@ -390,24 +404,27 @@ async function createRenderer(canvas, qualityName) {
         : { view: targets.scene, loadOp: 'clear', storeOp: 'store' }],
       depthStencilAttachment: { view: targets.depth, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' },
     });
-    pass.setPipeline(skyPipe);
-    pass.setBindGroup(0, skyBind);
-    pass.draw(3);
-    pass.setPipeline(meshPipe);
+    // solid things first, so that the sky is only painted where it shows
+    let set = null;
+    const use = (pipe) => { if (pipe !== set) pass.setPipeline(set = pipe); };
     pass.setBindGroup(0, meshBind);
     for (const m of meshes.values()) {
       if (!m.draw || m.hull) continue;
+      use(m.jumping ? meshJumpPipe : meshPipe);
       pass.setVertexBuffer(0, m.buffer);
       pass.setVertexBuffer(1, instanceBuffer, m.offset * INST_FLOATS * 4);
       pass.draw(m.verts, m.draw);
     }
-    pass.setPipeline(fleetPipe);
     for (const m of meshes.values()) {
       if (!m.draw || !m.hull) continue;
+      use(m.jumping ? fleetJumpPipe : fleetPipe);
       pass.setBindGroup(1, m.group);
       pass.setVertexBuffer(1, instanceBuffer, m.offset * INST_FLOATS * 4);
-      for (const p of m.now) { pass.setVertexBuffer(0, p.buffer); pass.draw(p.verts, m.draw); }
+      for (const p of m.now) drawPart(pass, p, m.draw);
     }
+    pass.setPipeline(skyPipe);
+    pass.setBindGroup(0, skyBind);
+    pass.draw(3);
     pass.setBindGroup(0, plainBind);
     if (shields) {
       pass.setPipeline(shieldPipe);
@@ -428,5 +445,5 @@ async function createRenderer(canvas, qualityName) {
     device.queue.submit([enc.finish()]);
   }
 
-  return { device, errors, meshes, addMesh, addHull, hullBuffer, portrait, frameData, spriteData, shieldData, resize, draw, setEnvironment, previewPlanet, quality: Q, stats };
+  return { device, errors, meshes, addMesh, addHull, hullPart, portrait, frameData, spriteData, shieldData, resize, draw, setEnvironment, previewPlanet, quality: Q, stats, gpu: [adapter.info?.vendor, adapter.info?.architecture, adapter.info?.description].filter(Boolean).join(' ') };
 }

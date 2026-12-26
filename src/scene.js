@@ -84,12 +84,6 @@ function loadMeshes() {
     const near = buildModel(KITS[name], true), far = buildModel(KITS[name], false);
     r.addMesh(name, near.data); r.addMesh(`${name}:far`, far.data);
   }
-  for (const faction of Object.keys(DATA.factions)) {
-    for (const name of Object.keys(STRUCTURES)) {
-      const near = buildStructure(name, faction, true), far = buildStructure(name, faction, false);
-      r.addMesh(`${name}_${faction}`, near.data); r.addMesh(`${name}_${faction}:far`, far.data);
-    }
-  }
   r.addMesh('debris', rockMesh(3, 1));
   for (const [name, seed] of [['rockA', 11], ['rockB', 29], ['rockC', 47]]) {
     r.addMesh(name, rockMesh(seed, r.quality.level ? 3 : 2)); r.addMesh(`${name}:far`, rockMesh(seed, 1));
@@ -217,7 +211,7 @@ function buildScene(alpha, dt, time) {
   updateRingFade(time);
   const renderer = G.renderer, fx = G.fx, sim = G.sim, Q = renderer.quality;
   const meshes = renderer.meshes;
-  for (const m of meshes.values()) m.count = 0;
+  for (const m of meshes.values()) { m.count = 0; m.jumping = false; }
   gunsDrawn = 0;
   fx.begin();
   drawScenery(time);
@@ -241,6 +235,8 @@ function buildScene(alpha, dt, time) {
       continue;
     }
     if (unseen(s)) { s.px_ = HIDDEN; continue; }
+    // The editors show a ship's own paint. A stealth ship parked there would cloak within seconds.
+    const cloaked = s.cloak && !G.preview;
     const px = (def.radius * pxPerUnit) / depth;   // radius on screen
     s.px_ = px;
     const preview = s.type === 's_view' && G.shipHover;
@@ -256,32 +252,32 @@ function buildScene(alpha, dt, time) {
       s.ry = y;
       const total = def.hull + def.armor;
       const health = (s.hull + s.armor) / total;
-      const thrust = def.speed && !s.cloak ? clamp(s.speed / def.speed, 0.12, 1) : 0.12;
+      const thrust = def.speed && !cloaked ? clamp(s.speed / def.speed, 0.12, 1) : 0.12;
       const style = preview || G.shipStyles?.[s.p]?.[s.type];
       const finish=preview?.finish||def.design?.finish;
       const branch = branchPaint[finish]?finish:sim.players?.[s.p]?.sub;
-      const livery = s.cloak || !branchPaint[branch] ? 0 : def.faction==='human' ? (branch==='militia'?2:1) : branch==='silent' && !style?.hull ? 4 : 3;
-      const hull = s.cloak ? GHOST : style?.hull || (s.def.design && PAINTS[s.def.design.paint]?.[1]) || branchPaint[branch] || look.hull, accent = s.cloak ? GHOST : branchTrim[branch] || look.accent;
+      const livery = cloaked || !branchPaint[branch] ? 0 : def.faction==='human' ? (branch==='militia'?2:1) : branch==='silent' && !style?.hull ? 4 : 3;
+      const hull = cloaked ? GHOST : style?.hull || (s.def.design && PAINTS[s.def.design.paint]?.[1]) || branchPaint[branch] || look.hull, accent = cloaked ? GHOST : branchTrim[branch] || look.accent;
       const roll = bank + dodgeRoll(s.id, time);
       const detailed = px > Q.lodPx, now = sim.time + (alpha - 1) * DT;
       const name = style?.mesh || def.model;
       let mesh = meshes.get(detailed ? name : farName(name));
-      if(detailed && px<(mesh?.hull?Q.hullPx:55) && !G.preview && mesh?.medium)mesh=mesh.medium;
+      if(detailed && px<(mesh?.hull?Q.hullPx:55) && !G.preview && mesh?.medium)mesh=(px<44 && mesh.medium.low) || mesh.medium;
       const damage = health < 1 ? clamp(1 - health, 0, 1) : 0;
       const jump = s.jumpTick === undefined ? 0 : Math.max(0,1-(sim.tick-s.jumpTick+alpha)/14);
       if (mesh?.hull) {
-        const own = FLEET_FINISH[branch], paint = s.cloak ? GHOST : style?.hull || (def.design && PAINTS[def.design.paint]?.[1]) || own?.[1] || look.hull, mark = s.cloak ? 9 : own?.[0] || 0;
+        const own = FLEET_FINISH[branch], paint = cloaked ? GHOST : style?.hull || (def.design && PAINTS[def.design.paint]?.[1]) || own?.[1] || look.hull, mark = cloaked ? 9 : own?.[0] || 0;
         writeInstance(mesh, x, y, z, heading, 0, roll, 1, paint, damage, look.engine, thrust, jump, mark, s.id);
         if (detailed) drawGuns(s, mesh, x, y, z, heading, roll, px, paint, damage, look.engine, mark, jump, now, G.paused ? 0 : dt * G.speed);
-        if (jump <= 0.35 && !s.cloak && px > 6 && !busy) drawCharge(s, x, y, z, heading, roll, now, dt);
+        if (jump <= 0.35 && !cloaked && px > 6 && !busy) drawCharge(s, x, y, z, heading, roll, now, dt);
       } else writeInstance(mesh, x, y, z, heading, 0, roll, def.scale || 1, hull, damage, accent, thrust, jump, livery, s.id);
       if (jump > 0.35) continue;
       // light pooling inside the open alien hulls
-      if (detailed && mesh?.halos?.length && !s.cloak) {
+      if (detailed && mesh?.halos?.length && !cloaked) {
         const c = Math.cos(heading), sn = Math.sin(heading), cr = Math.cos(roll), sr = Math.sin(roll), beat = 0.16 * (1 - damage * 0.7) * (0.85 + 0.15 * Math.sin(time * 1.3 + s.id));
         for (const [hx, hy, hz, r] of mesh.halos) { const side = hz * cr + hy * sr; fx.glow(x + c * hx - sn * side, y + hy * cr - hz * sr, z + sn * hx + c * side, r, mesh.glow, beat); }
       }
-      if (s.cloak && px > 3) fx.ring(x, y, z, def.radius * (1.1 + 0.15 * Math.sin(time * 4 + s.id)), [0.3, 0.8, 1.0], 0.5, 0.3);
+      if (cloaked && px > 3) fx.ring(x, y, z, def.radius * (1.1 + 0.15 * Math.sin(time * 4 + s.id)), [0.3, 0.8, 1.0], 0.5, 0.3);
       // a green pulse while a repair is under way
       if (s.repairing && px > 3 && sim.time - s.lastHit > REPAIR.quiet) {
         const r = def.radius, g = [0.35, 1.0, 0.6];
@@ -305,7 +301,7 @@ function buildScene(alpha, dt, time) {
         }
       } else if (def.level && px > 8) {
         for (let k = 1; k <= def.level; k++) {
-          writeInstance(meshes.get(detailed ? KIT_NEAR[k] : KIT_FAR[k]), x, y, z, heading, 0, roll, def.radius / (def.fighter ? 2 : 2.6), hull, damage, accent, thrust);
+          writeInstance(meshes.get(detailed ? KIT_NEAR[k] : KIT_FAR[k]), x, y, z, heading, 0, roll, def.radius / (def.fighter ? 2.6 : 3.3), hull, damage, accent, thrust);
         }
       }
       const c = Math.cos(heading), sn = Math.sin(heading);
@@ -331,7 +327,7 @@ function buildScene(alpha, dt, time) {
             heading+aim,-Math.sin(aim)*roll,Math.cos(aim)*roll,piston?scale:reach/6,hull,damage,accent,thrust);
         }
       }
-      if(detailed && !mesh?.hull && !s.cloak && (def.design?.blueprint || CONCEPT_BY_UNIT[s.type])==='H29' && (!def.design || fitting(def.design.parts?.[0])==='spinal')){
+      if(detailed && !mesh?.hull && !cloaked && (def.design?.blueprint || CONCEPT_BY_UNIT[s.type])==='H29' && (!def.design || fitting(def.design.parts?.[0])==='spinal')){
         const gun=s.guns[0],charge=gun?1-clamp(gun.cd/gun.w.cooldown,0,1):.5+.5*Math.sin(time*3);
         const r=def.radius/52, h=y+11*r*(def.design?.height||1), u=r*(def.design?.length||1);
         for(let j=0;j<10*charge;j++){
@@ -340,7 +336,7 @@ function buildScene(alpha, dt, time) {
         }
       }
       // Keep the solid gimbal visible while suppressing exhaust in cloak.
-      if (motion?.family==='H39' || (!s.cloak && px > (busy ? 6 : 3.5))) {
+      if (motion?.family==='H39' || (!cloaked && px > (busy ? 6 : 3.5))) {
         const cb = Math.cos(roll), sb = -Math.sin(roll);   // a positive roll lowers the +z side
         const engines = mesh?.engines || [];
         const count = detailed ? engines.length : Math.min(2, engines.length);
@@ -356,7 +352,7 @@ function buildScene(alpha, dt, time) {
             const side=ez*cb-ey*sb;
             writeInstance(meshes.get('yardVector'),x+c*ex-sn*side,y+ey*cb+ez*sb,z+sn*ex+c*side,
               heading+angle,-Math.sin(angle)*roll,Math.cos(angle)*roll,size/1.8,hull,damage,accent,thrust);
-            if(s.cloak)continue;
+            if(cloaked)continue;
           }
           const tx=c*dx-sn*dz*cb,tz=sn*dx+c*dz*cb,ty=dz*sb;
           const side = (ez * cb - ey * sb) * k, up = (ey * cb + ez * sb) * k;
@@ -369,12 +365,12 @@ function buildScene(alpha, dt, time) {
           // a white-hot core down the middle of the plume
           if (detailed && !busy && power > 0.2) fx.line(ax, ay, az, ax + tx * len * 0.36, ay + ty * len * 0.36, az + tz * len * 0.36, size * k * 0.45, [0.85, 0.92, 1.0], 2.2, 0.75 * power);
         }
-      } else if (!s.cloak || px < 6) {
+      } else if (!cloaked || px < 6) {
         // too small to read: a single light in the player's colour
         fx.glow(x - c * def.radius, y, z - sn * def.radius, Math.max(def.radius * 0.9, depth * 0.0028), look.engine, 1.3);
       }
       // warning strobes at the wingtips and masthead of the larger ships
-      if (detailed && !def.fighter && !s.cloak && px > 16 && mesh?.tips) {
+      if (detailed && !def.fighter && !cloaked && px > 16 && mesh?.tips) {
         const beat = (time * 0.62 + s.id * 0.37) % 1;
         if (beat < 0.05 || (beat > 0.11 && beat < 0.16)) {
           const cr = Math.cos(roll), sr = -Math.sin(roll), size = mesh.hull ? def.radius * 0.05 + 0.06 : def.radius * 0.06 + 0.35;
@@ -533,14 +529,14 @@ function drawHazards(time) {
 const DIMMED = [0, 0, 0];
 function drawStructure(s, time, dt, look, px) {
   const fx = G.fx, meshes = G.renderer.meshes;
-  const def = s.def, faction = G.setup.players[s.p].faction;
+  const def = s.def, player = G.setup.players[s.p], faction = player.faction;
   const built = s.progress >= 1;
   const health = (s.hull + s.armor) / (def.hull + def.armor);
   const damage = built ? clamp(1 - health, 0, 1) : 0;
   const rise = 0.35 + 0.65 * s.progress;
   const { x, y, z } = s;
-  const lean = px > 26 ? '' : ':far';
-  const yaw = G.sim.facing(s.p);
+  const step = (key) => { const m = stationMesh(key); return !m ? undefined : px > G.renderer.quality.hullPx ? m : px > 44 ? m.medium : px > 14 ? m.medium.low : m.far; };
+  const yaw = def.kind === 'gate' ? s.heading : G.sim.facing(s.p);
   const isSel = G.selected.has(s.id);
   if (isSel || G.inspect === s.id || hud.hoverBuilding === s) {
     drawCoverage(x,z,defenseRange(def),hostile(s) ? [1,0.28,0.16] : [0.18,0.95,0.95]);
@@ -548,18 +544,43 @@ function drawStructure(s, time, dt, look, px) {
   // short of power, whatever draws on it sags and blinks, and everything strains
   const power = G.sim.players[s.p].power;
   const strain = built && power < 1 ? 1 - power : 0, eater = def.power < 0;
-  let dark = 1, tint = look.hull;
+  const [finish, paint] = stationPaint(player, look.hull);
+  let dark = 1, tint = paint;
   if (strain > 0 && eater) {
     const blink = Math.sin(time * 21 + s.id * 3.1) + Math.sin(time * 8.3 + s.id * 1.7) > 1.5 - strain * 2.2;
     dark = blink ? 0.04 : 0.1 + 0.3 * power;
     const k = 0.5 + 0.5 * power;
     tint = DIMMED;
-    tint[0] = look.hull[0] * k; tint[1] = look.hull[1] * k; tint[2] = look.hull[2] * k;
+    tint[0] = paint[0] * k; tint[1] = paint[1] * k; tint[2] = paint[2] * k;
   }
-  writeInstance(meshes.get(`${def.model}_${faction}${lean}`), x, y, z, yaw, 0, 0, rise, tint, damage, look.accent, dark);
-  const head = meshes.get(`${def.model}_head_${faction}${lean}`);
-  if (head) writeInstance(head, x, y, z, s.heading, 0, 0, rise, tint, damage, look.accent, dark);
-  if (def.kind === 'nexus') writeInstance(meshes.get(`nexusring_${faction}${lean}`), x, y + 14.5, z, time * 0.25, 0, 0, rise, look.hull, damage, look.accent, 1);
+  const body = step(stationKey(def.model, player));
+  writeInstance(body, x, y, z, yaw, 0, 0, rise, tint, damage, look.engine, dark, 0, finish, s.id);
+  const head = step(stationKey(`${def.model}_head`, player));
+  if (head) {
+    // the gun slams back as it fires and runs out again
+    let shot = -9;
+    for (const g of s.guns) if (g.lastShot > shot) shot = g.lastShot;
+    const kick = Math.max(0, 1 - (G.sim.time - shot) / 0.4) ** 2 * def.radius * 0.13;
+    writeInstance(head, x - Math.cos(s.heading) * kick, y, z - Math.sin(s.heading) * kick, s.heading, 0, 0, rise, tint, damage, look.engine, dark, 0, finish, s.id);
+  }
+  if (def.kind === 'nexus') {
+    const brood = faction === 'alien' || faction === 'dominion';
+    const ring = stationKey('nexusring', player), lift = ring.endsWith(faction) ? (brood ? 13 : 16) * rise : 0;   // a branch's own ring is modelled in place
+    writeInstance(step(ring), x, y + lift, z, time * (brood ? -0.12 : 0.25), 0, 0, rise, paint, damage, look.engine, 1, 0, finish, s.id);
+  }
+  if (def.kind === 'gate' && built && px > 4) {
+    // light drawn in from the rim, brighter while it can throw
+    const open = power >= 0.5 && G.sim.gateExit(s).ok, c = Math.cos(yaw), sn = Math.sin(yaw), R = def.radius * 0.7, col = open ? look.engine : [1, 0.25, 0.1];
+    for (let i = 0; i < 18; i++) {
+      const q = (time * (open ? 0.55 : 0.1) + i * 0.618) % 1, a = i * 2.4 + time * 0.7 + q * 2, r = R * (1 - q), a2 = a + 0.22, r2 = r * 0.86;
+      fx.line(x - sn * Math.sin(a) * r, y + 5 + Math.cos(a) * r, z + c * Math.sin(a) * r, x - sn * Math.sin(a2) * r2, y + 5 + Math.cos(a2) * r2, z + c * Math.sin(a2) * r2, 0.35, col, 1.6, Math.sin(q * Math.PI) * (open ? 0.7 : 0.25));
+    }
+    fx.glow(x, y + 5, z, R * 0.8, col, open ? 0.35 : 0.12);
+  }
+  if (built && px > 26 && body?.halos.length) {
+    const c = Math.cos(yaw), sn = Math.sin(yaw), beat = 0.16 * (1 - damage * 0.7) * dark * (0.85 + 0.15 * Math.sin(time * 1.1 + s.id));
+    for (const [hx, hy, hz, r] of body.halos) fx.glow(x + c * hx - sn * hz, y + hy, z + sn * hx + c * hz, r, body.glow || look.engine, beat);
+  }
   if (isSel) fx.ring(x, y - 1, z, def.radius * 1.3, [0.4, 1.0, 0.6], 0.9, 0.65 * ringSel);
   else if (ringK > 0.02) fx.ring(x, y - 1, z, def.radius * 1.3, look.mark, 0.4, 0.18 * ringK);
   if (!built) {
@@ -654,6 +675,30 @@ function drawCoverage(x,z,radius,color) {
   if (!radius || !hudLayout.lineBrightness) return;
   G.fx.ring(x,-2,z,radius,color,1.6,0.9*hudLayout.lineBrightness);
 }
+// The edge of the map shows only near the pointer, or where an order went past it.
+let edgeK = 0;
+function drawEdge(time) {
+  const half = G.sim.size, now = performance.now(), sent = G.edge && now < G.edge.until ? G.edge : null;
+  const g = mouse.inside ? groundAt(mouse.x, mouse.y) : null, near = g && half - Math.max(Math.abs(g.x), Math.abs(g.z)) < 16 + cam.dist * 0.05;
+  edgeK += ((near ? 1 : 0) - edgeK) * 0.12;
+  const show = (x, z, col, bright, alpha) => {
+    const px = clamp(x, -half, half), pz = clamp(z, -half, half), span = 60 + cam.dist * 0.35;
+    for (const [a, b, ox, oz] of [[1, 0, 0, -half], [1, 0, 0, half], [0, 1, -half, 0], [0, 1, half, 0]]) {
+      const away = a ? Math.abs(z - oz) * (Math.sign(z) === Math.sign(oz) && Math.abs(z) > half ? 0 : 1) : Math.abs(x - ox) * (Math.sign(x) === Math.sign(ox) && Math.abs(x) > half ? 0 : 1);
+      if (away > span) continue;
+      const mid = a ? px : pz, step = span / 12;
+      for (let t = -12; t < 12; t++) {
+        const u = mid + t * step, v = u + step;
+        if (v < -half || u > half) continue;
+        const f = (1 - Math.abs(t + 0.5) / 12) ** 1.5 * (1 - away / span) * alpha, p = Math.max(-half, u), q = Math.min(half, v), w = 0.3 + cam.dist * 0.0014;
+        G.fx.line(a ? p : ox, 0, b ? p : oz, a ? q : ox, 0, b ? q : oz, w, col, bright, f);
+        if (t % 2 === 0) G.fx.line(a ? p : ox, 0, b ? p : oz, a ? p : ox, 5 + cam.dist * 0.012, b ? p : oz, w * 0.6, col, bright, f * 0.5);
+      }
+    }
+  };
+  if (edgeK > 0.02 && g) show(g.x, g.z, [0.2, 0.7, 1.0], 1.3, edgeK * 0.8);
+  if (sent) show(sent.x, sent.z, [1.0, 0.36, 0.06], 1.1, Math.min(1, (sent.until - now) / 700) * (0.75 + 0.25 * Math.sin(time * 14)));
+}
 function drawBuildAids(time) {
   const fx = G.fx, sim = G.sim;
   if (sim.wave && !(sim.wave.done && sim.wave.variant === 'assembly')) {
@@ -665,6 +710,14 @@ function drawBuildAids(time) {
     fx.ring(yard.rallyX, 0, yard.rallyZ, 4 + Math.sin(time * 4), [0.4, 1.0, 0.6], 1.6, hudLayout.lineBrightness);
     fx.line(yard.x, 0, yard.z, yard.rallyX, 0, yard.rallyZ, 0.25, [0.4, 1.0, 0.6], 0.8, 0.5 * hudLayout.lineBrightness);
   }
+  const ring = selectedOwn((s) => s.def.kind === 'gate') || (hud.hoverBuilding?.def.kind === 'gate' && !hostile(hud.hoverBuilding) ? hud.hoverBuilding : null);
+  if (ring) {
+    const at = sim.gateExit(ring), col = at.ok ? [0.3, 0.85, 1.0] : [1.0, 0.3, 0.2], d = Math.hypot(at.x - ring.x, at.z - ring.z) || 1, k = (time * 0.8) % 1;
+    fx.ring(at.x, 0, at.z, 14 + Math.sin(time * 4), col, 1.6, 0.8); fx.ring(at.x, 0, at.z, 14 * (1 - k), col, 1, 0.6);
+    for (let q = 0; q < d; q += 16) { const u = (q + k * 16) / d, v = Math.min(1, u + 8 / d); if (u < 1) fx.line(ring.x + (at.x - ring.x) * u, 0, ring.z + (at.z - ring.z) * u, ring.x + (at.x - ring.x) * v, 0, ring.z + (at.z - ring.z) * v, 0.35, col, 1.2, 0.6); }
+    if (G.selected.has(ring.id)) fx.ring(ring.x, 0, ring.z, ring.def.throw, col, 0.5, 0.18);
+  }
+  drawEdge(time);
   if (G.warping) {
     const g = groundAt(mouse.x, mouse.y);
     if (g) {
@@ -679,15 +732,15 @@ function drawBuildAids(time) {
   }
   hud.placementReason = '';
   if (!G.placing) return;
-  const def = sim.def(G.me, G.placing), faction = G.setup.players[G.me].faction;
+  const def = sim.def(G.me, G.placing), player = G.setup.players[G.me];
   const g = groundAt(mouse.x, mouse.y);
   if (!g) return;
   const at = sim.placement(G.me, G.placing, g.x, g.z);
   hud.placementReason = at.reason;
   const tint = at.ok ? [0.15, 0.9, 0.4] : [1.0, 0.15, 0.1];
   const yaw = sim.facing(G.me);
-  writeInstance(G.renderer.meshes.get(`${def.model}_${faction}`), at.x, -5, at.z, yaw, 0, 0, 1, tint, 0, tint, 1);
-  const head = G.renderer.meshes.get(`${def.model}_head_${faction}`);
+  writeInstance(stationMesh(stationKey(def.model, player)), at.x, -5, at.z, yaw, 0, 0, 1, tint, 0, tint, 1);
+  const head = stationMesh(stationKey(`${def.model}_head`, player));
   if (head) writeInstance(head, at.x, -5, at.z, yaw, 0, 0, 1, tint, 0, tint, 1);
   fx.ring(at.x, -2, at.z, def.radius * 1.3, tint, 2, 1);
   drawCoverage(at.x,at.z,defenseRange(def) || def.reach,tint);

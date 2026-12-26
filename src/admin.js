@@ -22,11 +22,21 @@ screens.admin = {
       </div>
     </form>
     <p id="adminStatus" role="status"></p>
+    <section id="adminLogs" hidden>
+      <h3>Log</h3>
+      <div class="row">
+        <label>Show <select id="logFilter"><option value="problems">Problems</option><option value="all">Everything</option></select></label>
+        <button type="button" id="logRefresh">Refresh</button>
+        <button type="button" id="logSave">Download</button>
+      </div>
+      <p id="logCount" class="dim"></p>
+      <div id="logList" class="adminLog"></div>
+    </section>
     <button id="adminBack" data-go="main">Back</button>`,
   wire() {
     const login=$('adminLogin'), form=$('adminConfig'), status=$('adminStatus'), back=$('adminBack');
     const password=$('adminPassword'), host=$('adminHost'), port=$('adminPort'), external=$('adminExternal');
-    let token='', busy=false;
+    let token='', busy=false, entries=[];
     function message(text, error=false) {
       status.className=error?'error':'dim';
       status.textContent=text;
@@ -50,6 +60,34 @@ screens.admin = {
       external.value=data.saved.external;
       $('adminActive').textContent='Running on '+data.active.host+':'+data.active.port+' · '+data.rooms+' room(s) · '+(data.active.external || 'Local invites');
     }
+    // Reports come from players' browsers: shown as text, never as markup.
+    function showLogs() {
+      const shown=entries.filter(e=>$('logFilter').value==='all' || e.level!=='info');
+      $('logCount').textContent=shown.length?shown.length+' entries, newest first':entries.length?'No problems logged.':'Nothing logged yet.';
+      $('logList').replaceChildren(...shown.map(({time,level,event,stack,trail,...rest})=>{
+        const row=document.createElement('details'), head=document.createElement('summary'), body=document.createElement('pre');
+        row.className=level;
+        head.textContent=new Date(time).toLocaleString()+'  '+event+(rest.message||rest.reason?': '+(rest.message||rest.reason):'');
+        body.textContent=[JSON.stringify(rest,null,2),stack,Array.isArray(trail)&&trail.length?'Leading up to it:\n'+trail.join('\n'):''].filter(Boolean).join('\n\n');
+        row.append(head,body);
+        return row;
+      }));
+    }
+    async function loadLogs() {
+      try {
+        ({entries}=await request('logs'));
+        if ($('adminLogs')) { $('adminLogs').hidden=false; showLogs(); }
+      } catch (err) { message(err.message,true); }
+    }
+    $('logFilter').onchange=showLogs;
+    $('logRefresh').onclick=loadLogs;
+    $('logSave').onclick=()=>{
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([entries.slice().reverse().map(e=>JSON.stringify(e)).join('\n')+'\n'],{type:'text/plain'}));
+      link.download='starfall-log.txt';
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+    };
     back.onclick=()=>{
       if (token) request('logout').catch(()=>{});
       token='';
@@ -76,6 +114,7 @@ screens.admin = {
         back.textContent='Sign out';
         populate(data);
         message('Signed in for ten minutes.');
+        await loadLogs();
       } catch (err) { message(err.message,true); }
       finally { lock(false); }
     };

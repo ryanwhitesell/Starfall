@@ -1389,16 +1389,18 @@ const KITS = {
 };
 
 // run a model function and return { data, engines }
+// The hulls drawn by hand, each in its own units. All are brought to one scale: a hull reaches just past
+// its ship's radius, as the fleet hulls do.
+const BY_HAND = new Set(Object.values(MODELS)), REACH = 1.08;
 function buildModel(fn, detail, radius = 4) {
   const m = builder(detail, radius * 0.16);
   fn(m);
   const data = m.done();
-  // Authored hulls use model space. Procedural designs already use the unit radius.
-  const capital = fn === MODELS.sovereign || fn === MODELS.dawnbringer || fn === MODELS.throne || fn === MODELS.leviathan;
   let extent = 0;
-  if (fn.draftHull) for (let i=0;i<data.length;i+=7)
+  if (BY_HAND.has(fn)) for (let i=0;i<data.length;i+=7) extent = Math.max(extent, Math.hypot(data[i], data[i+2]) / REACH);
+  else if (fn.draftHull) for (let i=0;i<data.length;i+=7)
     extent = Math.max(extent, Math.abs(data[i]), Math.abs(data[i+2]));
-  const k = extent ? radius / extent : capital ? 28/22 : fn === MODELS.lancer ? 0.88 : 1;
+  const k = extent ? radius / extent : 1;
   if (k !== 1) {
     for (let i=0;i<data.length;i+=7) { data[i]*=k; data[i+1]*=k; data[i+2]*=k; }
     for (const engine of m.engines) for (let i=0;i<4;i++) engine[i]*=k;

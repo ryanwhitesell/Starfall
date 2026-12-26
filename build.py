@@ -6,9 +6,9 @@ import pathlib
 
 here = pathlib.Path(__file__).parent
 # concatenation order matters
-FILES = ['dmath.js', 'state.js', 'tech.js', 'ai.js', 'sim.js', 'powers.js', 'meshes.js', 'fleet-models.js', 'sockets.js', 'blueprints.js', 'shipyard.js', 'structures.js',
-         'fleet/kit.js', 'fleet/human.js', 'fleet/alien.js', 'fleet/hull.js', 'fleet/store.js', 'shaders.js', 'fleet/shader.js', 'render.js', 'fx.js', 'sound.js', 'fleet/guns.js',
-         'scene.js', 'hud.js', 'input.js', 'menu.js', 'admin.js', 'ship-pickers.js', 'protocol.js', 'fleet-presets.js', 'appearance.js', 'net.js', 'editors.js', 'yard-ui.js', 'tutorial.js', 'main.js']
+FILES = ['crashlog.js', 'dmath.js', 'state.js', 'tech.js', 'ai.js', 'sim.js', 'powers.js', 'meshes.js', 'fleet-models.js', 'sockets.js', 'blueprints.js', 'shipyard.js',
+         'fleet/kit.js', 'fleet/human.js', 'fleet/alien.js', 'fleet/stations.js', 'fleet/hull.js', 'fleet/store.js', 'shaders.js', 'fleet/shader.js', 'render.js', 'fx.js', 'sound.js', 'fleet/guns.js',
+         'scene.js', 'hud.js', 'input.js', 'menu.js', 'admin.js', 'ship-pickers.js', 'protocol.js', 'fleet-presets.js', 'appearance.js', 'net.js', 'editors.js', 'edit-tools.js', 'yard-ui.js', 'tutorial.js', 'main.js']
 
 data = {p.stem: json.loads(p.read_text(encoding='utf8')) for p in sorted((here / 'data').glob('*.json'))}
 
@@ -41,7 +41,7 @@ server = js + '\n'.join((here / 'src' / f).read_text(encoding='utf8') for f in [
 (out / 'rules.cjs').write_text(server + '\nmodule.exports={DATA,BUILD,PROTOCOL,PAINTS,DRIVES,CONCEPT_BY_UNIT,matchOptions,scaleBattleMap,configureMatch,cleanCommand,cleanName,cleanText,subKey,rosterOf};', encoding='utf8')
 js += code
 # everything runs inside one async function; startup errors are shown on screen
-wrapped = ("(async()=>{\n" + js + "\n})().catch(e=>{console.error(e);document.getElementById('loading').hidden=true;"
+wrapped = ("(async()=>{\n" + js + "\n})().catch(e=>{console.error(e);dispatchEvent(new ErrorEvent('error',{error:e,message:e.message}));document.getElementById('loading').hidden=true;"
            "document.getElementById('error').textContent='Failed to start: '+e.message});")
 html = (here / 'src' / 'template.html').read_text(encoding='utf8').replace('/*SCRIPT*/', wrapped)
 (out / 'index.html').write_text(html, encoding='utf8')

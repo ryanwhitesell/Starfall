@@ -91,13 +91,13 @@ function drawGuns(s, mesh, x, y, z, heading, roll, px, hull, damage, accent, fin
         const n = +name.at(-1), own = s.guns[0], b = ((g.great ||= [])[n] ||= { fired: -99, heat: 0 }), t = own?.muzzles && !own.muzzles[n]?.reach && own.hot[n]?.time || -99;
         if (t !== b.fired) { b.fired = t; b.heat = 1; }
         b.heat *= Math.exp(-dt * 0.7);
-        put(meshes.get(`${mesh.name}:${name}`), p.pivot[0] * sx - kick(now - t, 0.32) * p.travel * sx, p.pivot[1] * sy, p.pivot[2] * sz, 0, 0, 0, 1, b.heat);
+        put(meshes.get(`${mesh.pieces || mesh.name}:${name}`), p.pivot[0] * sx - kick(now - t, 0.32) * p.travel * sx, p.pivot[1] * sy, p.pivot[2] * sz, 0, 0, 0, 1, b.heat);
         continue;
       }
       const X = p.pivot[0] * sx, Z = p.pivot[2] * sz;
       if (p.turns && name === parts[0]) a.yaw = turnTo(a.yaw, bearing(own, X, Z) ?? (G.preview ? 0.4 * Math.sin(now * 0.4) : 0), dt * 0.9);
       const yaw = p.turns ? a.yaw : 0, back = kick(now - a.fired, 0.45) * p.travel * sx;
-      put(meshes.get(`${mesh.name}:${name}`), X - Math.cos(yaw) * back, p.pivot[1] * sy, Z - Math.sin(yaw) * back, yaw, 0, 0, 1, name === 'barrel' ? a.heat : 0);
+      put(meshes.get(`${mesh.pieces || mesh.name}:${name}`), X - Math.cos(yaw) * back, p.pivot[1] * sy, Z - Math.sin(yaw) * back, yaw, 0, 0, 1, name === 'barrel' ? a.heat : 0);
     }
   }
 }

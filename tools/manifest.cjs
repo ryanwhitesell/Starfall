@@ -1,7 +1,7 @@
 // Run after build.py. Model measurements use the same source as the game.
 const fs=require('node:fs');
 const {DATA}=require('../dist/rules.cjs');
-const src=['dmath','sim','meshes','fleet-models','sockets','blueprints','shipyard','fleet/kit','fleet/human','fleet/alien','fleet/hull','fleet/store'].map(k=>fs.readFileSync('src/'+k+'.js','utf8')).join('\n');
+const src=['dmath','sim','meshes','fleet-models','sockets','blueprints','shipyard','fleet/kit','fleet/human','fleet/alien','fleet/stations','fleet/hull','fleet/store'].map(k=>fs.readFileSync('src/'+k+'.js','utf8')).join('\n');
 const {CONCEPTS,stockDesign,yardModel,yardBase,buildModel,socketFor}=new Function('DATA',src+'\nreturn {CONCEPTS,stockDesign,yardModel,yardBase,buildModel,socketFor}')(DATA);
 const revise={
  H07:'Further separate the centerline batteries',H12:'Sharpen the recess behind the split rails',

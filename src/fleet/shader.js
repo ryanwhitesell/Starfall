@@ -4,6 +4,7 @@ const WGSL_FLEET = WGSL_COMMON + /*wgsl*/`
 @group(0) @binding(1) var skyTex: texture_2d<f32>;
 @group(0) @binding(2) var samp: sampler;
 @group(0) @binding(3) var ambientTex: texture_2d<f32>;
+override WARP: bool = true;
 struct Hull {
   scale: vec4f,                 // hull space to world units, number of stripes
   tone: vec4f,                  // darkening of the two base paints, colour of the light inside
@@ -340,7 +341,7 @@ const THIRD = array<vec3f, 10>(vec3f(0.5), vec3f(0.51, 0.51, 0.46), vec3f(0.52, 
     let sp = pow(max(dot(n, normalize(dir + view)), 0.0), 40.0) * 1.6;
     col += (diff * 1.2 + f0 * (sp + 0.1)) * light.color.rgb * max(dot(n, dir), 0.0) * fall * fall * mix(1.0, open, 0.5);
   }
-  if (i.mark.y > 0.0) {
+  if (WARP && i.mark.y > 0.0) {
     let grain = fract(52.982 * fract(dot(floor(i.clip.xy), vec2f(0.06711, 0.00584))));
     if (grain < smoothstep(0.62, 1.0, i.mark.y)) { discard; }
     return vec4f(mix(col + emit, vec3f(0.008, 0.004, 0.023), smoothstep(0.0, 0.62, i.mark.y)), 1.0);

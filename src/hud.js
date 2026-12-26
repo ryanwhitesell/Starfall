@@ -4,7 +4,7 @@
 const BUILD_MENU = [
   ['extractor', 'KeyX'], ['siphon', 'KeyV'], ['reactor', 'KeyK'], ['salvage', 'KeyJ'],
   ['shipyard', 'KeyG'], ['drydock', 'KeyH'], ['lab', 'KeyL'], ['forge', 'KeyM'], ['bay', 'KeyP'],
-  ['pdturret', 'KeyC'], ['bastion', 'KeyB'], ['battery', 'KeyN'], ['pylon', 'Comma'], ['disruptor', 'Period'], ['market', 'Equal'],
+  ['pdturret', 'KeyC'], ['bastion', 'KeyB'], ['battery', 'KeyN'], ['pylon', 'Comma'], ['disruptor', 'Period'], ['market', 'Equal'], ['gate', 'Backslash'],
 ];
 const UNIT_KEYS = ['KeyI', 'KeyO', 'KeyP', 'BracketLeft', 'BracketRight', 'Semicolon'];
 const MENU_TABS = [['ships', 'Ships'], ['buildings', 'Buildings'], ['defenses', 'Defenses'], ['powers', 'Powers']];
@@ -13,7 +13,7 @@ const MENU_SIZES = [0.8, 0.9, 1, 1.15, 1.3, 1.45, 1.6];
 const buildMenu = { tab: 'buildings', yard: 0, before: null };
 
 const hud = { alertAt: null, alertUntil: 0, toast: '', toastUntil: 0, timer: 0, miniTimer: 0, cache: {} };
-const keyName = (code) => ({ Comma: ',', Period: '.', BracketLeft: '[', BracketRight: ']', Semicolon: ';' })[code] || code.replace('Key', '');
+const keyName = (code) => ({ Backslash: '\\', Equal: '=', Comma: ',', Period: '.', BracketLeft: '[', BracketRight: ']', Semicolon: ';' })[code] || code.replace('Key', '');
 const costText = (c) => [c.alloy && `${c.alloy} Alloy`, c.flux && `${c.flux} Flux`, c.data && `${c.data} Data`].filter(Boolean).join(' · ') || 'Free';
 const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const myFaction = () => DATA.factions[G.setup.players[G.me].faction];
@@ -112,6 +112,7 @@ function startWarp(type) {
 // drop a waiting ship out of light speed at a point on the battlefield
 function warpAt(x, z, keep) {
   const at = G.sim.warpSpot(G.me, x, z);
+  showEdge(x, z);
   if (!at.ok) { toast(at.reason, 2); return; }
   if (G.warping === 'wave') {
     issue({kind:'dropZone',x:at.x,z:at.z});

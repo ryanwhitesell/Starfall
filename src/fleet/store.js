@@ -43,8 +43,8 @@ const hullStore = (() => {
   let next = 0, renderer = null;
   const key = (unit, lod) => `${unit}/${lod}`;
   function accept(unit, lod, h) {
-    const buffers = (v) => ({ buffer: renderer.hullBuffer(v), verts: v.byteLength / HULL_VERTEX });
-    const entry = { ...h, ...buffers(h.verts), pieces: Object.fromEntries(Object.entries(h.pieces).map(([n, p]) => [n, { ...p, ...buffers(p.verts) }])) };
+    const full = renderer.hullPart(h);
+    const entry = { ...h, ...full, slim: h.slim && renderer.hullPart({ verts: h.verts, index: h.slim }, full), pieces: Object.fromEntries(Object.entries(h.pieces).map(([n, p]) => [n, { ...p, ...renderer.hullPart(p) }])) };
     ready.set(key(unit, lod), entry);
     wanted.get(key(unit, lod))?.done();
     wanted.delete(key(unit, lod));
@@ -52,9 +52,9 @@ const hullStore = (() => {
   }
   function start(r) {
     renderer = r;
-    const code = `${[fleetKit, humanFleet, alienFleet, fleetHulls].join('\n')}
+    const code = `${[fleetKit, humanFleet, alienFleet, stationFleet, fleetHulls].join('\n')}
       const HULL_VERTEX = ${HULL_VERTEX}, H = fleetHulls();
-      onmessage = ({ data: [unit, lod] }) => { const hull = H.hull(unit, lod); postMessage({ unit, lod, hull }, [hull.verts, ...Object.values(hull.pieces).map((p) => p.verts)]); };`;
+      onmessage = ({ data: [unit, lod] }) => { const hull = H.hull(unit, lod); postMessage({ unit, lod, hull }, [hull, ...Object.values(hull.pieces)].flatMap((p) => [p.verts, p.index.buffer, ...(p.slim ? [p.slim.buffer] : [])])); };`;
     try {
       const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
       for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)); i++) {
@@ -98,8 +98,7 @@ function refitEngines(d) {
   const parts = built.map(({ data }) => {
     const wide = new Float32Array(data.length / 7 * FLEET_HULLS.STEP);
     for (let i = 0, o = 0; i < data.length; i += 7, o += FLEET_HULLS.STEP) { for (let c = 0; c < 6; c++) wide[o + c] = data[i + c]; wide[o + 6] = paint[data[i + 6]] ?? 0; wide[o + 7] = ((i / 21 | 0) % 97) / 97; }
-    const verts = FLEET_HULLS.pack(wide);
-    return { buffer: G.renderer.hullBuffer(verts), verts: verts.byteLength / HULL_VERTEX };
+    return G.renderer.hullPart(FLEET_HULLS.pack(wide));
   });
   return Object.assign(parts, { engines: built[0].engines, motion: bare.motion });
 }
@@ -111,14 +110,55 @@ function addHullMesh(name, fn) {
   const h = hullStore.get(unit, 2);
   const list = (engines || h.engines).map(([x, y, z, size, u, v]) => { const l = Math.hypot(u * sx, v * sz) || 1; return [x * sx, y * sy, z * sz, size * k, u * sx / l, v * sz / l]; });
   const mounts = mountsOf(unit).map((m, i) => ({ ...m, index: i, p: [m.p[0] * sx, m.p[1] * sy, m.p[2] * sz], k: m.k * sx }));
-  const info = { hull: true, unit, scale, tone: unit === 'nightjar' ? 0.35 : 1, stripes: h.stripes, glow: h.glow, halos: h.halos.map(([x, y, z, r]) => [x * sx, y * sy, z * sz, r * k]), engines: list, motion, mounts, tips: h.tips.map(([x, y, z]) => [x * sx, y * sy, z * sz]) };
-  for (const [suffix, lod] of [['', 0], [':mid', 1], [':far', 2]]) r.addHull(name + suffix, { ...info, lod, parts: () => { const g = hullStore.get(unit, lod); return extra.length ? [g, extra[lod === 2 ? 1 : 0]] : [g]; }, extra });
+  const info = { hull: true, unit, scale, tone: hullTone(unit), stripes: h.stripes, glow: h.glow, halos: h.halos.map(([x, y, z, r]) => [x * sx, y * sy, z * sz, r * k]), engines: list, motion, mounts, tips: h.tips.map(([x, y, z]) => [x * sx, y * sy, z * sz]) };
+  for (const [suffix, lod, slim] of [['', 0], [':mid', 1], [':low', 1, true], [':far', 2, true]]) r.addHull(name + suffix, { ...info, lod, parts: () => { let g = hullStore.get(unit, lod); if (slim) g = g.slim || g; return extra.length ? [g, extra[lod === 2 ? 1 : 0]] : [g]; }, extra });
   for (const [suffix, lod] of [['', 0], [':mid', 1]]) for (const piece of MOVING[unit] || []) {
     r.addHull(`${name}${suffix}:${piece}`, { hull: true, unit, scale, tone: 1, stripes: [], lod: 1, extra: [], parts: () => { const p = hullStore.get(unit, lod).pieces[piece]; return p ? [p] : []; } });
   }
-  r.meshes.get(name).medium = r.meshes.get(name + ':mid');
+  // near, then two steps down; the last differs from the middle one in its triangles only
+  const medium = r.meshes.get(name).medium = r.meshes.get(name + ':mid');
+  medium.low = r.meshes.get(name + ':low');
+  medium.low.pieces = medium.name;
   meshNames.add(name);
 }
+// the stealth ships are painted nearly black
+function hullTone(unit) { return ['nightjar', 'vesper', 'umbra'].includes(unit) ? 0.35 : 1; }
+// ---- buildings: one shape for every fleet that builds them, registered when a match first needs it
+// some branches build their own version of the main buildings
+const STATION_LOOK = { line: 'keep', engineers: 'keep', zealot: 'silver', silent: 'silver' };
+function stationKey(part, { faction, sub }) {
+  const own = `${part}_${STATION_LOOK[subKey(DATA, faction, sub)]}`;
+  return FLEET_HULLS.has(own) ? own : `${part}_${faction}`;
+}
+const stationsOf = (player) => FLEET_HULLS.stations.filter((k) => k.endsWith(`_${player.faction}`)).map((k) => stationKey(k.slice(0, k.lastIndexOf('_')), player));
+const stationRadius = (key) => DATA.structures[key.slice(0, key.lastIndexOf('_')).replace(/_head$|ring$/, '')]?.radius || 10;
+// the alien ring floats outside the claws, the others' inside the piers
+const stationScale = (key) => stationRadius(key) / HULL_HALF * (/^nexusring_(alien|dominion)$/.test(key) ? 1.28 : 1);
+function stationMesh(key) {
+  const r = G.renderer, made = r.meshes.get(key);
+  if (made || !FLEET_HULLS.has(key)) return made;
+  const h = hullStore.get(key, 2), k = stationScale(key);
+  const info = { hull: true, unit: key, scale: [k, k, k], tone: 1, stripes: h.stripes, glow: h.glow, halos: h.halos.map((v) => v.map((n) => n * k)), engines: [], mounts: [], tips: h.tips.map((v) => v.map((n) => n * k)), extra: [] };
+  for (const [suffix, lod, slim] of [['', 0], [':mid', 1], [':low', 1, true], [':far', 2, true]]) r.addHull(key + suffix, { ...info, lod, parts: () => { const g = hullStore.get(key, lod); return [(slim && g.slim) || g]; } });
+  const mesh = r.meshes.get(key);
+  (mesh.medium = r.meshes.get(key + ':mid')).low = r.meshes.get(key + ':low');
+  mesh.far = r.meshes.get(key + ':far');
+  return mesh;
+}
+// have every player's buildings ready: the plain shapes first, the detailed ones as they come
+async function wantStations(players) {
+  // headquarters first: they are on the screen when a match opens
+  const keys = [...new Set(players.flatMap(stationsOf))].sort((a, b) => b.startsWith('nexus') - a.startsWith('nexus'));
+  await Promise.all(keys.map((k) => hullStore.want(k, 2)));
+  keys.forEach(stationMesh);
+  const near = keys.map((k) => hullStore.want(k, 1));
+  await Promise.all(near.filter((_, i) => keys[i].startsWith('nexus')));
+  Promise.all(near).then(() => keys.forEach((k) => hullStore.want(k, 0)));
+}
+// the finish and paint a side's buildings wear
+const STATION_FINISH = { concord: 4, corsairs: 3, dominion: 7 };
+const stationPaint = (player, hull) => { const own = FLEET_FINISH[player?.sub]; return own && (player.faction === 'human' || player.faction === 'alien') ? own : [STATION_FINISH[player?.faction] || 0, hull]; };
+
 // turrets as the hull lists them, the same at every level
 const mountLists = new Map();
 function mountsOf(unit) {
@@ -128,8 +168,8 @@ function mountsOf(unit) {
 
 // one gunhouse, one barrel of each length, shared by every turret in the game
 function loadTurrets() {
-  for (const [name, verts] of Object.entries(FLEET_HULLS.turrets())) {
-    const part = [{ buffer: G.renderer.hullBuffer(verts), verts: verts.byteLength / HULL_VERTEX }];
+  for (const [name, packed] of Object.entries(FLEET_HULLS.turrets())) {
+    const part = [G.renderer.hullPart(packed)];
     G.renderer.addHull(`gun:${name}`, { scale: [1, 1, 1], tone: 1, stripes: [], parts: () => part, extra: [] });
   }
 }

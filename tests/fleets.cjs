@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const {DATA,rosterOf}=require('../dist/rules.cjs');
-const source=['dmath','tech','ai','sim','powers','meshes','fleet-models','sockets','blueprints','shipyard','fleet/kit','fleet/human','fleet/alien','fleet/hull','fleet/store'].map(f=>readFileSync('src/'+f+'.js','utf8')).join('\n');
+const source=['dmath','tech','ai','sim','powers','meshes','fleet-models','sockets','blueprints','shipyard','fleet/kit','fleet/human','fleet/alien','fleet/stations','fleet/hull','fleet/store'].map(f=>readFileSync('src/'+f+'.js','utf8')).join('\n');
 const {createSim,MODELS,buildModel}=new Function('DATA',source+'\ninstallFleet();return {createSim,MODELS,buildModel}')(DATA);
 function battle(mode='war',i=0){
   return createSim(DATA,{mode,seed:881,map:DATA.maps.duel,cap:500,fleetSize:500,
@@ -14,7 +14,7 @@ function battle(mode='war',i=0){
 }
 test('all expansion hulls render at both detail levels and fit their gameplay scale',()=>{
   const hulls=Object.values(DATA.ships).filter(d=>['human','alien'].includes(d.faction));
-  assert.equal(hulls.length,44);
+  assert.equal(hulls.length,54);
   for(const d of hulls) for(const detail of [true,false]){
     const mesh=buildModel(MODELS[d.model],detail,d.radius);
     assert.ok(mesh.data.length && mesh.data.every(Number.isFinite),d.name);
@@ -71,4 +71,37 @@ test('line navy strike and alien gravity salvage work in skirmish',()=>{
   sim.wrecks.push(w);
   for(let i=0;i<20;i++) sim.step([]);
   assert.ok(w.alloy<100);
+});
+test('a captured ship can fire its guns',()=>{
+  const sim=battle();
+  const ship=(p,type,x,z=0)=>sim.byId.get(sim.spawn(p,type,x,z,0).members[0]);
+  ship(1,'hookbill',0);
+  const prize=ship(0,'sovereign',24);
+  prize.hull=prize.def.hull*.2; prize.armor=prize.shield=0;
+  for(let i=0;i<16&&prize.p===0;i++)sim.step([]);
+  assert.equal(prize.p,1);
+  const target=ship(0,'trident_mass',prize.x+60);
+  let shots=0;
+  for(let i=0;i<300;i++){sim.step([]);if(prize.fired>0)shots++;prize.hull=Math.max(prize.hull,prize.def.hull*.5);}
+  assert.ok(shots>0 && target.alive,'it fired at its old side');
+});
+test('the Brood Ark keeps a wing of twelve and stops there',()=>{
+  const sim=battle();
+  const start=new Set(sim.ships.filter(s=>s.type==='glider').map(s=>s.id));
+  for(const s of sim.ships)if(s.def.flags.carrier)s.alive=false;
+  sim.spawn(1,'brood_ark',0,0,0);
+  for(let i=0;i<3000;i++)sim.step([]);
+  assert.equal(sim.ships.filter(s=>s.p===1&&s.type==='glider'&&s.alive&&!start.has(s.id)).length,12);
+});
+test('carriers refill a wing of their own but never build a free army',()=>{
+  const sim=battle();
+  const start=new Set(sim.ships.filter(s=>s.type==='glider').map(s=>s.id));
+  sim.spawn(1,'wasp_queen',0,0,0);
+  sim.spawn(1,'orchid',80,0,0);
+  const drones=()=>sim.ships.filter(s=>s.p===1&&s.type==='glider'&&s.alive&&!start.has(s.id));
+  for(let i=0;i<3000;i++)sim.step([]);
+  assert.equal(drones().length,sim.ships.filter(s=>s.type==='wasp_queen').length*2+8);
+  const lost=drones()[0]; lost.alive=false;
+  for(let i=0;i<800;i++)sim.step([]);
+  assert.equal(drones().length,sim.ships.filter(s=>s.type==='wasp_queen').length*2+8);
 });

@@ -6,6 +6,7 @@ let currentScreen = null;
 
 function showScreen(name) {
   activeShipPicker?.close();
+  if (name !== currentScreen) crashlog.note('screen: ' + (name || 'battle'));
   currentScreen = name;
   const root = $('menu');
   root.hidden = !name;

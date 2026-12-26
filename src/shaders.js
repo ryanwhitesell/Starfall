@@ -221,6 +221,11 @@ const WGSL_SKY = WGSL_COMMON + /*wgsl*/`
 @group(0) @binding(3) var surfTex: texture_2d<f32>;
 @group(0) @binding(4) var cloudTex: texture_2d<f32>;
 
+// the full screen, at the far end of the depth range
+@vertex fn backdrop(@builtin(vertex_index) i: u32) -> FullOut {
+  let p = vec2f(f32((i << 1u) & 2u), f32(i & 2u));
+  return FullOut(vec4f(p * 2.0 - 1.0, 1.0, 1.0), vec2f(p.x, 1.0 - p.y));
+}
 // distance to a sphere along a ray, or -1
 fn sphere(o: vec3f, d: vec3f, s: vec4f) -> f32 {
   let oc = o - s.xyz;
@@ -360,9 +365,9 @@ fn ringDensity(r: f32) -> f32 {
       let fw = vec2f(tg * F.up.w * 0.0022 / max(-d.y, 0.2));
       let g = abs(fract(p / 50.0 + 0.5) - 0.5) * 50.0;
       let line = max(1.0 - g.x / fw.x, 1.0 - g.y / fw.y);
-      let border = 1.0 - abs(max(abs(p.x), abs(p.y)) - half) / (fw.x * 2.0);
-      let fade = exp(-tg * 0.002);
-      c += vec3f(0.05, 0.19, 0.28) * clamp(line, 0.0, 1.0) * 0.17 * fade + vec3f(0.1, 0.35, 0.5) * clamp(border, 0.0, 1.0) * 0.5;
+      // the grid dies away before the edge of the map, which stays unseen until it matters
+      let fade = exp(-tg * 0.002) * smoothstep(0.0, 70.0, half - max(abs(p.x), abs(p.y)));
+      c += vec3f(0.05, 0.19, 0.28) * clamp(line, 0.0, 1.0) * 0.17 * fade;
     }
   }
   return vec4f(c, 1.0);
@@ -370,6 +375,7 @@ fn ringDensity(r: f32) -> f32 {
 `;
 
 const WGSL_MESH = WGSL_COMMON + /*wgsl*/`
+override WARP: bool = true;
 @group(0) @binding(1) var skyTex: texture_2d<f32>;
 @group(0) @binding(2) var samp: sampler;
 @group(0) @binding(3) var ambientTex: texture_2d<f32>;
@@ -556,7 +562,7 @@ struct VOut {
     let spec = pow(max(dot(n, normalize(dir + view)), 0.0), 40.0) * 1.6;
     col += (diff * 0.8 + f0 * spec) * light.color.rgb * max(dot(n, dir), 0.0) * fall * fall;
   }
-  if (i.jump > 0.0) {
+  if (WARP && i.jump > 0.0) {
     let grain = fract(52.982 * fract(dot(floor(i.clip.xy),vec2f(0.06711,0.00584))));
     if (grain < smoothstep(0.62,1.0,i.jump)) { discard; }
     return vec4f(mix(col+emit,vec3f(0.008,0.004,0.023),smoothstep(0.0,0.62,i.jump)),1.0);

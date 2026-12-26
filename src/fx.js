@@ -240,8 +240,9 @@ function createFx(renderer) {
         const col = look(e.p).engine;
         if (!seen(e.x, e.z)) continue;
         const carry = [Math.cos(e.heading) * e.speed * 0.5, Math.sin(e.heading) * e.speed * 0.5];
-        const own = renderer.meshes.get(e.model)?.hull && FLEET_FINISH[sim.players[e.p]?.sub], paint = own?.[1] || look(e.p).hull;
-        if (!breakUp(e, col, carry, paint, own?.[0] || 0)) blowUp(e.x, e.y, e.z, e.cls, e.radius, col, carry, paint, 0.7);
+        const station = FLEET_HULLS.stations.includes(e.model), model = station ? stationKey(e.model.slice(0, e.model.lastIndexOf('_')), G.setup.players[e.p]) : e.model;
+        const hulled = renderer.meshes.get(model)?.hull, own = hulled && (station ? stationPaint(G.setup.players[e.p], look(e.p).hull) : FLEET_FINISH[sim.players[e.p]?.sub]), paint = own?.[1] || look(e.p).hull;
+        if (!breakUp({ ...e, model }, col, carry, paint, own?.[0] || 0)) blowUp(e.x, e.y, e.z, e.cls, e.radius, col, carry, paint, 0.7);
       } else if (e.t === 'placed' || e.t === 'ready') {
         ring(e.x, -2, e.z, 2, (e.radius || 8) * 3, 0.7, [0.3, 1.0, 0.6], 0.8);
       } else if (e.t === 'captured') {
@@ -282,6 +283,11 @@ function createFx(renderer) {
         ring(e.x, e.y, e.z, 1, e.radius * 1.4, 0.4, [1.0, 0.3, 0.4], 0.7);
       } else if (e.t === 'lift' && seen(e.x,e.z)) {
         fx.particle({x:e.x,y:0,z:e.z,vx:(e.tx-e.x)*2,vy:e.ty*2,vz:(e.tz-e.z)*2,size:.65,life:.5,color:[.2,.95,1],k:3});
+      } else if (e.t === 'gate') {
+        // the ship leaves as a streak of light toward its exit
+        const dx = e.tx - e.x, dz = e.tz - e.z, d = Math.hypot(dx, dz) || 1, c = look(e.p).engine;
+        if (seen(e.x, e.z)) { ring(e.x, 0, e.z, e.radius * 0.5, 26, 0.5, c, 1.2); fx.flash(e.x, 0, e.z, 30, c, 5, 0.22); }
+        for (let i = 0; i < 9; i++) fx.particle({ x: e.x + dx / d * i * 4, y: 0, z: e.z + dz / d * i * 4, vx: dx / d * (160 + i * 40), vz: dz / d * (160 + i * 40), size: 0.7 + e.radius * 0.06, life: 0.45, color: c, k: 4, kind: 1 });
       } else if (e.t === 'warpIn') {
         if (jumpRings >= 48 || !seen(e.x,e.z)) continue;
         jumpRings++;
@@ -413,6 +419,7 @@ function writeInstance(mesh, x, y, z, yaw, pitch, roll, scale, hull, damage, acc
     bigger.set(mesh.data);
     mesh.data = bigger;
   }
+  if (jump > 0) mesh.jumping = true;
   const d = mesh.data, o = mesh.count++ * INST_FLOATS;
   const cy = Math.cos(yaw), sy = Math.sin(yaw);
   const cp = pitch ? Math.cos(pitch) : 1, sp = pitch ? Math.sin(pitch) : 0, cr = roll ? Math.cos(roll) : 1, sr = roll ? Math.sin(roll) : 0;

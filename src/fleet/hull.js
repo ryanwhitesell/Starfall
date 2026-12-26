@@ -4,7 +4,7 @@
 // A packed vertex is 20 bytes: position, normal with occlusion, then material, part seed and wear.
 const HULL_VERTEX = 20;
 function fleetHulls() {
-  const K = fleetKit(), SHAPES = { ...humanFleet(K), ...alienFleet(K) };
+  const K = fleetKit(), { TOOLS, ...ALIENS } = alienFleet(K), STATIONS = stationFleet(K, TOOLS), SHAPES = { ...humanFleet(K), ...ALIENS, ...STATIONS };
   // an older ship already has the name maw
   SHAPES.alien_maw = SHAPES.maw; delete SHAPES.maw;
   const seedOf = (id) => [...id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7);
@@ -72,7 +72,54 @@ function fleetHulls() {
       u[o + 17] = data[d + 7] * 255;
       u[o + 18] = wear > 0 ? Math.max(1, Math.min(255, wear * 255)) : 0;
     }
-    return buffer;
+    return weld(buffer);
+  }
+  // Triangles share corners: keep each different vertex once and list them by number.
+  function weld(buffer) {
+    const W = HULL_VERTEX / 4, u = new Uint32Array(buffer), n = u.length / W, index = new Uint32Array(n);
+    let size = 1024; while (size < n * 2) size *= 2;
+    const slots = new Int32Array(size).fill(-1);
+    let kept = 0;
+    for (let i = 0; i < n; i++) {
+      const o = i * W;
+      let h = 0;
+      for (let k = 0; k < W; k++) h = Math.imul(h ^ u[o + k], 0x9E3779B1) ^ (h >>> 15);
+      h = (h ^ (h >>> 13)) & (size - 1);
+      for (;; h = (h + 1) & (size - 1)) {
+        const s = slots[h];
+        if (s < 0) { slots[h] = kept; u.copyWithin(kept * W, o, o + W); index[i] = kept++; break; }
+        const q = s * W;
+        if (u[q] === u[o] && u[q + 1] === u[o + 1] && u[q + 2] === u[o + 2] && u[q + 3] === u[o + 3] && u[q + 4] === u[o + 4]) { index[i] = s; break; }
+      }
+    }
+    return { verts: buffer.slice(0, kept * HULL_VERTEX), index };
+  }
+
+  // The same corners joined into fewer triangles, for a hull seen from afar: everything within one
+  // cell of the given size becomes a point, and what has collapsed or doubled up is left out.
+  function thin({ verts, index }, cell) {
+    const W = HULL_VERTEX / 4, f = new Float32Array(verts), s = new Int8Array(verts), m = new Uint8Array(verts), n = f.length / W;
+    const cells = new Map(), firsts = new Map(), at = new Uint32Array(n), first = new Uint32Array(n), out = [], seen = new Set();
+    for (let i = 0; i < n; i++) {
+      const key = (Math.round(f[i * W] / cell) + 512) * 1048576 + (Math.round(f[i * W + 1] / cell) + 512) * 1024 + Math.round(f[i * W + 2] / cell) + 512;
+      let c = cells.get(key);
+      if (c === undefined) cells.set(key, (c = cells.size));
+      at[i] = c;
+      const o = i * HULL_VERTEX, x = Math.abs(s[o + 12]), y = Math.abs(s[o + 13]), z = Math.abs(s[o + 14]), axis = y >= x && y >= z ? 0 : x >= z ? 1 : 2;
+      const face = c * 256 + (axis * 2 + (s[o + 12 + [1, 0, 2][axis]] < 0 ? 1 : 0)) * 32 + m[o + 16];
+      let r = firsts.get(face);
+      if (r === undefined) firsts.set(face, (r = i));
+      first[i] = r;
+    }
+    for (let i = 0; i < index.length; i += 3) {
+      const a = at[index[i]], b = at[index[i + 1]], c = at[index[i + 2]];
+      if (a === b || b === c || a === c) continue;
+      const lo = Math.min(a, b, c), hi = Math.max(a, b, c), key = (lo * 131072 + (a + b + c - lo - hi)) * 131072 + hi;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(first[index[i]], first[index[i + 1]], first[index[i + 2]]);
+    }
+    return new Uint32Array(out);
   }
 
   // Everything the game needs to draw one hull, in the 100-unit space it was authored in.
@@ -82,11 +129,13 @@ function fleetHulls() {
     let casters = s.data;
     if (all.length) { casters = new Float32Array(s.data.length + all.reduce((a, p) => a + p.data.length, 0)); let o = 0; for (const p of [s, ...all]) { casters.set(p.data, o); o += p.data.length; } }
     const pieces = {};
-    for (const [name, p] of Object.entries(s.pieces)) pieces[name] = { verts: pack(p.data, occlusion(p.data), p.pivot), pivot: p.pivot, turns: p.turns, travel: p.travel };
+    for (const [name, p] of Object.entries(s.pieces)) pieces[name] = { ...pack(p.data, occlusion(p.data), p.pivot), pivot: p.pivot, turns: p.turns, travel: p.travel };
     let left = 0, right = 0, top = 0;
     for (let i = 0; i < s.data.length; i += STEP) { if (s.data[i + 2] < s.data[left + 2]) left = i; if (s.data[i + 2] > s.data[right + 2]) right = i; if (s.data[i + 1] > s.data[top + 1]) top = i; }
+    const packed = pack(s.data, occlusion(s.data, casters));
+    if (lod === 1 || lod === 2) packed.slim = thin(packed, lod === 1 ? 1 : 2.1);
     return {
-      verts: pack(s.data, occlusion(s.data, casters)), pieces, mounts: s.mounts, stripes: s.stripes, halos: s.halos, glow: s.glow,
+      ...packed, pieces, mounts: s.mounts, stripes: s.stripes, halos: s.halos, glow: s.glow,
       engines: s.plumes.sort((a, b) => b.r - a.r).map(({ p, d, r }) => { const l = Math.hypot(d[0], d[2]) || 1; return [...p, r, d[0] / l, d[2] / l]; }),
       tips: [left, right, top].map((i) => [...s.data.subarray(i, i + 3)]),
     };
@@ -105,5 +154,5 @@ function fleetHulls() {
   // points that bound a hull, for framing it
   const bounds = new Map();
   const extent = (unit) => { if (!bounds.has(unit)) { const { data } = shape(unit, 2, false), p = []; for (let i = 0; i < data.length; i += STEP) p.push(data[i], data[i + 1], data[i + 2]); bounds.set(unit, p); } return bounds.get(unit); };
-  return { has, shape, extent, hull, pack, turrets, units: Object.keys(SHAPES), STEP };
+  return { has, shape, extent, hull, pack, turrets, units: Object.keys(SHAPES), stations: Object.keys(STATIONS), STEP };
 }

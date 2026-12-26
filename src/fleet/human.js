@@ -1,9 +1,32 @@
 // Human navy: gunmetal and olive armour over exposed machinery.
 function humanFleet({ add, sub, cross, dot3, unit, mix, mix3, clamp01, smooth, rect, whole, ccw, inset }) {
+// The line drive of the black ships: a slot of fire along the stern between two armoured lips.
+// Each station is [x, z, bottom, top], from the centre line outwards.
+const lineDrive = (k, S, gap = 4) => {
+  for (let i = 0; i < S.length - 1; i++) {
+    const [xa, za, la, ha] = S[i], [xb, zb, lb, hb] = S[i + 1], L = Math.hypot(xb - xa, zb - za), n = [-(zb - za) / L, 0, (xb - xa) / L], P = (u, y, d) => [mix(xa, xb, u) + n[0] * d, y, mix(za, zb, u) + n[2] * d], lo = (u) => mix(la, lb, u), hi = (u) => mix(ha, hb, u);
+    const strip = (y0, y1, d0, d1, up, mat) => k.quad(P(0, y0(0), d0), P(1, y0(1), d0), P(1, y1(1), d1), P(0, y1(0), d1), unit(add(n, up)), mat);
+    // the fire, dished: brightest where it is deepest
+    const at = (q) => (u) => mix(lo(u), hi(u), q); k.seed();
+    strip(lo, at(0.3), 1.7, 0.5, [0, 0.6, 0], 18); strip(at(0.3), at(0.7), 0.5, 0.5, [0, 0, 0], 18); strip(at(0.7), hi, 0.5, 1.7, [0, -0.6, 0], 18);
+    for (const [e, s] of [[hi, 1], [lo, -1]]) { k.beam(P(0, e(0) + s * 0.45, 0.8), P(1, e(1) + s * 0.45, 0.8), 2.6, 0.9, 0); k.beam(P(0, e(0) + s * 0.1, 2), P(1, e(1) + s * 0.1, 2), 0.35, 0.35, 3); }
+    // vanes standing in the slot, and the exhaust between them
+    const m = Math.max(1, Math.round(L / gap));
+    for (let j = 0; j < m; j++) { const u = (j + 0.5) / m, v = j / m, h = hi(u) - lo(u); if (i + j) k.beam(P(v, lo(v), 1), P(v, hi(v), 1), 0.4, 1.3, 2); k.plume(P(u, (hi(u) + lo(u)) / 2, 1.6), [-1, 0, 0], Math.min(h * 0.42, 3), 6, 18); }
+  }
+  const [x, z, l, h] = S.at(-1); k.beam([x - 0.6, l - 0.6, z], [x - 0.6, h + 0.6, z], 0.7, 2.6, 0);
+};
+// skin of flat triangles, each through three points [x, y, z]; returns the height of the skin at (x, z)
+const facets = (k, T, low, mat = 0) => {
+  const F = T.map(([a, b, c]) => { const q = cross(sub(b, a), sub(c, a)); return { P: [a, b, c].map((p) => [p[0], p[2]]), y: (x, z) => a[1] - (q[0] * (x - a[0]) + q[2] * (z - a[2])) / q[1] }; });
+  for (const f of F) { k.plate(f.P, low, f.y, [0.25, 0.25], mat); k.greeb(inset(ccw(f.P), 1.6), f.y, { s: 7, h: 0.3, d: 0.35, mats: [mat, 2] }); }
+  const side = (a, b, x, z) => (b[0] - a[0]) * (z - a[1]) - (b[1] - a[1]) * (x - a[0]);
+  return (x, z) => { let best = F[0], far = -1e9; for (const f of F) { const [a, b, c] = ccw(f.P), d = Math.min(side(a, b, x, z), side(b, c, x, z), side(c, a, x, z)); if (d > far) { far = d; best = f; } } return best.y(x, z); };
+};
 return {
   // hammer bow on a narrow neck
   hammerhead(k) {
-    for (const z of [-7.5, 0, 7.5]) k.engine(-43, 0, z, 3.3);
+    for (const z of [-7.8, 0, 7.8]) k.engine(-43, 0, z, z ? 2.7 : 4.1);
     k.hull(whole([[-40, 0], [-40, 11], [-37, 14], [-20, 14], [-15, 9], [-15, 0]]), -5.5, 5, { mat: 0 });
     k.both(() => { k.hull(rect(-38, -19, 11, 19, 2), -4, 5.6, { mat: 1, g: 0.5 }); k.deck(rect(-33, -23, 18.4, 21.5, 0.8), -2, 2.4, { mat: 0 }); });
     k.hull(whole([[-18, 0], [-18, 6.5], [-6, 8], [18, 6.5], [30, 7.5], [30, 0]]), -4.5, 4.6, { mat: 1 });
@@ -92,7 +115,7 @@ return {
   },
   // broad armoured delta with a raised gun spine
   anvil(k) {
-    for (const z of [-9, -3, 3, 9]) k.engine(-40, z % 9 ? 2.6 : 0, z, 2.7);
+    for (const z of [-9.4, -3.5, 3.5, 9.4]) k.engine(-40, Math.abs(z) < 5 ? 2.4 : -0.4, z, Math.abs(z) < 5 ? 3.2 : 2.1);
     k.both(() => {
       k.plate([[-34, 8], [-38, 36], [-33, 40], [-14, 38], [14, 16], [34, 4], [34, 0], [-34, 0]], (x, z) => -3.4 + z * 0.05, (x, z) => 3.4 - z * 0.055, [0.8, 0.6], 0);
       k.plate([[-29, 15], [-33, 35], [-15, 34.5], [6, 19], [-4, 13]], 1, (x, z) => 4.9 - z * 0.055, 0.5, 1);
@@ -111,7 +134,7 @@ return {
   },
   // stepped citadel of plates with heavy triple turrets
   sawback(k) {
-    for (const z of [-13, -4.5, 4.5, 13]) k.engine(-43, 0, z, 3.5);
+    for (const z of [-13.6, -5, 5, 13.6]) k.engine(-43, 0, z, Math.abs(z) < 6 ? 4.3 : 2.7);
     k.hull(whole([[-40, 0], [-40, 17], [-34, 22], [-20, 22], [-16, 26], [2, 26], [8, 21], [22, 21], [36, 15], [47, 8], [49, 0]]), -7, 4, { mat: 0, bevel: [1.2, 0.9] });
     k.both(() => {
       k.deck([[-24, 13], [-20, 25], [-2, 25], [5, 18], [0, 12]], 3.6, 7, { mat: 1, bevel: [1, 0.9] }); k.turret(-11, 7.2, 19, 1.5, 3);
@@ -126,7 +149,7 @@ return {
   },
   // coilgun cradled in an armoured collar
   longbow(k) {
-    for (const z of [-6.8, 0, 6.8]) k.engine(-42, 0, z, 3.1);
+    for (const z of [-7.2, 0, 7.2]) k.engine(-42, 0, z, z ? 2.5 : 3.9);
     k.hull(whole([[-39, 0], [-39, 11], [-35, 14], [-16, 14], [-12, 11], [4, 10], [8, 6], [8, 0]]), -6, 4.6, { mat: 0 });
     k.both((s) => {
       k.plate([[-38, 11], [-32, 22], [-20, 22], [-14, 18], [2, 17], [12, 12], [4, 9], [-20, 10]], -1.6, (x, z) => 4.6 - z * 0.06, [0.8, 0.7], 1); k.greeb([[-34, 14], [-31, 21], [-21, 21], [-14, 16.6], [2, 15.6], [5, 11], [-20, 12]], (x, z) => 4.6 - z * 0.06, { h: 0.5, s: 4, mats: [1, 1, 0] });
@@ -144,7 +167,7 @@ return {
   },
   // split-prow heavy warship
   sovereign(k) {
-    for (const z of [-15, -5, 5, 15]) k.engine(-44, 0, z, 3.9);
+    for (const z of [-15.4, -5.6, 5.6, 15.4]) k.engine(-44, 0, z, Math.abs(z) < 6 ? 4.9 : 3.2);
     k.hull(whole([[-41, 0], [-41, 20], [-36, 24], [-20, 24], [-8, 17], [6, 12], [6, 0]]), -8, 5, { mat: 0, bevel: [1.2, 1] });
     k.both(() => {
       k.plate([[-34, 14], [-26, 29], [-14, 29], [6, 23], [26, 16], [50, 6], [50, 4.4], [30, 3.6], [8, 3.4], [-10, 8]], -6, (x, z) => 6.4 - 0.05 * Math.max(-99, x) - z * 0.09, [1, 0.9], 0, { keel: [2.4, 3] });
@@ -204,19 +227,60 @@ return {
     k.hull(rect(-18, 8, 15, 23, 2), -5, 4, { mat: 0 }); k.truss([-12, -1, 11], [-12, -1, 16], 3, 3); k.truss([2, -1, 7], [2, -1, 16], 3, 3); k.piece('barrel', { pivot: [0, 0, 0], turns: false, travel: 5 }, () => { k.turn([6, -0.4, 19], [1, 0, 0], [[0, 0], [0, 2.6], [8, 2.6, 0], [8, 2, 3, 1], [30, 1.7, 2], [30, 2.3, 3, 1], [36, 2.3, 0], [36, 1.2, 3, 1], [30, 1.1, 2], [30, 0]], 2, 20); for (let i = 0; i < 5; i++) k.lamp(17 + i * 3.6, 1.5, 19, 1.6, 0.2, 0.5, 17); }); k.engine(-20, -0.5, 19, 2.6);
     k.stripe(-26, 3, 13, 0.7, 0.95);
   },
-  // faceted stealth wedge with a flush ribbon drive
+  // faceted stealth wedge: the back slopes down to one tall line drive across the whole stern
   nightjar(k) {
-    const A = (x, z) => 7.4 - 0.115 * Math.max(-99, x) - z * 0.22, B = (x, z) => 4 - 0.02 * x - z * 0.115;
+    const A = (x, z) => 7.4 - 0.115 * Math.max(-99, x) - z * 0.22, B = (x, z) => 4 - 0.02 * x - z * 0.115, low = (x, z) => -4 + z * 0.12 + 0.05 * x;
     k.both(() => {
-      k.plate([[-40, 0], [-36, 22], [8, 10], [50, 0]], (x, z) => -4 + z * 0.12 + 0.05 * x, A, [0.3, 0.3], 0); k.plate([[-37.5, 12], [-34, 35], [-26, 33], [22, 11], [52, 0.4], [10, 5]], (x, z) => -2 + z * 0.05, B, [0.35, 0.3], 0);
+      k.plate([[-22, 0], [-22, 18.2], [8, 10], [50, 0]], low, A, [0.3, 0.3], 0); k.plate([[-40, 0], [-36, 22], [-22, 18.2], [-22, 0]], low, (x, z) => 9.93 + 0.36 * (x + 22) - z * 0.22, [0.3, 0.3], 0);
+      k.greeb([[-37, 1.5], [-35, 11], [-24, 11], [-24, 1.5]], (x, z) => 9.93 + 0.36 * (x + 22) - z * 0.22, { s: 5, h: 0.35, d: 0.5, mats: [0, 2] });
+      k.plate([[-37.5, 12], [-34, 35], [-26, 33], [22, 11], [52, 0.4], [10, 5]], (x, z) => -2 + z * 0.05, B, [0.35, 0.3], 0);
       k.plate([[-36, 14], [-33.4, 31], [-26, 30], [2, 16], [-14, 10]], 0, (x, z) => 5.2 - 0.02 * x - z * 0.115, 0.4, 0); k.plate([[-20, 4], [-18, 15], [2, 10], [12, 4]], 3, (x, z) => 8.2 - 0.115 * x - z * 0.22, 0.4, 2); k.greeb([[-19, 5], [-17, 14], [1, 9.4], [9, 5]], (x, z) => 8.2 - 0.115 * x - z * 0.22, { s: 4, h: 0.4, d: 0.6, mats: [0, 2] });
-      k.beam([-41.2, 0.9, 0], [-37.6, 0.9, 34.4], 0.5, 1, 18); k.beam([-41.4, 1.9, 0], [-37.8, 1.9, 34.6], 0.9, 0.7, 2); k.beam([-41.4, -0.1, 0], [-37.8, -0.1, 34.6], 0.9, 0.7, 2);
-      for (let i = 0; i < 9; i++) k.plume([-40.8 + i * 0.4, 0.9, 1.8 + i * 3.9], [-1, 0, 0], 1.5, 6, 18);
+      lineDrive(k, [[-40.4, 0, -5.4, 2.7], [-38, 13, -4, 2.6], [-36.4, 23, -2.6, 1.8], [-34.6, 35, -0.7, 0.9]]);
       k.flank([[-26, 33], [22, 11], [52, 0.4], [0, 0]], -0.9, 0.6, { t: 0.25, win: 0.1, mats: [0, 2] }); k.turret(-10, 3.6, 19, 0.6, 2); k.turret(9, 4, 11, 0.5, 2);
       k.plate([[-34, 26], [-38, 34], [-33, 33.4], [-24, 27]], 0.6, (x, z) => 3 + (z - 26) * 0.5, 0.3, 0);
     });
     k.deck(whole([[-14, 0], [-14, 3], [8, 2.6], [16, 0]]), 6, 8.6, { mat: 0, g: 0.5 }); k.turret(-6, 8.6, 0, 0.6, 2); k.hull(whole([[14, 0], [14, 2.6], [36, 1.6], [48, 0.4], [48, 0]]), 1, 5, { mat: 0, g: 0.5 });
     k.stripe(-18, 18, 34, 0.55, 0.7);
+  },
+  // a black flying wing, its notched stern one unbroken line of fire
+  vesper(k) {
+    const N = [52, 1.4, 0], R = [-10, 10, 0], C = [-42, 2.8, 0], V = [-29, 3.4, 18], S = [-8, 5.6, 17], T = [-26, 0.9, 43], U = [-34, 0.8, 41], W = [-39, 1.6, 32], low = (x, z) => -4.6 + z * 0.1 + 0.055 * x;
+    k.both(() => {
+      const top = facets(k, [[N, R, S], [R, C, S], [C, V, S], [S, V, W], [S, W, U], [S, U, T], [N, S, T]], low);
+      lineDrive(k, [[-42.4, 0, -6, 2.4], [-35.8, 9, -4.8, 2.6], [-29.4, 18, -3.4, 2.8]]); lineDrive(k, [[-29.4, 18, -3.4, 2.8], [-34.4, 25, -2.8, 2], [-39.4, 32, -2.2, 1.2]]); lineDrive(k, [[-39.4, 32, -2.2, 1.2], [-34.4, 41, -1, 0.6]]);
+      // panels let into the wing, and the missile doors
+      const P = [[-24, 21], [-30, 33], [-22, 36], [4, 21], [-4, 18]]; k.plate(P, 0, (x, z) => top(x, z) + 0.7, 0.4, 0); k.greeb(P, (x, z) => top(x, z) + 0.7, { s: 5, h: 0.4, d: 0.6, mats: [0, 2] });
+      const Q = [[-12, 2.4], [-10, 12], [12, 8], [30, 2.4]]; k.plate(Q, 2, (x, z) => top(x, z) + 0.5, 0.4, 2); k.greeb(Q, (x, z) => top(x, z) + 0.5, { s: 4, h: 0.4, d: 0.6, mats: [0, 2] });
+      k.flank([[-26, 43], [52, 0.6], [0, 0]], -0.8, 0.5, { t: 0.25, win: 0.1, mats: [0, 2] });
+      // canted tails
+      k.plate([[-31, 17], [-40, 25], [-34, 25.4], [-17, 18.4]], 1.6, (x, z) => 4.4 + (z - 17) * 1.15, 0.3, 0); k.beam([-37.8, 10.6, 24], [-22, 6.2, 19.6], 0.3, 0.3, 18);
+      k.turret(-6, top(-6, 24) + 0.7, 24, 0.75, 2); k.turret(14, top(14, 13), 13, 0.65, 2); k.turret(-23, top(-23, 32) + 0.7, 32, 0.6, 2);
+      for (let i = 0; i < 4; i++) k.lamp(30 - i * 5, top(30 - i * 5, 6 + i * 2.6) + 0.1, 6 + i * 2.6, 0.9, 0.2, 0.3, 18);
+    });
+    k.deck(whole([[-19, 0], [-19, 3], [4, 2.6], [15, 0]]), 6, 10.6, { mat: 0, g: 0.5 }); k.turret(-9, 10.6, 0, 0.8, 2); k.hull(whole([[18, 0], [18, 2.4], [40, 1.2], [50, 0]]), 0.6, 5, { mat: 0, g: 0.5 });
+    k.stripe(-14, 20, 34, 0.55, 0.7);
+  },
+  // the capital of the black fleet: a mountain of facets over two tiers of line drive
+  umbra(k) {
+    const N = [54, 1.6, 0], R = [-14, 14, 0], C = [-42, 4.6, 0], V = [-40.6, 3.6, 20], S = [-12, 6, 24], T = [-28, 1.4, 42], U = [-37, 1.2, 39], low = (x, z) => -6.6 + z * 0.17 + 0.08 * x;
+    k.both(() => {
+      const top = facets(k, [[N, R, S], [R, C, S], [C, V, S], [S, V, U], [S, U, T], [N, S, T]], low);
+      lineDrive(k, [[-42.6, 0, -9.4, 4], [-41.8, 11, -7.8, 3.6], [-41, 20, -6.2, 3], [-37.4, 39, -2, 0.8]], 5);
+      // the keep, stepped and faceted, with a drive of its own
+      const keep = facets(k, [[[27, 9.4, 0], [-6, 21, 0], [-10, 13.4, 12]], [[-6, 21, 0], [-31, 13.6, 0], [-10, 13.4, 12]], [[-31, 13.6, 0], [-28, 11.6, 12], [-10, 13.4, 12]]], () => 5);
+      lineDrive(k, [[-31.4, 0, 8.6, 12.8], [-28.4, 12, 8.6, 10.8]], 3.4);
+      const slab = (P, up, mat, lift = 0.8) => { k.plate(P, (x, z) => up(x, z) - 1.6, (x, z) => up(x, z) + lift, [0.5, 0.4], mat); k.greeb(inset(ccw(P), 0.8), (x, z) => up(x, z) + lift, { s: 5, h: 0.5, d: 0.65, mats: [0, 2] }); };
+      slab([[-33, 24], [-32, 35], [-25, 37], [-3, 26], [-13, 25]], top, 0); slab([[-10, 26], [6, 23], [26, 12.6], [10, 18]], top, 0, 0.6); slab([[2, 13], [28, 5], [40, 2.4], [16, 9]], top, 2, 0.5); slab([[-34, 14.6], [-34, 19], [-18, 20], [-18, 14.6]], top, 2, 0.6); slab([[-7, 3], [-10, 9], [6, 5], [16, 2]], keep, 2, 0.5);
+      k.flank([[-28, 42], [54, 0.6], [0, 0]], -1, 0.6, { t: 0.3, win: 0.35, mats: [0, 2] });
+      // stern fins, a lit edge on each
+      k.plate([[-31, 28], [-44, 37], [-37, 38], [-17, 29.6]], 1, (x, z) => 4 + (z - 28) * 1.25, 0.35, 0); k.plate([[-31, 28], [-44, 36], [-37, 37], [-19, 29]], (x, z) => -3 - (z - 28) * 0.8, -1, 0.35, 0); k.beam([-41.4, 14.6, 36.4], [-23, 6.6, 30.4], 0.35, 0.35, 18);
+      k.turret(-16, top(-16, 27) + 0.8, 28, 1.25, 3); k.turret(9, top(9, 18) + 0.6, 18.6, 1.1, 3); k.turret(29, top(29, 8.6), 8.6, 0.75, 2); k.turret(-25, 12.6, 6.4, 0.6, 2); k.turret(-29, top(-29, 33) + 0.8, 33.4, 0.65, 2);
+      for (let i = 0; i < 9; i++) k.lamp(-8 + i * 3.1, keep(-8 + i * 3.1, 10.4 - i * 1.1) + 0.05, 10.4 - i * 1.1, 0.9, 0.24, 0.3, i % 4 ? 18 : 4);
+      // hatches along the spine
+      for (let i = 0; i < 4; i++) k.box(-38 + i * 3.4, 6.2 + i * 1.12, 4.6, 2.2, 0.6, 4.4, i % 2 ? 19 : 2, 0.15);
+    });
+    k.hull(whole([[14, 0], [14, 3], [40, 1.8], [52, 0.3], [52, 0]]), 0.6, 8.2, { mat: 0, g: 0.5 }); k.turret(24, 8.4, 0, 1.15, 3); k.plate(whole([[-12, 0], [-12, 2.4], [2, 2], [8, 0]]), 15, (x) => 21.4 - Math.max(0, x + 6) * 0.3, 0.4, 0); k.mast(-9, 21, 0, 9); k.mast(-11.4, 20, 1, 5);
+    k.stripe(-20, 22, 40, 0.45, 0.9); k.stripe(18, 4, 14, 0.5, 0.7);
   },
   // twin charging rails from one engine block
   tuning_fork(k) {
@@ -318,7 +382,7 @@ return {
   },
   // twin banks of silo hatches full of mines
   minelayer(k) {
-    for (const z of [-6, 0, 6]) k.engine(-43, 0, z, 2.9);
+    for (const z of [-6.6, 0, 6.6]) k.engine(-43, 0, z, z ? 2.3 : 3.6);
     k.hull(whole([[-40, 0], [-40, 9], [-36, 11], [-16, 10], [-10, 7], [18, 6.4], [24, 8], [32, 7], [46, 2.6], [54, 0.8], [54, 0]]), -5, 5, { mat: 0 });
     k.both(() => {
       k.hull(rect(-22, 22, 9.4, 21, 2), -6, 5, { mat: 1, g: 0, bevel: [0.9, 0.8] }); k.plate(rect(-17, 17, 11, 19.6), 4.6, 5.6, 0.25, 2);
@@ -331,7 +395,7 @@ return {
   },
   // repair ship with four docking arms
   field_tender(k) {
-    for (const z of [-6.8, 0, 6.8]) k.engine(-43, 0, z, 3);
+    for (const z of [-7, 0, 7]) k.engine(-43, 0, z, z ? 2.4 : 3.8);
     k.hull(whole([[-40, 0], [-40, 11], [-28, 12], [-24, 9], [-16, 9], [-12, 12], [16, 12], [22, 9], [32, 8], [32, 0]]), -5.4, 5, { mat: 0 });
     k.both(() => {
       for (const [x, d] of [[-14, -1], [18, 1]]) { k.truss([x, 0, 10], [x + d * 7, 0, 25], 4.4, 4, 0, 0.5); k.box(x, 0.4, 11, 7, 6, 4, 0, 0.5); k.rod([x + 2, 3, 11], [x + d * 7 + 2, 3, 24], 0.5, 3); const X = x + d * 9; k.hull(rect(X - 14, X + 14, 24.6, 32.4, 1.6), -4, 4, { mat: 0, g: 0.6 }); k.plate(rect(X - 4, X + 1, 24, 33, 0.6), -4.4, 4.7, 0.4, 6); k.box(X - 14.4, 0, 28.5, 1.6, 4.4, 5, 2); k.box(X + 14.4, 0, 28.5, 1.6, 4.4, 5, 2); for (let i = 0; i < 6; i++) k.lamp(X - 11 + i * 4.4, 4.2, 25.8, 0.6, 0.3, 0.3); k.turret(X + 8, 4.2, 28.5, 0.55, 2); }
@@ -346,7 +410,7 @@ return {
   },
   // point-defence barge with sponson batteries down both sides
   flak_barge(k) {
-    for (const z of [-6.8, 0, 6.8]) k.engine(-44, 0, z, 3.3);
+    for (const z of [-7.4, 0, 7.4]) k.engine(-44, 0, z, z ? 2.7 : 4.1);
     k.hull(whole([[-41, 0], [-41, 13], [-36, 15], [22, 14], [36, 11], [48, 7], [51, 4], [51, 0]]), -6, 4.4, { mat: 0, bevel: [1, 0.8] });
     k.both(() => {
       for (let i = 0; i < 4; i++) { const x = -20 + i * 15.5, z = 18; k.hull([[x - 6, 12], [x - 4, 19.6], [x + 3.4, 19.6], [x + 6.4, 12]], -4.4, 3.4, { mat: i % 2 ? 1 : 0, g: 0.5 }); k.turret(x - 0.6, 3.6, z - 1.4, 1.05, 2, { yaw: 0.12, len: 6 }); k.at([0, 0, 0], [1, 0, 0], [0, -1, 0], [0, 0, 1], () => k.turret(x - 0.6, 4.4, 16.6, 0.7, 2)); k.turret(x + 0.4, 0.2, 20.6, 0.5, 2, { yaw: 0.7 }); }

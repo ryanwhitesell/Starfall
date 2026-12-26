@@ -210,7 +210,7 @@ for(const mode of ['skirmish','fleet']) test(mode+' seeded replay',()=>{
     for(const sim of sims) sim.step(i===3?[cmd]:[]);
     if(i%30===29) assert.equal(sims[0].hash(),sims[1].hash());
   }
-  assert.equal(sims[0].hash(),mode==='fleet'?3232926136:3812777392);
+  assert.equal(sims[0].hash(),mode==='fleet'?1744583814:3812777392);
 });
 
 test('thirty simulated minutes keep replay and hash buffers bounded',()=>{
@@ -435,6 +435,43 @@ for(const mode of ['skirmish','waves']) test(mode+' holds completed player capit
   if(sim.wave) assert.deepEqual([deployed().x,deployed().z],[100,60]);
 });
 
+test('an acceleration ring throws its own ships and those sent to it, never past an enemy base',()=>{
+  const room=roomWith(2);
+  room.start({map:DATA.maps.duel});
+  const setup=room.members[0].ws.messages.at(-1).setup;
+  const run=()=>{
+    const sim=createSim(DATA,structuredClone(setup)), get=q=>sim.byId.get(q.members[0]);
+    const base=sim.ships.find(s=>s.p===1&&s.def.kind==='nexus'), way=Math.sign(base.x||1);
+    sim.players[1].alloy=9999;
+    sim.spawn(1,'reactor',base.x,base.z+70,0);
+    const ring=get(sim.spawn(1,'gate',base.x-way*60,0,0));
+    const order=(kind,ids,x,z,target)=>cleanCommand({kind,ids,x,z,target},1,sim.base);
+    // the exit is held to the ring's reach
+    sim.step([order('rally',[ring.id],ring.x,5000)]);
+    assert.ok(Math.abs(Math.hypot(ring.rallyX-ring.x,ring.rallyZ-ring.z))<=ring.def.throw+.01);
+    sim.step([order('rally',[ring.id],ring.x-way*90,120)]);
+    const exit=sim.gateExit(ring), type=sim.players[1].roster[3];
+    assert.ok(exit.ok);
+    const ship=get(sim.spawn(1,type,ring.x+way*45,0,0)), foe=get(sim.spawn(0,type,ring.x,2,0));
+    sim.step([order('move',[ship.id],ring.x,ring.z,ring.id)]);
+    assert.equal(ship.order.gate,ring.id);
+    advance(sim,400);
+    assert.ok(ship.jumpTick>0);
+    assert.ok(Math.hypot(ship.x-exit.x,ship.z-exit.z)<70);
+    assert.equal(foe.jumpTick,undefined);
+    // an exit beside an enemy base keeps the ring shut
+    const enemy=sim.ships.find(s=>s.p===0&&s.def.kind==='nexus');
+    ring.rallyX=enemy.x;ring.rallyZ=enemy.z;
+    assert.equal(sim.gateExit(ring).ok,false);
+    const late=get(sim.spawn(1,type,ring.x+4,0,0));
+    sim.step([order('move',[late.id],ring.x,ring.z,ring.id)]);
+    advance(sim,60);
+    assert.equal(late.jumpTick,undefined);
+    return sim.ships.map(s=>[s.id,s.x,s.z,s.heading]);
+  };
+  assert.deepEqual(run(),run());
+});
+
 test('all ship costs use standard resources and faction research spends Data',()=>{
   for(const ship of Object.values(DATA.ships)) assert.deepEqual(Object.keys(ship.cost).sort(),['alloy','flux']);
   const sim=waveMatch('production'), p=sim.players[1];
@@ -546,4 +583,24 @@ test('cosmetic engine swaps are whitelisted and shared without modifying combat'
   assert.deepEqual(setup,b.ws.messages.at(-1).setup);
   assert.deepEqual(setup.players[1].styles.dart,{drive:'H38',paint:'faction',seed:0});
   assert.equal(setup.players[1].styles.anvil.drive,undefined);
+});
+
+test('a desync is logged with both players and the whole match saved',()=>{
+  const saved=[], logged=[];
+  const r=roomWith(2);
+  r.log={info:(event,d)=>logged.push({event,...d}),warn(){},error:(event,d)=>logged.push({event,...d}),match:m=>{saved.push(m);return 'match.json';}};
+  const [a,b]=r.members;
+  r.message(a,{t:'start',revision:r.revision,setup:{map:DATA.maps.duel}});
+  r.message(a,{t:'ready'});r.message(b,{t:'ready'});
+  r.message(a,{t:'cmd',cmd:{kind:'stop',ids:[1]}});
+  for(let i=0;i<40;i++){
+    r.tick(Date.now());
+    r.message(a,{t:'ack',turn:i,hash:i});r.message(b,{t:'ack',turn:i,hash:i===30?'other':i});
+    if(r.closed)break;
+  }
+  const entry=logged.find(e=>e.event==='desync');
+  assert.equal(entry.mismatchTurn,30);
+  assert.deepEqual(entry.hashes.map(h=>h.slot),[0,1]);
+  assert.equal(entry.saved,'match.json');
+  assert.ok(saved[0].setup.seed>=0 && saved[0].turns.length===1);
 });

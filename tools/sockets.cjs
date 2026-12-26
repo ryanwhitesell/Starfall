@@ -1,4 +1,4 @@
-// Writes src/sockets.js: where every gun of the 44 fleet ships sits, read off the hulls themselves,
+// Writes src/sockets.js: where every gun of the fleet ships sits, read off the hulls themselves,
 // so that shots leave the barrels you can see.  Run after changing a hull:  node tools/sockets.cjs
 const { readFileSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
@@ -44,6 +44,16 @@ const FIXED = {
   shroud: [both([46, 0.6, 4.5], [51, 0.6, 13], [38, 0.6, 21.5])],
   phase_leaper: [[[54, 0, 0]], both([38, 3.4, 14.5]), both([-14, 8.6, 22])],
   gravity_snare: [[[54, 0, 0]], both([54, 0.4, 9]), both([14, 4, 21])],
+  dread_maw: [[[40, -1.4, 0]], both([18, 7, 11.6]), both([5, 3, 14]), both([-24, 22, 9])],
+  thorn_cathedral: [[[50, 0.2, 0]], both([53, 0, 11]), both([55, 0, 4]), both([34, -4, 9])],
+  // staggered between the fists, as on the vengeance
+  ravager: [[[47, 7, -36], [47, -7, 36], [47, -7, -36], [47, 7, 36]], both([8, 31, 4]), both([12, -30, 5])],
+  brood_ark: [[[47, -4, 4]], [[47, -4, -4]], both([-17, 28, 11]), both([-27, -4, 27])],
+  eclipse_gate: [[[55, 0, 0]], [[-6, 1, 0]], both([57, 0, 3]), both([-4, 1, 30])],
+  basilisk: [[[47, 33, 0]], both([52, 0.6, 15.4]), both([45, -29.4, 12.4]), both([-8, 56, 27])],
+  obelisk: [[[50, 0, 0]], both([54, -1, 5.4]), both([46, 9.2, 3.4]), both([46, -8.2, 3.4])],
+  umbra: [null, both([-38, 6.8, 4.6], [-34.6, 7.9, 4.6])],
+  widow: [[[54, 2, -13], [46, 0, 29], [46, 0, -29], [54, 2, 13]], both([31, 1.4, 2.4]), both([16, -8, 46])],
 };
 
 function sockets(DATA, hulls) {
@@ -69,7 +79,7 @@ function sockets(DATA, hulls) {
   }
   return out;
 }
-const loadHulls = () => new Function(`${['kit', 'human', 'alien', 'hull'].map((f) => read(`src/fleet/${f}.js`)).join('\n')};return fleetHulls()`)();
+const loadHulls = () => new Function(`${['kit', 'human', 'alien', 'stations', 'hull'].map((f) => read(`src/fleet/${f}.js`)).join('\n')};return fleetHulls()`)();
 module.exports = { sockets, loadHulls };
 
 if (require.main === module) {

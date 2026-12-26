@@ -12,7 +12,7 @@ data=json.loads(between(read('dist/index.html'),'const DATA = ',';\nconst BUILD'
 js='const DATA='+json.dumps({'ships':data['ships'],'weapons':data['weapons']})+';\n'
 js+=between(read('src/sim.js'),'const makeRng','// damage type')
 js+=read('src/meshes.js').split('function rockMesh')[0]+';\n'
-for f in ['fleet-models','sockets','blueprints','shipyard','fleet/kit','fleet/human','fleet/alien','fleet/hull','fleet/store']: js+=read('src/'+f+'.js')+';\n'
+for f in ['fleet-models','sockets','blueprints','shipyard','fleet/kit','fleet/human','fleet/alien','fleet/stations','fleet/hull','fleet/store']: js+=read('src/'+f+'.js')+';\n'
 js+="const sheets="+json.dumps(images)+";\n"
 js+=between(source,'const LOOKS =','const ROSTER=')
 gl=between(source,'const $ = (id)','// the list, with a picture')

@@ -303,13 +303,52 @@ function kit(seed = 1, lod = 0, rig = false) {
   // the colour that burns inside this hull, and soft pools of it hanging in the open
   const glow = (r, g, b) => { light = [r, g, b]; };
   const halo = (x, y, z, r) => halos.push([x, y, z, r]);
-  // engine: ribbed housing, open bell, glowing throat
+  // a turned shape with flat sides, drawn along the x axis of the current frame: [distance, radius, material?, wear?]
+  const facet = (prof, n, mat, o = {}) => {
+    part();
+    if (mute) return;
+    if (lod > 1) prof = prof.filter((p, i) => i === 0 || i === prof.length - 1 || i % 2 === 0);
+    const { tw = 0.5, ky = 1, kz = 1 } = o, P = ([x, r], i) => { const a = (i + tw) / n * Math.PI * 2; return [x, Math.cos(a) * r * ky, Math.sin(a) * r * kz]; };
+    for (let k = 0; k < prof.length - 1; k++) for (let i = 0; i < n; i++) {
+      const A = P(prof[k], i), B = P(prof[k + 1], i), C = P(prof[k + 1], i + 1), D = P(prof[k], i + 1), m = prof[k + 1][2] ?? mat, w = prof[k + 1][3] ?? 0;
+      const e = prof[k][1] > 0.01 ? sub(D, A) : sub(C, B), f = sub(mix3(B, C, 0.5), mix3(A, D, 0.5)), c = unit(cross(e, f));
+      const out = [0, (A[1] + B[1] + C[1] + D[1]) / ky, (A[2] + B[2] + C[2] + D[2]) / kz], along = prof[k + 1][0] - prof[k][0];
+      // a wall that runs back on itself is the inside of a nozzle
+      const inward = along < -1e-6, d = dot3(c, out), N = Math.abs(d) < 1e-4 * Math.hypot(...out) ? [prof[k + 1][1] < prof[k][1] ? 1 : -1, 0, 0] : (d < 0) !== inward ? [-c[0], -c[1], -c[2]] : c;
+      quad(A, B, C, D, N, m, w);
+    }
+  };
+  // engine: an armoured eight-sided nacelle faired into the hull, a waist of machinery, and a bell of
+  // overlapping petals round a deep throat. x runs the way the exhaust goes
   const engine = (x, y, z, r, o = {}) => {
-    const g = o.mat ?? 5, L = o.len ?? r * 2.4, dir = o.dir || [-1, 0, 0];
-    turn([x, y, z], dir, [[-L * 0.5, 0], [-L * 0.5, r * 0.95], [-L * 0.1, r * 0.95, 0], [-L * 0.1, r * 1.12], [L * 0.05, r * 1.12, 3, 0.6], [L * 0.05, r * 0.9], [L * 0.2, r * 0.9, 2], [L * 0.2, r * 1.08], [L * 0.32, r * 1.08, 3, 0.6], [L * 0.32, r * 0.85], [L * 0.62, r * 1.02, 2], [L * 0.62, r * 0.84, 3, 1], [L * 0.3, r * 0.66, 2], [L * 0.3, r * 0.6, 3], [L * 0.26, 0, g]], 2, 24);
-    const [X, Y, Z] = frameOf(dir);
-    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, c = add([0, 0, 0], Y, Math.cos(a) * r), e = add(c, Z, Math.sin(a) * r), p = add([x, y, z], e); beam(add(p, X, -L * 0.3), add(p, X, L * 0.45), r * 0.16, r * 0.2, i % 2 ? 2 : 0); }
-    plume(add([x, y, z], X, L * 0.32), dir, r * 0.72, o.plume ?? r * 5, g);
+    const g = o.mat ?? 5, L = o.len ?? r * 2.6, dir = o.dir || [-1, 0, 0], [X, Y, Z] = frameOf(dir);
+    at([x, y, z], X, Y, Z, () => {
+      facet([[-L * 0.75, 0], [-L * 0.75, r * 0.78], [-L * 0.55, r * 1.06, 0, 0.5], [-L * 0.02, r * 1.14, 0], [L * 0.06, r * 1.0, 3, 1], [L * 0.06, r * 0.74, 2]], 8, 0);
+      facet([[L * 0.02, r * 0.76], [L * 0.24, r * 0.72, 2]], 8, 2);
+      facet([[L * 0.13, r * 0.74], [L * 0.13, r * 0.9, 3], [L * 0.19, r * 0.9, 3, 0.6], [L * 0.19, r * 0.7, 3]], 8, 3);
+      // the bell, its lip and the throat
+      facet([[L * 0.2, r * 0.7], [L * 0.3, r * 0.86, 2], [L * 0.56, r * 0.98, 2], [L * 0.6, r * 0.97, 3, 1], [L * 0.6, r * 0.86, 3], [L * 0.34, r * 0.7, 2], [L * 0.16, r * 0.5, 3], [L * 0.16, 0, g]], 16, 2, { tw: 0 });
+      if (lod > 1) return;
+      for (let i = 0; i < 8; i++) {
+        const a = (i + 0.5) / 8 * Math.PI * 2, C = Math.cos(a), S = Math.sin(a), up = [0, C, S], side = [0, -S, C], c8 = Math.cos(Math.PI / 8);
+        // a petal over each flat of the bell, longer above and below
+        at([0, 0, 0], [1, 0, 0], up, side, () => {
+          const e = L * (i % 4 === 0 || i % 4 === 3 ? 0.76 : 0.68), h0 = r * 0.93, h1 = r * 1.07, w0 = r * 0.31, w1 = r * 0.36, t = r * 0.09;
+          part();
+          const q = [[L * 0.24, h0, w0], [L * 0.52, h1, w1], [e, h1 * 0.96, w1 * 0.45]], n0 = unit([-(h1 - h0), L * 0.28, 0]);
+          quad([q[0][0], h0, -w0], [q[1][0], h1, -w1], [q[1][0], h1, w1], [q[0][0], h0, w0], n0, 0, 0.35); quad([q[1][0], h1, -w1], [e, q[2][1], -q[2][2]], [e, q[2][1], q[2][2]], [q[1][0], h1, w1], unit([0.12, 1, 0]), 0, 0.9);
+          quad([q[1][0], h1 - t, -w1], [e, q[2][1] - t, -q[2][2]], [e, q[2][1] - t, q[2][2]], [q[1][0], h1 - t, w1], [0, -1, 0], 3); quad([e, q[2][1], -q[2][2]], [e, q[2][1] - t, -q[2][2]], [e, q[2][1] - t, q[2][2]], [e, q[2][1], q[2][2]], [1, 0, 0], 3, 1);
+          for (const s of [1, -1]) { quad([q[0][0], h0, s * w0], [q[1][0], h1, s * w1], [q[1][0], h1 - t, s * w1], [q[0][0], h0 - t, s * w0], [0, 0, s], 3); quad([q[1][0], h1, s * w1], [e, q[2][1], s * q[2][2]], [e, q[2][1] - t, s * q[2][2]], [q[1][0], h1 - t, s * w1], [0.3, 0, s], 3); }
+          // armour on alternate faces of the nacelle, coolant pipes on the rest
+          if (i % 2) box(-L * 0.28, r * 1.1 * c8, 0, L * 0.4, r * 0.16, r * 0.52, i % 4 === 1 ? 1 : 0, r * 0.05);
+          else { for (const q1 of [-0.13, 0.13]) rod([-L * 0.5, r * 1.04 * c8, q1 * r], [L * 0.16, r * 0.96, q1 * r], r * 0.05, 3, r * 0.05, 5); box(-L * 0.12, r * 1.1 * c8, 0, L * 0.09, r * 0.14, r * 0.46, 2, r * 0.03); }
+          lamp(L * 0.03, r * 1.0, r * 0.2, r * 0.07, r * 0.07, r * 0.16);
+        });
+      }
+      // vanes across the throat
+      for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI; beam([L * 0.3, Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62], [L * 0.3, -Math.cos(a) * r * 0.62, -Math.sin(a) * r * 0.62], r * 0.06, r * 0.05, 3); }
+    });
+    plume(add([x, y, z], X, L * 0.36), dir, r * 0.72, o.plume ?? r * 5, g);
   };
   const mast = (x, y, z, h) => { rod([x, y, z], [x, y + h, z], 0.13, 3, 0.04, 5); for (const [q, w] of [[0.45, 1], [0.7, 0.6]]) beam([x, y + h * q, z - w], [x, y + h * q, z + w], 0.07, 0.07, 3); };
   const tower = (x, y, z, k = 1) => move(x, y, z, () => {
@@ -396,16 +435,33 @@ function kit(seed = 1, lod = 0, rig = false) {
   };
   const crystal = (x, y, z, l, w, h, tilt = 0) => { const c = Math.cos(tilt), s = Math.sin(tilt); at([x, y, z], [c, s, 0], [-s, c, 0], [0, 0, 1], () => { body([[-l, 0.05, 0.05], [-l * 0.6, w * 0.8, h * 0.8], [0, w, h], [l * 0.55, w * 0.62, h * 0.6], [l, 0.05, 0.05]], { mat: 13, ridge: 0 }); both(() => tube([[-l, 0, 0], [-l * 0.5, 0.1, w * 0.9], [0.1 * l, 0.1, w * 1.02], [l * 0.6, 0, w * 0.6], [l, 0, 0]], 0.22, 12, 30, 5)); }); };
   const shard = (x, y, z, l, w, a = 0) => at([x, y, z], [Math.cos(a), 0, Math.sin(a)], [0, 1, 0], [-Math.sin(a), 0, Math.cos(a)], () => blade([[-l, 0, 0], [0, 0.3, 0], [l, 0, 0]], w, { mat: 11, rim: 12, plates: 1, lift: 0, t: 0.35, prof: (u) => Math.pow(Math.sin(Math.PI * clamp01(u)), 0.9) + 0.01, ridge: 0 }));
+  // alien drive: claws grown round a burning throat, closing to points behind it. x runs aft
+  const claws = (r, n, o = {}) => {
+    const { mat = 22, from = 0, len = 2.4, open = 1, wide = 0.94, tw = 0, inner = 21 } = o, U = lod ? 5 : 9, V = 4;
+    for (let i = 0; i < n; i++) {
+      const a0 = (i + tw) / n * Math.PI * 2, at2 = (u, v, k) => { const w = wide * Math.PI / n * Math.pow(Math.max(0, 1 - Math.pow(u, 2.4)), 0.75), a = a0 + v * w, R = r * open * (0.62 + 0.62 * Math.sin(Math.PI * Math.min(1, u * 0.72 + 0.1)) - 0.1 * u) * (1 - 0.07 * v * v) - k; return [r * (from + len * u), Math.cos(a) * R, Math.sin(a) * R]; };
+      const sheet = (k) => Array.from({ length: U + 1 }, (_, p) => Array.from({ length: V + 1 }, (_, q) => at2(p / U, q / V * 2 - 1, k))), wear = Array.from({ length: U + 1 }, (_, p) => 0.15 + 0.85 * p / U);
+      grid(sheet(0), mat, { face: (p) => [0, p[1], p[2]], wear }); grid(sheet(r * 0.09), inner, { face: (p) => [0, -p[1], -p[2]] });
+    }
+  };
   const drum = (x, y, z, r, o = {}) => {
-    const g = o.mat ?? 10;
-    turn([x, y, z], [-1, 0, 0], [[-r * 2.4, r * 0.3], [-r * 0.6, r * 0.42], [-r * 0.6, r * 0.9, 12, 0.5], [-r * 0.35, r * 1.05, 11], [0, r * 1.05, 11], [0, r * 0.92, 12], [r * 0.12, r * 0.92, g], [r * 0.22, r * 0.92, g], [r * 0.22, r * 1.08, 12], [r * 0.6, r * 1.08, 11], [r * 0.6, r * 0.6, 12], [r * 0.95, r * 0.55, 21], [r * 0.95, r * 0.88, 12], [r * 1.5, r * 0.84, 11], [r * 1.5, r * 0.76, 12], [r * 1.62, r * 0.76, g], [r * 1.72, r * 0.76, g], [r * 1.72, r * 0.8, 12], [r * 2.2, r * 0.62, 11], [r * 2.3, r * 0.5, 12, 1], [r * 2.1, r * 0.42, 21], [r * 2.1, 0, g]], 21, 28);
-    plume([x - r * 2.15, y, z], [-1, 0, 0], r * 0.45, r * 5, g);
+    const g = o.mat ?? 10, shell = o.shell ?? 22, bone = shell === 14 ? 15 : 12, n = r > 2.6 ? 7 : 5;
+    at([x, y, z], [-1, 0, 0], [0, 1, 0], [0, 0, -1], () => {
+      // the root swells out of the hull; its scales overlap like a stem
+      turn([0, 0, 0], [1, 0, 0], [[-r * 2.4, r * 0.3], [-r * 1.4, r * 0.78, shell], [-r * 0.3, r * 0.9, shell], [r * 0.5, r * 0.62, 21], [r * 0.7, r * 0.5, 21]], shell, 16);
+      claws(r, n, { mat: shell, from: -1.5, len: 2.1, open: 0.98 });
+      claws(r, n, { mat: shell, from: -0.5, len: 3, open: 1.02, tw: 0.5, inner: g === 17 ? 23 : 21 });
+      // throat
+      turn([0, 0, 0], [1, 0, 0], [[r * 0.3, r * 0.6], [r * 1.0, r * 0.72, 21], [r * 1.12, r * 0.7, bone, 1], [r * 1.12, r * 0.6, g], [r * 0.7, r * 0.42, g], [r * 0.6, 0, g]], 21, 20);
+      if (lod < 1) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, C = Math.cos(a), S = Math.sin(a); tube([[-r * 1.2, C * r * 0.9, S * r * 0.9], [-r * 0.2, C * r * 1.04, S * r * 1.04], [r * 0.9, C * r * 0.92, S * r * 0.92]], (u) => r * 0.05 * (1 - u * 0.5), g, 10, 5); }
+    });
+    plume([x - r * 1.0, y, z], [-1, 0, 0], r * 0.5, r * 5, g);
   };
   // glowing slits along a line
   const slits = (a, b, n, h, mat = 10, w = 0.35) => { for (let i = 0; i < n; i++) { const p = mix3(a, b, n > 1 ? i / (n - 1) : 0.5); beam(add(p, [-h * 0.3, h * 0.5, 0]), add(p, [h * 0.3, -h * 0.5, 0]), w, 0.18, mat); } };
   const spire = (x, y, z, h, r = 0.5) => { turn([x, y, z], [0, 1, 0], [[0, r], [h * 0.25, r * 0.6], [h * 0.28, r * 0.9, 12], [h * 0.34, r * 0.5], [h * 0.6, r * 0.28], [h, 0.01, 12]], 11, 7); };
   const done = () => ({ data: new Float32Array(out), plumes, stripes, mounts, pieces, halos, glow: light });
-  return { lod, rnd, ran, pick, at, move, both, under, tri, quad, plate, box, beam, turn, rod, ball, ring, grid, tube, lamp, greeb, flank, hull, deck, turret, gunhouse, barrel, piece, plume, engine, mast, tower, truss, hangar, stripe, emblem, blade, thorn, sail, body, cowl, crystal, shard, drum, slits, spire, glow, halo, seed: part, done };
+  return { lod, rnd, ran, pick, at, move, both, under, tri, quad, plate, box, beam, turn, rod, ball, ring, grid, tube, lamp, greeb, flank, hull, deck, turret, gunhouse, barrel, piece, plume, facet, engine, mast, tower, truss, hangar, stripe, emblem, blade, thorn, sail, body, cowl, crystal, shard, claws, drum, slits, spire, glow, halo, seed: part, done };
 }
 
 return { MAT, STRIDE, add, sub, cross, dot3, unit, mix, mix3, clamp01, smooth, rect, whole, ccw, inset, curve, kit };

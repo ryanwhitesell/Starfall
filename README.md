@@ -26,9 +26,9 @@ A browser-based space RTS. Visit the game site in a WebGPU-capable browser. Solo
 | Human Navy | Mass drivers, autocannons, missiles | None |
 | Alien Conclave | Guided plasma, crystal shards, beams | None |
 
-**Human Navy** ships trade shields for armour and deal 20% more damage below 65% hull. The Drop Carrier automatically boards a nearby unshielded enemy ship or completed building at 35% hull or less. Command Nexuses are immune. Captures require free unit capacity for ships and have a 45-second cooldown per carrier. Flak Barges, Sawbacks, Brickworks and Citadels can intercept missiles. The Vengeance is a heavy cruiser between the frigates and the capital ships: it needs no drydock upgrade, and its four fixed siege cannons fire one at a time, alternating between its two arms, so keep its bow on the target.
+**Human Navy** ships trade shields for armour and deal 20% more damage below 65% hull. The Drop Carrier automatically boards a nearby unshielded enemy ship or completed building at 35% hull or less. Command Nexuses are immune. Captures require free unit capacity for ships and have a 45-second cooldown per carrier. Flak Barges, Sawbacks, Brickworks and Citadels can intercept missiles. The Vengeance is a heavy cruiser between the frigates and the capital ships: it needs no drydock upgrade, and its four fixed siege cannons fire one at a time, alternating between its two arms, so keep its bow on the target. Nightjars, the Vesper frigate and the Umbra capital ship are cloaked whenever they have not fired or been hit for a few seconds. Drop Carriers and Warden Keels keep a wing of eight Darts and replace the ones they lose.
 
-**Alien Conclave** ships rely on regenerating shields. Small ships cloak outside combat. Give a move order more than 24 units away to blink up to 38 units, or 85 for a Phase Leaper. Blink recharges in 18 seconds. Hookbills use the boarding rules above on ships only. Spire Anchors and Gravity Snares recover Alloy from nearby wrecks. Six crystal hits within a rolling two-second window trigger a burst.
+**Alien Conclave** ships rely on regenerating shields. Small ships cloak outside combat. Give a move order more than 24 units away to blink up to 38 units, or 85 for a Phase Leaper. Blink recharges in 18 seconds. Hookbills use the boarding rules above on ships only. Spire Anchors and Gravity Snares recover Alloy from nearby wrecks. Six crystal hits within a rolling two-second window trigger a burst. This side has two cruisers with four plasma lances: the Ravager, and the quicker Widow. Nine capital ships can be built: Tide Sovereign, Sun Lance, Orchid, Dread Maw, Thorn Cathedral, Brood Ark, Eclipse Gate, Basilisk and Obelisk. The last two stand taller than they are wide: the Basilisk has the thickest hull, and the slow Obelisk recharges the shields of ships near it. Orchids and Dread Maws keep a wing of eight Gliders and the slower Brood Ark twelve; each Wasp Queen keeps two. The Eclipse Gate carries more of its strength in shields.
 
 All factions use Alloy and Flux for ships. Laboratories supply Data. Extractors and siphons harvest Alloy and Flux. Hover over a structure or its build button for details. During placement, a solid cyan outline shows the combined build area. Dashed red lines mark excluded ground. Extractors and siphons highlight eligible fields. Placing, hovering over or selecting a defense shows the current firing range or support radius, including upgrades. Friendly ranges are cyan, enemy ranges red, and placement previews follow build validity. Close research with the pinned Close button, Escape or a click outside.
 
@@ -37,6 +37,8 @@ Each has a fighter, bomber, corvette, frigate and capital ship. The capital ship
 ### Sub-factions
 
 Pick one with your faction. It adds a passive, a commander ability (`R`, costs Flux) and a specialist ship bought with Alloy and Flux.
+
+Some branches also build their own version of the main buildings: the Line Navy and Fleet Engineers have a keep for a Command Nexus, and the Zealot Order and Silent Blades a bladed Command Nexus, Shipyard and Capital Drydock. The difference is in looks only.
 
 | Sub-faction | Passive | Ability | Ship |
 |---|---|---|---|
@@ -62,6 +64,10 @@ The Warden, Cantor, Magpie, Mender and Lancer need the Capital Drydock; the othe
 
 **Warping in large ships.** Frigates, capital ships and other large ships do not leave the shipyard. When one is finished, press `0` (or its Warp in button) and click the map or minimap where it should drop out of light speed. It arrives 2.5 seconds later, visible to everyone, and cannot arrive close to an enemy base. Computer players still launch theirs from the shipyard.
 
+**Acceleration Ring** (`\`, 400 Alloy and 150 Flux, needs a Shipyard, up to four). Your ships that fly into it are thrown to its exit and fire faster for four seconds after they land. Select the ring and right-click to place the exit, up to 420 units away. Right-click the ring with ships selected to send them through. It throws one group every eight seconds, needs power, and will not throw ships into an enemy base. Computer players do not build it.
+
+**Edge of the battle area.** It stays invisible until the pointer is near it or an order goes past it. Ships stop there.
+
 ## Tech tree and balance editor
 
 Open **Settings → Open designer**. The first tab shows, for each faction and sub-faction, what every building, ship and technology needs and what it leads to. The second tab charts unit stats and lets you change them as percentages, for everything, one faction or one unit.
@@ -86,6 +92,12 @@ Saves are browser- and site-specific. Use the editors' text export and import to
 
 ## Ship and weapon editors
 
+Move the camera with WASD, turn it with Q and E or a right-drag, and zoom with the wheel. The buttons under the ship jump to fixed views, start the turntable, or fire the ship's guns at a target and show the damage per second.
+
+Every editor has undo and redo (Ctrl+Z, Ctrl+Y), a bar with Save and **Save as new** that stays in view, numbers you can click to type, and sliders that reset on a double-click. The ship builder's bar compares the design with the stock ship. In the map editor, drag a start or field to move it with its mirrored copies, and right-click to erase.
+
+The Concept hangar shows every hull and building, and names the branches that have a building to themselves.
+
 The ship builder offers 18 hulls, 17 wing styles plus wingless flight, a second set of wings, prows, fins, towers, 11 paint choices and up to eight engines. Open a design dropdown and hover or use the arrow keys to preview a part. Click or press Enter to apply it. Escape or clicking away cancels the preview. Weapon choices show the resulting ship cost.
 
 Use the padlock beside a slider to preserve its value during **Random shape**. You can still adjust a locked slider by hand. Individual locks stay with the draft until you load or import another ship.
@@ -107,7 +119,7 @@ npm start
 
 Visit [localhost](http://localhost:3000/) in two browser windows. Rebuild and restart after source or data changes. Python only runs at build time. The server serves the game and designer from `dist/` and keeps the generated server rules private. To regenerate game data edit `tools/make_data.py`, run it and rebuild.
 
-For optional browser checks with Chrome installed, run `npm install --no-save --package-lock=false playwright-core@1.66.1`, then `node tools/smoke.cjs`, `node tools/smoke.cjs fleet` and `node tools/admin-smoke.cjs`. They launch temporary headless Chrome profiles with software WebGPU.
+For optional browser checks with Chrome installed, run `npm install --no-save --package-lock=false playwright-core@1.66.1`, then `node tools/smoke.cjs`, `node tools/smoke.cjs fleet` `node tools/editor-smoke.cjs` and `node tools/admin-smoke.cjs`. They launch temporary headless Chrome profiles with software WebGPU.
 
 ## Server admin
 
@@ -118,6 +130,10 @@ On a fresh installation set `STARFALL_ADMIN_PASSWORD` for the first launch to en
 - **Save settings** writes the bind IP, port and external address for the next start. Use `0.0.0.0` for all IPv4 interfaces. A bare public hostname defaults to HTTPS. The external origin is allowed for room creation and WebSocket upgrades and supplies the base URL for invite links. Add other permitted origins to the YAML `aliases` list.
 - **Restart** saves the settings, closes every room and relaunches the game under its Node supervisor. Update your proxy upstream if the listener changes. For recovery, edit the YAML on the server and start Node again.
 - **Update and restart** runs `git pull --ff-only`, builds with Python, checks module loading and then restarts. Use a trusted upstream and a checkout with noninteractive Git access. Conflicts or build errors stop the restart. A successful pull may have changed files on disk even if the build fails. Install new dependencies separately when needed. The runtime Docker image has no Git checkout or Python, so deploy a new image for container updates.
+
+**Log** (shown once you sign in) lists what went wrong, newest first: script and graphics errors from players' browsers, tabs that crashed, lost connections, desyncs, held-up matches and server crashes. Open an entry for its details, or choose **Download** for a text copy.
+
+The log is written to the git-ignored `logs/starfall.log` beside `server.yaml`, 2 MB at most plus one older file. Read it on the server with `node tools/logs.cjs --problems`. When a match breaks, its setup and every order are saved next to it as `match-*.json`; the last ten are kept. The log holds player names, room ids, browser versions and graphics card names. It leaves out network addresses, chat, invitation secrets and passwords.
 
 Player names, faction, sub-faction, available color, match title, listing preference and host rules are remembered per browser origin. Room secrets and admin credentials are excluded from player storage.
 

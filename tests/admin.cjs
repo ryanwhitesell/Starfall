@@ -36,7 +36,7 @@ test('authenticated save, process restart, local Git update and rebuild',{timeou
     fs.rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:200});
   });
   fs.mkdirSync(upstream);
-  for(const name of ['server.cjs','admin.cjs','src','build.py','data'])
+  for(const name of ['server.cjs','admin.cjs','log.cjs','src','build.py','data'])
     fs.cpSync(path.join(root,name),path.join(upstream,name),{recursive:true});
   const git=(...args)=>execFileSync('git',['-c','user.name=Test','-c','user.email=test@example.org','-c','commit.gpgsign=false','-c','core.autocrlf=false',...args],{cwd:upstream,stdio:'pipe'});
   git('init','-q');
@@ -98,4 +98,30 @@ test('authenticated save, process restart, local Git update and rebuild',{timeou
   execFileSync('git',['remote','remove','origin'],{cwd:work});
   await request('update',{config},400);
   assert.equal((await (await fetch(url+'/health')).json()).instance,third.instance);
+});
+
+test('the log keeps server events and bounded player reports across a restart',async t=>{
+  const {createLog}=require('../log.cjs'), {createServer}=require('../server.cjs');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'starfall-log-'));
+  const log=createLog(dir), server=createServer({log});
+  t.after(()=>{ server.close(); fs.rmSync(dir,{recursive:true,force:true}); });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const url='http://127.0.0.1:'+server.address().port;
+  const post=async(body,origin=url)=>(await fetch(url+'/api/log',{method:'POST',headers:{origin},body})).status;
+  assert.equal(await post(JSON.stringify({event:'script error',level:'error',message:'x'.repeat(9000),time:12,simTime:12,nested:{a:{b:{c:{d:1}}}}})),202);
+  assert.equal(await post('{}','https://other.example.org'),403);
+  assert.equal(await post('nonsense'),400);
+  assert.equal(await post(JSON.stringify({event:'big',message:'x'.repeat(40000)})),413);
+  const [entry]=log.recent();
+  assert.equal(entry.event,'player: script error');
+  assert.equal(entry.message.length,4000);
+  assert.equal(entry.simTime,12);
+  assert.ok(Date.parse(entry.time)>Date.now()-60000);
+  let last;
+  for(let i=0;i<70;i++) last=await post(JSON.stringify({event:'flood',level:'info'}));
+  assert.equal(last,429);
+  for(let i=0;i<12;i++) log.match({i});
+  assert.equal(fs.readdirSync(dir).filter(f=>f.startsWith('match-')).length,10);
+  fs.appendFileSync(log.file,'{"half a li');
+  assert.equal(createLog(dir).recent()[0].event,'player: script error');
 });

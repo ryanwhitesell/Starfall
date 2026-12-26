@@ -26,28 +26,41 @@ function openBlueprint(raw,carry=false){
 screens.conceptHangar={
   wide:true,
   html(){
+    const FLEETS={human:'Human Navy',alien:'Alien Conclave',concord:'Lumen Concord',dominion:'Hollow Dominion',corsairs:'Corsairs'};
+    const yards=FLEET_HULLS.stations.filter(k=>!/_head_|ring_/.test(k)).map(k=>{
+      const i=k.lastIndexOf('_'),of=k.slice(i+1),kind=k.slice(0,i),fleet=stationFaction(of), branches=Object.entries(DATA.factions[fleet].subs).filter(([id])=>STATION_LOOK[id]===of).map(([,s])=>s.name);
+      return '<button data-station="'+k+'" title="Click to enlarge"><canvas width="520" height="280" style="width:100%"></canvas>'+(DATA.structures[kind]?.name||kind)+'<br><small>'+[FLEETS[fleet],...(branches.length?[branches.join(', ')]:[]),'Building'].join(' / ')+'</small></button>';
+    }).join('');
     return '<h2>Concept hangar</h2><p>Select a hull to start a new design. Use Refit in the builder to transfer your equipment. Edited loadouts are available in solo play only.</p>'+
       '<div class="row"><input id="findHull" placeholder="ID, name or class" aria-label="Search hulls"><button data-go="ships">Ship builder</button><button data-go="editors">Back</button></div>'+
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:6px">'+
       Object.values(CONCEPTS).map(b=>{
         const s=yardBase(b.id);
         return '<button data-hull="'+b.id+'" title="'+b.features+'"><canvas width="520" height="280" style="width:100%"></canvas>'+b.id+' · '+(b.ship?s.name:b.name)+'<br><small>'+s.faction+' / '+(ROLE_NAMES[s.role]||'Support')+'</small></button>';
-      }).join('')+'</div>';
+      }).join('')+yards+'</div>';
   },
   wire(root){
-    const cards=root.querySelectorAll('[data-hull]');
+    const cards=root.querySelectorAll('[data-hull],[data-station]');
     const observer=new IntersectionObserver(entries=>{
       for(const {target,isIntersecting} of entries){
         if(!target.isConnected){observer.disconnect();break}
         if(!isIntersecting)continue;
         observer.unobserve(target);
         const id=target.dataset.hull;
+        if(!id){previewStation(target.firstChild,target.dataset.station);continue}
         previewShip(target.firstChild,{color:0,faction:yardBase(id).faction},null,{design:stockDesign(id),thumb:true});
       }
     });
     for(const card of cards){
       observer.observe(card);
-      card.onclick=()=>openBlueprint(stockDesign(card.dataset.hull));
+      card.onclick=()=>{
+        if(card.dataset.hull)return openBlueprint(stockDesign(card.dataset.hull));
+        const big=card.style.gridColumn==='',c=card.firstChild;
+        card.style.gridColumn=big?'1 / -1':'';
+        c.width=big?1560:520;c.height=big?840:280;
+        previewStation(c,card.dataset.station);
+        if(big)card.scrollIntoView({block:'nearest'});
+      };
     }
     root.querySelector('#findHull').oninput=e=>{
       for(const card of cards)card.style.display=card.textContent.toLowerCase().includes(e.target.value.trim().toLowerCase())?'':'none';
@@ -62,9 +75,9 @@ function rollBlueprint(d,rng=Math.random){
 function yardControls(ship){
   const d=ship.design,b=CONCEPTS[d.blueprint];
   return '<h3>'+b.id+' · '+b.name+'</h3><p>'+b.features+'. Edited loadouts are solo only.</p>'+
-    '<label>Refit <select id="refitHull">'+Object.values(CONCEPTS).map(c=>option(c.id,c.id+' · '+(DATA.ships[c.ship]?.name||c.name),b.id)).join('')+'</select></label>'+
-    '<label><input id="liveSockets" type="checkbox" '+(liveSockets?'checked':'')+'> Show live hardpoints</label>'+
-    '<button id="stockHull">Restore original</button> <button id="classicHull">Classic builder</button>'+
+    '<label class="slider"><span>Refit onto</span><select id="refitHull">'+Object.values(CONCEPTS).map(c=>option(c.id,c.id+' · '+(DATA.ships[c.ship]?.name||c.name),b.id)).join('')+'</select></label>'+
+    '<label class="tick"><input id="liveSockets" type="checkbox" '+(liveSockets?'checked':'')+'> Show live hardpoints</label>'+
+    '<div class="row"><button id="stockHull">Restore original</button><button id="classicHull">Classic builder</button></div>'+
     pick('d.finish','Fleet finish',d.finish,[['auto','Match sub-faction'],...(ship.faction==='human'?
       [['line','Gunmetal / amber'],['militia','Olive / hazard'],['engineers','White / navy'],['ops','Black operations']]:
       [['vassal','Violet / cyan'],['artisans','Pearl / gold'],['zealot','Crimson'],['silent','Iridescent teal']])])+

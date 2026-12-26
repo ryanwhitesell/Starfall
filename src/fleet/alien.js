@@ -89,7 +89,8 @@ const keel = (k, x0, x1, w, o = {}) => {
   });
   k.body([[x0 + L * 0.1, 0.1, 0.1], [x0 + L * 0.3, w * 0.72, w * 1.02], [x0 + L * 0.5, w * 0.7, w * 0.96], [x0 + L * 0.72, 0.1, 0.1]], { mat: 26, ridge: 0, n: 16 });
   for (const q of [0.24, 0.42, 0.6]) k.halo(x0 + L * q, 0.6, 0, w * 2.6);
-  k.plume([x0 + 1, 0.2, 0], [-1, 0, 0], 0.8, 13, 16);
+  // a small silver bloom round the light at the stern
+  k.drum(x0 + w * 0.7, 0.2, 0, w * 0.5, { mat: 17, shell: 14 });
 };
 return {
   // a wasp the size of a gunship: jaws, clawed wings and a burning, broken back
@@ -417,5 +418,167 @@ return {
       for (const q of [0, 0.7]) { k.tube([[-8, 1, 2 + q], [2, 1.6, 7 + q], [14, 4, 21]], 0.28, 15, 24, 5); k.tube([[14, 4, 21], [22, 1.6, 8 + q], [34, 1, 1.6 + q]], 0.28, 15, 24, 5); } k.tube([[-20, 1, 2], [-6, 1.6, 9], [6, 4, 21]], 0.22, 15); k.tube([[8, 4, 21], [18, 1, 9], [24, 0.8, 2]], 0.18, 15); k.tube([[24, 0.6, 1], [32, 1, 4], [44, 0.6, 3.6]], 0.3, 15); k.tube([[14, 0.6, 1.6], [14.4, 2, 10], [14, 4, 20]], 0.22, 26, 20, 5); lattice(k, 4, -26, -6, 1.8, (x) => 15 + (x + 26) * 0.2, 0.2); k.thorn([[24, 0.8, 1.8], [29, 1.4, 4.6], [37, 0.8, 5.2]], 0.7, { mat: 14 });
     });
   },
+  // a lamprey the length of a city: a ring of hooked jaws closing on the star it is swallowing
+  dread_maw(k) {
+    k.glow(...FIRE);
+    k.drum(-47, 2, 0, 3.8, { mat: 17 }); k.both(() => { k.drum(-43, -2, 8.4, 3, { mat: 17 }); k.drum(-39, 6, 6.6, 2.2, { mat: 17 }); });
+    hide(k, [[-46, 3, 2.8, 0.6], [-34, 8.6, 7.4, 1], [-16, 11.4, 10, 0.8], [2, 13.6, 12, 0], [14, 15, 13, -0.8], [22, 12, 10.6, -1.2]], { size: 6, th: 1, wound: (u, a) => (u > 0.8 ? 0.4 : 1.05 - Math.abs(a - 0.35) * 1.7), spikes: 7, spike: 15 });
+    // the star, and the throat behind it
+    star(k, [29, -1.4, 0], 7.4, 34, (s) => 0.5 + s[0] * 0.5); k.ring([22, -1.4, 0], [1, 0, 0], 11.6, 1.7, 22, 40, 8); k.ring([24, -1.4, 0], [1, 0, 0], 10.2, 0.6, 17, 40, 6);
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * Math.PI * 2 + Math.PI / 2, C = Math.cos(a), S = Math.sin(a), q = (x, r) => [x, -1.4 + S * r, C * r], long = i % 3 === 0 ? 1.15 : 0.9;
+      k.blade([q(13, 13.4), q(25, 18.6 * long), q(39, 16.4 * long), q(48 + 5 * (long - 0.9), 7)], 3.8 * long, { ...HORN, plates: 7, teeth: 11, tooth: 1.7, up: [0, S, C], side: i % 2 ? 1 : -1 });
+      k.thorn([q(23, 11), q(29, 12.6), q(35, 9.4)], 1.5, { ...SPUR, up: [0, S, C] });
+    }
+    k.both(() => {
+      // ribs standing off the torn flank, hooked fins and a trailing barb each side
+      for (let i = 0; i < 6; i++) { const x = -31 + i * 7.6, w = 9.4 + 4.4 * Math.sin(i / 5 * 2.4); k.blade([[x, 9, w * 0.35], [x + 2, 8.6, w * 0.95], [x + 3.6, 1, w * 1.42], [x + 1.4, -8, w * 1.02], [x - 2, -11, w * 0.4]], 1.9, { ...SPUR, plates: 5, t: 0.5, up: [1, 0, 0] }); }
+      comb(k, 12, 3, (u, v) => [mix(-30, 9, u), mix(-4.4, 2.6, v), 9 + 5 * Math.sin(Math.PI * clamp01(u * 0.7 + 0.16)) - v * 0.5], () => unit([0, -0.1, 1]), { lit: 0.8 });
+      k.blade([[4, 3, 13], [-8, 6, 24], [-26, 7, 32], [-50, 4, 36]], 5.4, { ...HORN, plates: 10, teeth: 18, tooth: 2.2, side: 1 });
+      k.blade([[-14, -4, 11], [-26, -10, 19], [-40, -14, 22], [-53, -13, 20]], 3.8, { ...HORN, plates: 7, teeth: 11, tooth: 1.7 });
+      k.sail([[0, 3, 13], [-10, 6, 22], [-26, 6.6, 29], [-44, 4, 33]], [[-22, 1, 9], [-28, 2, 13], [-36, 3, 19], [-46, 3.6, 31]], { mat: 25, back: 25, ribs: 4, scallop: 0.3, camber: 1.8, rib: 0.36 });
+      k.blade([[-6, 9, 5], [-14, 16, 9], [-24, 22, 9], [-36, 25, 5]], 3.2, { ...HORN, plates: 6, teeth: 8, tooth: 1.5, up: [0, 0.4, 1] });
+      k.slits([-36, 1.4, 8.6], [-22, 1.6, 10.8], 12, 2.4, 17); eyes(k, 3, [10, 9.4, 10], [18, 7, 11.6], 1.1);
+    });
+    k.halo(29, -1.4, 0, 21); k.halo(-10, 2, 0, 18);
+  },
+  // a cathedral of silver scythes hung round a caged sun, spires above and roots below
+  thorn_cathedral(k) {
+    k.glow(0.98, 0.42, 0.06);
+    keel(k, -52, 50, 4.2, { plates: 14 });
+    // the sun and its cage
+    k.ball(-4, 1, 0, 6, 23, 1, 40); k.ball(-4, 1, 0, 6.3, 26, 0.35, 30);
+    for (let i = 0; i < 3; i++) k.ring([-4, 1, 0], unit([Math.sin(i * 1.05 - 0.2), 0.75, Math.cos(i * 1.05 - 0.2)]), 10.6 + i * 0.8, 0.5, i % 2 ? 14 : 15, 64, 7);
+    k.halo(-4, 1, 0, 26); k.halo(-4, 1, 0, 14);
+    k.both(() => {
+      // nave: tall arched ribs from keel to crown, closing over the sun
+      for (let i = 0; i < 7; i++) { const x = -30 + i * 8.4, h = 15 + 7 * Math.sin(Math.PI * (i + 0.6) / 7.4), w = 9 + 5.4 * Math.sin(Math.PI * (i + 0.6) / 7.4); k.blade([[x, 1, 3], [x + 1.6, 3, w], [x - 1, h * 0.72, w * 0.82], [x - 4, h * 1.16, 0.5]], 1.7, { plates: 5, up: [1, 0, 0], skew: 0.1, t: 0.45 }); k.blade([[x + 2, -0.6, 3], [x + 3.4, -3, w * 0.8], [x, -h * 0.55, w * 0.5], [x - 5, -h * 0.9, 0.6]], 1.3, { plates: 4, up: [1, 0, 0], t: 0.45 }); if (i) k.tube([[x - 8.4, 3, w * 0.94], [x - 4, 4, w * 1.08], [x, 3, w]], 0.3, 15, 14, 5); }
+      // the great outer scythes
+      k.blade([[-46, 1, 6], [-32, 3.4, 23], [-6, 4, 32], [24, 2.6, 28], [53, 0, 11]], 5, { plates: 13, teeth: 40, tooth: 1.8, skew: 0.12, prof: SCYTHE, t: 0.42 });
+      k.blade([[-40, 5, 7], [-28, 9, 19], [-8, 10, 26], [14, 8, 24]], 2.8, { plates: 8, teeth: 14, tooth: 1.2 });
+      k.blade([[-38, -4, 6], [-26, -9, 16], [-6, -11, 21], [18, -8, 17], [34, -4, 9]], 3, { plates: 8, teeth: 18, tooth: 1.3, prof: SCYTHE });
+      k.blade([[12, 1, 4], [26, 2, 9.6], [40, 1, 9], [55, 0, 4]], 2, { plates: 7, teeth: 14, tooth: 1, skew: 0.12 });
+      fan(k, 7, -50, 16, 2, 27, { k0: 0.8, k1: 0.95, w: 1 });
+      lattice(k, 6, -30, 22, 3.4, (x) => 27 - Math.abs(x + 4) * 0.22, 0.26);
+      for (const [x, z, h, r] of [[-34, 4, 16, 1], [-25, 7.4, 13, 0.8], [10, 6.4, 12, 0.8], [21, 4, 9, 0.7], [-42, 3, 10, 0.7]]) { k.turn([x, 2, z], [0, 1, 0], [[0, r * 1.3], [h * 0.5, r * 0.9], [h * 0.52, r * 1.4, 15], [h * 0.58, r * 0.8], [h, 0.05]], 14, 7); k.turn([x, -2, z], [0, -1, 0], [[0, r * 1.2], [h * 0.4, r * 0.8], [h * 0.42, r * 1.2, 15], [h * 0.8, 0.05]], 14, 7); k.slits([x, 4, z + r * 1.1], [x, 2 + h * 0.4, z + r], 4, 0.9, 17, 0.4); }
+      for (const z of [12, 18.6]) k.tube([[-26, 2.4, z * 0.9], [-4, 3, z], [18, 2.2, z * 0.9]], (u) => 0.8 * Math.sin(Math.PI * clamp01(u * 0.9 + 0.05)), 26, 34, 7);
+    });
+    // crown spires over the crossing
+    for (const [x, h, r] of [[-12, 34, 1.5], [-20, 27, 1.2], [-28, 21, 1], [-1, 26, 1.1]]) { k.turn([x, 12, 0], [0, 1, 0], [[-6, r * 0.6], [0, r * 1.6], [h * 0.3, r], [h * 0.32, r * 1.6, 15], [h * 0.38, r * 0.9], [h * 0.6, r * 0.5], [h * 0.62, r, 15], [h, 0.05]], 14, 8); k.slits([x + r, 13, 0], [x + r * 0.8, 12 + h * 0.28, 0], 5, 1.1, 17, 0.45); }
+    k.turn([-6, -10, 0], [0, -1, 0], [[-4, 1], [0, 2], [9, 1.2], [10, 1.8, 15], [24, 0.05]], 14, 8);
+  },
+  // an upright predator: a tall broken carapace between two arms, each holding a pair of plasma lances
+  ravager(k) {
+    k.glow(0.95, 0.12, 0.5);
+    const stand = (z, fn) => k.at([0, 0, z], [0, 1, 0], [-1, 0, 0], [0, 0, 1], fn);   // drawn lying down, then stood on its tail
+    k.drum(-20, 7, 0, 4.4, { mat: 17 }); k.drum(-17, -9, 0, 3.4, { mat: 17 }); k.both(() => k.drum(-24, -1, 33.5, 3, { mat: 17 }));
+    stand(0, () => {
+      hide(k, [[-46, 1, 1.2, 4], [-30, 4, 5.4, 2], [-10, 7.4, 10.4, 0], [12, 8.2, 12, -0.6], [30, 6, 8.6, 1], [40, 2.4, 3, 4]], { size: 5.2, th: 0.9, wound: (u, a) => 1.2 - Math.abs(a + 1.3) * 1.05 - Math.abs(u - 0.5) * 0.7, spikes: 8, spike: 10 });
+    });
+    // head: a crest of horns over a single burning visor
+    k.both(() => {
+      k.blade([[-6, 33, 3], [-1, 44, 9], [-10, 54, 10], [-24, 58, 6]], 3.8, { ...HORN, plates: 6, teeth: 8, tooth: 1.6, up: [0.3, 0, 1] }); k.blade([[2, 30, 3], [11, 36, 7], [14, 45, 6], [8, 53, 3]], 2.8, { ...HORN, plates: 5, teeth: 6, tooth: 1.3, up: [0.4, 0, 1] });
+      k.thorn([[-10, 36, 2], [-20, 42, 4], [-32, 43, 3]], 2, SPUR); eyes(k, 3, [5, 32, 5], [10, 28, 4], 1.1);
+      // keel scythes
+      k.blade([[3, -20, 3], [12, -32, 5], [10, -44, 4], [-2, -54, 1]], 3.4, { ...HORN, plates: 6, teeth: 9, tooth: 1.5, up: [0.3, 0, 1] }); k.blade([[-8, -22, 3], [-18, -32, 6], [-26, -44, 5], [-28, -54, 2]], 2.8, { ...SPUR, plates: 5, up: [0.3, 0, 1] });
+      // shoulders and arms
+      k.blade([[-12, 14, 6], [-10, 21, 18], [-4, 18, 32], [6, 8, 41]], 6.6, { ...HORN, plates: 9, teeth: 14, tooth: 2, up: [-0.4, 1, 0] }); k.blade([[-10, -10, 6], [-12, -17, 17], [-6, -16, 30], [4, -8, 39]], 5.4, { ...HORN, plates: 8, teeth: 12, tooth: 1.7, up: [-0.4, -1, 0] });
+      k.sail([[-12, 13, 7], [-12, 17, 18], [-8, 14, 30], [-2, 7, 38]], [[-14, -9, 7], [-16, -13, 17], [-11, -12, 28], [-3, -6, 37]], { mat: 25, back: 25, ribs: 4, scallop: 0.1, camber: 0.4, rib: 0.4 });
+      k.tube([[-4, 3, 6], [-3, 5, 18], [0, 2, 33]], (u) => mix(3, 2, u), 22, 24, 9); k.tube([[0.6, 3, 7], [1, 5, 18], [2.4, 2, 32]], 0.8, 17, 24, 6);
+      // the fist, and what it holds
+      k.move(0, 0, 36, () => {
+        hide(k, [[-24, 2, 3], [-14, 5, 9], [2, 5.8, 11.4], [14, 4, 8], [20, 1.4, 3]], { size: 4.6, wound: (u, a) => 0.95 - Math.abs(a) * 1.4, spikes: 3, spike: 7 });
+        for (const s of [1, -1]) { k.blade([[4, s * 11, 0], [20, s * 14.6, 0], [36, s * 12.4, 0], [49, s * 7.4, 0]], 2.2, { ...HORN, plates: 7, teeth: 9, tooth: 1.2, up: [0, 0, 1], side: s }); k.blade([[6, s * 4, 0], [20, s * 2, 0], [34, s * 2.6, 0], [46, s * 5.2, 0]], 1.6, { ...SPUR, plates: 5, up: [0, 0, 1] }); k.both(() => k.blade([[6, s * 8, 3], [18, s * 8.4, 4.6], [32, s * 8, 3.6], [44, s * 7, 1]], 1.4, { ...SPUR, plates: 4 })); k.turn([4, s * 8, 0], [1, 0, 0], [[0, 0.4], [4, 2.4], [16, 1.6], [28, 0.8], [36, 0.1]], 26, 14); k.ball(45, s * 7, 0, 1.5, 17, 1, 16); for (let i = 0; i < 4; i++) k.ring([13 + i * 7, s * 8, 0], [1, 0, 0], 3.1 - i * 0.35, 0.42, i % 2 ? 12 : 22, 24, 6); }
+      });
+      k.slits([-6, 8, 8.4], [-2, 24, 7], 9, 1.8, 17, 0.5); k.halo(2, 2, 36, 11);
+    });
+    k.halo(6, 2, 0, 17);
+  },
+  // a brooding shell with hives down both flanks and a skirt of launch throats
+  brood_ark(k) {
+    k.glow(0.72, 0.95, 0.08);
+    k.drum(-45, 1, 0, 4, { mat: 17 }); k.both(() => { k.drum(-42, -1, 11, 3, { mat: 17 }); k.drum(-38, 0, 20, 2.2, { mat: 17 }); });
+    hide(k, [[-43, 5, 3, 1], [-30, 19, 8.4, 1.4], [-8, 25, 12, 1.6], [14, 23, 10.6, 1], [32, 14, 7, -0.6], [45, 4, 2.8, -2.4]], { size: 7, th: 1.2, wound: (u, a) => 0.95 - Math.abs(a - 1.57) * 2.4 - Math.abs(u - 0.45) * 0.4, spikes: 9, spike: 13 });
+    jaws(k, 38, -3.4, 5, 17, 3.2, { gape: 2 }); eyes(k, 5, [24, 4, 15], [38, 0, 8.4], 1.1);
+    k.both(() => {
+      for (let i = 0; i < 5; i++) { const x = -27 + i * 11.4, z = 18.4 + 5 * Math.sin(Math.PI * (i + 0.8) / 5.6); k.ring([x, -3.2, z + 1], unit([0.15, -0.35, 1]), 3.9, 1.1, 22, 24, 7); k.ball(x, -2.8, z - 1.4, 3.4, 23, 1, 18); for (let j = 0; j < 6; j++) { const a = j / 6 * 6.2832, c = Math.cos(a), s = Math.sin(a); k.thorn([[x + c * 4.2, -3.2 + s * 4, z + 1.4], [x + c * 4.6, -4 + s * 4.4, z + 5], [x + c * 2.4, -4.8 + s * 2.2, z + 7.4]], 1.1, SPUR); } }
+      comb(k, 14, 4, (u, v) => [mix(-30, 26, u), mix(1.6, 8.6, v), 24.6 * Math.sin(Math.PI * clamp01(u * 0.72 + 0.17)) - v * v * 6 + 0.8], (u, v) => unit([0, 0.25 + v * 0.6, 1]), { lit: 0.65 });
+      k.blade([[34, -2, 12], [16, 0, 26], [-10, 0.6, 32], [-44, 1, 27]], 4.6, { ...HORN, plates: 13, teeth: 34, tooth: 2, side: 1 });
+      k.blade([[-22, 3, 27], [-34, 7, 34], [-47, 7, 34], [-56, 3, 28]], 4, { ...HORN, plates: 6, teeth: 9, tooth: 1.8 });
+      for (const [x, l] of [[-28, 1], [-14, 1.25], [2, 1.2], [17, 0.95]]) k.blade([[x, 9, 11], [x - 3, 15 * l, 17], [x - 8, 23 * l, 17], [x - 17, 28 * l, 11]], 3 * l, { ...HORN, up: [0, 0.4, 1], plates: 6, teeth: 8, tooth: 1.4 });
+    });
+    star(k, [-8, 14, 0], 5.2, 26, (s) => 0.35 + s[1] * 0.6); k.halo(-8, 14, 0, 17); k.halo(8, 2, 0, 20);
+  },
+  // a gate of broken silver rings with a needle running through it
+  eclipse_gate(k) {
+    k.glow(0.10, 0.55, 1);
+    keel(k, -54, 54, 3, { plates: 13 });
+    const O = [-6, 1, 0], arc = (R, a0, a1, w, x, o = {}) => k.blade(Array.from({ length: 6 }, (_, i) => { const a = mix(a0, a1, i / 5); return [O[0] + x + (i === 5 ? 6 : 0), O[1] + Math.sin(a) * R, Math.cos(a) * R]; }), w, { up: [1, 0, 0], plates: 9, teeth: 18, tooth: 1.6, prof: (u) => 0.35 + 0.65 * Math.sin(Math.PI * clamp01(u * 0.9 + 0.06)), t: 0.5, ...o });
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.24; arc(34, a, a + 1.22, 4.6, 0); arc(27, a + 0.5, a + 1.75, 2.6, 5, { plates: 7, teeth: 12, tooth: 1.1 }); arc(39, a + 0.75, a + 1.6, 2.2, -6, { plates: 5, teeth: 8, tooth: 1.3 }); }
+    k.ring(O, [1, 0, 0], 30.4, 0.75, 26, 96, 8); k.ring([O[0] + 5, 1, 0], [1, 0, 0], 23.6, 0.4, 15, 80, 6);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * 6.2832 + 0.39, C = Math.cos(a), S = Math.sin(a), q = (x, r) => [x, 1 + S * r, C * r], up = [0, -C, S]; k.blade([q(-32, 2.4), q(-22, 12), q(-10, 22), q(2, 31)], 1.7, { plates: 5, up }); k.blade([q(26, 2), q(16, 10), q(6, 19), q(-4, 30)], 1.3, { plates: 4, up, mat: 15 }); k.thorn([q(-6, 36), q(-12, 42), q(-24, 45)], 1.7, { mat: 14, up }); k.halo(...q(-4, 30), 6); }
+    k.both(() => { k.blade([[-50, 0, 2], [-42, 2, 11], [-30, 2, 17], [-14, 0, 20]], 2.2, { plates: 6, teeth: 8 }); k.blade([[14, 0.4, 3], [28, 1.6, 7.4], [42, 1, 6.4], [57, 0, 3]], 1.8, { plates: 7, teeth: 14, tooth: 1.1 }); fan(k, 5, -52, 12, 1.4, 22, { k0: 0.8, k1: 0.95 }); });
+    k.ball(-6, 1, 0, 5, 26, 1, 30); k.halo(-6, 1, 0, 30);
+  },
+  // a serpent the height of a city, reared up to strike, its hood spread behind its head
+  basilisk(k) {
+    k.glow(0.62, 0.16, 1);
+    const lean = (x, y, dx, dy, fn) => { const X = unit([dx, dy, 0]); k.at([x, y, 0], X, [-X[1], X[0], 0], [0, 0, 1], fn); };   // along the spine, belly forward
+    k.drum(-26, -16, 0, 4.4, { mat: 17 }); k.drum(-17, 6, 0, 3.8, { mat: 17 }); k.both(() => { k.drum(-30, -28, 9, 3.4, { mat: 17 }); k.drum(-18, -6, 11, 3, { mat: 17 }); });
+    // tail, two lengths of body, and the head
+    k.move(0, -30, 0, () => hide(k, [[-52, 0.6, 0.6, 9], [-40, 4, 4, 4], [-24, 9, 8, 1], [-8, 12, 10, 0], [6, 9, 8, 1], [13, 3, 3, 3]], { size: 7, th: 1.2, wound: (u, a) => 0.9 - Math.abs(a - 0.3) * 1.3, spikes: 7, spike: 13 }));
+    lean(0, -32, 0.34, 1, () => hide(k, [[-6, 6, 6], [6, 12, 11], [20, 14, 13], [34, 12, 11], [42, 6, 6]], { size: 7, th: 1.2, wound: (u, a) => 1.25 - Math.abs(a + 1.4) * 0.9, spikes: 5, spike: 12 }));
+    lean(12, 0, -0.42, 1, () => hide(k, [[-8, 6, 6], [4, 12, 11], [18, 11, 10], [32, 8, 7.4], [42, 5, 5]], { size: 6.6, th: 1.1, wound: (u, a) => 1.15 - Math.abs(a + 1.4) * 0.95, spikes: 5, spike: 13 }));
+    k.move(0, 38, 0, () => { hide(k, [[-16, 4, 4, 1], [-5, 9.4, 7.4, 1.6], [8, 10, 7, 1], [20, 6.4, 4.8, -1], [29, 2, 1.8, -3]], { size: 5.4, th: 0.9, wound: (u, a) => 0.6 - Math.abs(a - 0.4) * 1.2, spikes: 5, spike: 9 }); jaws(k, 24, -3.6, 4.6, 19, 3.2, { gape: 2 }); eyes(k, 4, [9, 3, 9.6], [22, 0, 5.6], 1.1); });
+    star(k, [17, -4, 0], 8.4, 28, (s) => 0.3 + s[0] * 0.7); k.halo(19, -4, 0, 30); k.halo(28, 34, 0, 16); k.halo(-10, 36, 0, 36);
+    k.both(() => {
+      // the hood: ribs fanned from the neck with skin between them
+      const rib = (q) => { const a = mix(-0.75, 1.32, q), l = mix(34, 27, Math.abs(q - 0.35) * 1.4); return [[-6, 24 + q * 14, 5], [-10, 24 + q * 14 + Math.sin(a) * l * 0.5, 5 + Math.cos(a) * l * 0.62], [-13, 24 + q * 14 + Math.sin(a) * l * 0.9, 5 + Math.cos(a) * l], [-6, 24 + q * 14 + Math.sin(a) * l * 1.22, 5 + Math.cos(a) * l * 1.12]]; };
+      for (let i = 0; i < 5; i++) k.blade(rib(i / 4), 3.8, { ...HORN, plates: 6, teeth: 9, tooth: 1.6, up: [0.2, -Math.sin(i * 0.5 - 0.6), 1] });
+      for (let i = 0; i < 4; i++) { const a = rib(i / 4).slice(0, 3), b = rib((i + 1) / 4).slice(0, 3); k.sail(a, b, { mat: 25, back: 25, ribs: 2, scallop: 0.12, camber: 0.5, rib: 0.35 }); }
+      // scythe arms, one pair above the other
+      k.blade([[10, 6, 11], [16, 18, 28], [34, 14, 33], [53, 0, 15]], 6, { ...HORN, plates: 11, teeth: 18, tooth: 2.1, up: [0, 1, 0.3] }); k.blade([[8, -14, 12], [16, -10, 27], [32, -18, 28], [46, -30, 12]], 5, { ...HORN, plates: 10, teeth: 15, tooth: 1.9, up: [0, 1, 0.3] });
+      k.tube([[9, 4, 9], [14, 13, 21], [26, 13, 29]], (u) => mix(3.2, 1.4, u), 22, 22, 8); k.tube([[8, -13, 10], [14, -10, 20], [24, -14, 26]], (u) => mix(2.8, 1.2, u), 22, 22, 8);
+      // coils and hooks under the belly
+      k.blade([[2, -34, 9], [12, -42, 18], [16, -54, 16], [8, -64, 6]], 4.4, { ...HORN, plates: 7, teeth: 9, tooth: 1.7, up: [0.4, 0, 1] }); k.blade([[-16, -34, 9], [-14, -46, 17], [-20, -56, 14], [-30, -60, 6]], 3.8, { ...HORN, plates: 6, teeth: 8, tooth: 1.5, up: [0.4, 0, 1] }); k.blade([[-22, -28, 9], [-34, -26, 20], [-46, -20, 22], [-54, -10, 16]], 4.2, { ...HORN, plates: 7, teeth: 11, tooth: 1.7 });
+      comb(k, 5, 6, (u, v) => { const y = mix(-24, -2, v); return [mix(-3, 8, u) + (y + 24) * 0.3, y, 13.4 + 1.6 * Math.sin(Math.PI * v) - Math.abs(u - 0.5) * 3]; }, () => unit([0.1, 0, 1]), { lit: 0.8 });
+    });
+  },
+  // a cathedral stood on end: a burning spindle inside four tall scythes, crowned and hung with spires
+  obelisk(k) {
+    k.glow(0.05, 0.95, 0.5);
+    const O = [0, 4, 0], S = { plates: 13, teeth: 26, tooth: 1.7, prof: (u) => 0.3 + 0.7 * Math.sin(Math.PI * clamp01(u * 0.94 + 0.03)), t: 0.45 };
+    k.at([0, 0, 0], [0, 1, 0], [-1, 0, 0], [0, 0, 1], () => keel(k, -60, 72, 5, { plates: 15, ribs: 18, lights: 26 }));
+    keel(k, -50, 46, 2.8, { plates: 11 });
+    // the light at its heart, ringed
+    k.ball(...O, 8.6, 26, 1.25, 40); k.halo(...O, 34); k.halo(0, 4, 0, 18); for (let i = 0; i < 3; i++) k.ring(O, unit([Math.sin(i * 2.1) * 0.5, 1, Math.cos(i * 2.1) * 0.5]), 13 + i * 1.6, 0.6, i % 2 ? 26 : 15, 64, 7);
+    // fore and aft scythes
+    k.blade([[4, -54, 0], [24, -30, 0], [29, 10, 0], [19, 44, 0], [1, 70, 0]], 5.4, { ...S, up: [0, 0, 1] }); k.blade([[-4, -46, 0], [-26, -24, 0], [-33, 10, 0], [-24, 42, 0], [-3, 64, 0]], 5.4, { ...S, up: [0, 0, 1] });
+    k.both(() => {
+      k.blade([[0, -50, 3], [-2, -26, 24], [-3, 10, 30], [-2, 42, 21], [0, 67, 2]], 5.4, { ...S, up: [1, 0, 0] });
+      for (const s of [1, -1]) { k.blade([[s * 3, -34, 3], [s * 12, -16, 13], [s * 14, 12, 16], [s * 9, 38, 10], [s * 1, 56, 1]], 2.6, { ...S, plates: 9, teeth: 14, tooth: 1.1, up: [s * 0.7, 0, -0.7] }); k.spire(s * 9, 38, 9, 24, 1); }
+      // buttresses from the spindle out to the scythes
+      for (let i = 0; i < 7; i++) { const y = -28 + i * 11, w = 28 * Math.cos((y - 8) / 52); k.tube([[-1, y - 4, 3], [-2, y + 2, w * 0.55], [-3, y, w]], 0.4, 15, 14, 5); k.halo(-2, y, w * 0.55, 7); if (i % 2 === 0) k.thorn([[-3, y, w], [-8, y + 4, w + 8], [-18, y + 12, w + 9]], 1.7, { mat: 14 }); }
+      // the lances, and the wings that trail behind
+      k.blade([[8, 1, 5], [22, 4, 15], [38, 2, 14], [55, -1, 5]], 3.2, { plates: 10, teeth: 20, tooth: 1.4, prof: SCYTHE, t: 0.45 }); k.blade([[6, 14, 4], [20, 20, 10], [34, 16, 9], [47, 9, 3]], 2.4, { plates: 8, teeth: 14, tooth: 1.2, prof: SCYTHE, t: 0.45 }); k.blade([[6, -10, 4], [20, -16, 10], [34, -13, 9], [47, -8, 3]], 2.4, { plates: 8, teeth: 14, tooth: 1.2, prof: SCYTHE, t: 0.45 });
+      k.blade([[-8, 2, 5], [-18, 5, 22], [-34, 6, 34], [-46, 3, 28]], 4.2, { plates: 9, teeth: 16, tooth: 1.6, prof: SCYTHE, t: 0.45 }); k.blade([[-8, -8, 4], [-20, -14, 14], [-34, -20, 18], [-47, -18, 12]], 3, { plates: 7, teeth: 11, tooth: 1.3 });
+      k.drum(-30, 1, 7, 3, { mat: 17, shell: 14 }); k.spire(0, 30, 21.6, 26, 1); k.thorn([[0, -30, 20], [-2, -46, 21], [-6, -62, 15]], 2, { mat: 14 });
+    });
+    k.drum(-36, 9, 0, 3.4, { mat: 17, shell: 14 }); k.halo(0, 40, 0, 18); k.halo(0, -34, 0, 16); k.ball(0, 40, 0, 3.6, 26, 1.6, 20); k.ball(0, -30, 0, 3.4, 26, 1.6, 20);
+    for (const y of [28, 46]) k.ring([0, y, 0], [0, 1, 0], 11.4 - (y - 28) * 0.24, 0.6, 15, 48, 6);
+  },
+  // a spider of silver and shadow: eight blades reaching forward, four of them armed
+  widow(k) {
+    k.glow(0.55, 0.2, 1);
+    keel(k, -30, 34, 3.6, { plates: 9 });
+    hide(k, [[-50, 2, 2, 5], [-40, 9, 8.4, 5], [-26, 11, 10, 4], [-13, 5, 4.6, 1.6], [-6, 2, 2, 0.6]], { size: 5, wound: (u, a) => 1.1 - Math.abs(a - 1.57) * 1.5, spikes: 6, spike: 11 }); k.both(() => k.drum(-44, 1, 6.6, 2.8, { mat: 17 }));
+    k.both(() => {
+      for (const [x, y, z, kx, ky, kz, tx, ty, tz, w] of [[12, 2, 3, 24, 20, 17, 54, 2, 13, 2.6], [4, 2, 4, 9, 24, 28, 46, 0, 29, 2.8], [-4, 1, 4, -10, 22, 34, 16, -8, 46, 2.8], [-12, 1, 4, -30, 18, 30, -38, -14, 46, 2.6]]) { k.blade([[x, y, z], [mix(x, kx, 0.6), ky * 0.75, mix(z, kz, 0.55)], [kx, ky, kz]], w * 1.1, { plates: 5, prof: (u) => 0.75 + 0.35 * Math.sin(Math.PI * u) }); k.ball(kx, ky, kz, w * 0.7, 26, 1, 14); k.blade([[kx - 1, ky + 1, kz], [mix(kx, tx, 0.45), mix(ky, ty, 0.3) + 2, mix(kz, tz, 0.6) + 2], [tx, ty, tz]], w, { plates: 7, teeth: 14, tooth: 1.3, prof: SCYTHE, side: -1 }); k.tube([[x, y - 0.6, z], [mix(x, kx, 0.6), ky * 0.75 - 1.4, mix(z, kz, 0.55)], [kx, ky - 1.4, kz], [mix(kx, tx, 0.5), mix(ky, ty, 0.35), mix(kz, tz, 0.6) + 1]], (u) => mix(0.6, 0.16, u), 26, 40, 6); k.thorn([[kx, ky, kz], [kx - 3, ky + 5, kz + 1], [kx - 9, ky + 8, kz + 1]], 1.2, { mat: 14 }); }
+      k.blade([[26, 0, 2], [34, -2, 6.4], [42, -4, 6], [48, -5, 2]], 1.8, { ...HORN, plates: 4, teeth: 6, tooth: 0.9 }); eyes(k, 4, [22, 3, 3.4], [31, 1.4, 2.4], 0.8);
+    });
+    k.halo(-26, 6, 0, 18); k.halo(8, 3, 0, 12);
+  },
+  // shared with the buildings; not a ship
+  TOOLS: { hide, star, comb, jaws, eyes, fan, lattice, HORN, SPUR, SCYTHE, FIRE, TIDE },
 };
 }

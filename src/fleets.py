@@ -12,6 +12,7 @@ def expand_fleets(data):
     gun('heavy_driver','driver','Heavy spinal driver',damage=520,cooldown=10,range=160,recoil=5)
     gun('quad_cannon','r_siege','Quad siege cannons',damage=130,cooldown=5.6,burst=4,burstGap=.42,range=138,arc=.6,speed=230,spread=.006,splash=6,stagger=True,caliber=1.5)
     gun('nuclear','r_rocket','Nuclear torpedo',damage=650,cooldown=42,burst=1,splash=45,range=150,tracking=.65,spread=0)
+    gun('quad_lance','d_mortar','Quad plasma lances',damage=96,cooldown=5.2,burst=4,burstGap=.36,range=134,arc=.6,speed=190,spread=.006,splash=7,stagger=True,effects={'burn':3})
     weapons['nuclear']['visual'].update(width=1.4,impact=25,light=90)
     gun('swarm','r_rocket','Swarm launcher',damage=10,burst=7,burstGap=.08,smoke=True)
     gun('guided','d_bolt','Guided plasma',type='missile',tracking=3,speed=95)
@@ -31,15 +32,15 @@ def expand_fleets(data):
         'dart:r_gun delta_sabre:swarm',
         'anvil:r_bomb gravedigger:r_siege stingray:swarm',
         'sawback:r_flak warhound:swarm nightjar:r_hook',
-        'longbow:driver hammerhead:r_cannon tuning_fork:swarm brickwork:r_siege',
-        'sovereign:heavy_driver citadel:r_siege trident_mass:swarm orbital_hammer:heavy_driver warden_keel:r_cannon',
+        'longbow:driver hammerhead:r_cannon tuning_fork:swarm brickwork:r_siege vesper:r_cannon',
+        'sovereign:heavy_driver citadel:r_siege trident_mass:swarm orbital_hammer:heavy_driver warden_keel:r_cannon umbra:r_siege',
         'drop_carrier:r_flak flak_barge:r_flak siege_barge:nuclear minelayer:r_point field_tender:r_point']
     alien=[
         'glider:guided stingtail:shards trisk:d_bolt needlefish:shards',
         'bloat_ray:orb alien_maw:d_bomb shroud:guided',
         'talon:d_caster wasp_queen:shards hookbill:r_hook',
         'split_crown:sweep bellflower:orb sabre_ray:c_lance broken_ring:guided',
-        'tide_sovereign:glass sun_lance:glass orchid:sweep',
+        'tide_sovereign:glass sun_lance:glass orchid:sweep dread_maw:glass thorn_cathedral:sweep',
         'spire_anchor:sweep mender_bloom:guided gravity_snare:orb phase_leaper:shards']
     branches=[
         ('line','Line Navy','+20% armour and +10% gun damage.','Planetary defence gun','orbital','Bombard the marked area after a delay.'),
@@ -64,19 +65,20 @@ def expand_fleets(data):
                 ship.pop('per',None)
                 ship.update(name=key.removeprefix('alien_').replace('_',' ').title(),model=key,faction=race,systems=[])
                 hp=ship['hull']+ship['armor']+ship['shield']
-                ship.update(hull=round(hp*(.48 if navy else .27)),armor=round(hp*(.57 if navy else .09)),
-                            shield=0 if navy else round(hp*.64),shieldRegen=0 if navy else ship['shieldRegen']*1.55)
-                ship['speed']=round(ship['speed']*[1,1.08,.94,1.12,.9][i],2)
+                ship.update(hull=round(hp*(.48 if navy else .475)),armor=round(hp*(.57 if navy else .09)),
+                            shield=0 if navy else round(hp*.435),shieldRegen=0 if navy else ship['shieldRegen']*1.55)
+                ship['speed']=round(ship['speed']*[1,1.08,.94,1.12,.9,1.05][i],2)
                 for j,m in enumerate(ship['weapons']):
                     m['weapon']=primary if j==0 else ('r_point' if navy else 'd_point')
                 if tier==0: ship['weapons']=ship['weapons'][:1]
                 if tier==4: ship['weapons'][1]['weapon']='swarm' if navy else 'sweep'
                 if key=='siege_barge': ship['per']=150
-                if key in ('nightjar','shroud'): ship['stealth']=True
+                if key=='vesper': ship.update(hull=round(ship['hull']*1.06),armor=round(ship['armor']*1.06))
+                if key in ('nightjar','shroud','vesper','umbra'): ship['stealth']=True
                 if primary=='orb': ship['cloud']=True
                 if primary=='glass': ship['systems'].append('trail')
                 if key in ('flak_barge','citadel','brickwork','sawback'): ship['systems'].append('intercept')
-                if key in ('drop_carrier','warden_keel','orchid','wasp_queen'): ship['systems'].append('carrier')
+                if key in ('drop_carrier','warden_keel','orchid','wasp_queen','dread_maw'): ship['systems'].append('carrier')
                 if key in ('drop_carrier','hookbill'): ship['boarding']=True
                 if key in ('field_tender','mender_bloom','bellflower'): ship['aura']=dict(radius=60,repair=14,recharge=0 if navy else 18)
                 if key in ('gravity_snare','spire_anchor'): ship['aura']=dict(radius=68,slow=.48)
@@ -85,20 +87,38 @@ def expand_fleets(data):
                     dict(name='Reinforcement',text='+20% hull and armour',stats=dict(hull=1.2,armor=1.2)),
                     dict(name='Targeting',text='+12% weapon range',weapon=dict(range=1.12)),
                     dict(name='Overcharge',text='+25% damage',weapon=dict(damage=1.25))]
-        if navy:
-            # a heavy cruiser between the frigates and the capital ships
-            ship=deepcopy(data['ships']['hammerhead'])
-            ship.update(name='Vengeance',model='vengeance',label='cruiser',hull=1480,armor=1760,speed=9.8,turn=.42,accel=5,radius=17,
-                        sight=155,cost=dict(alloy=1080,flux=420),buildTime=52)
-            ship['weapons'][0]['weapon']='quad_cannon'
-            data['ships']['vengeance']=ship
-            data['upgrades']['vengeance']=deepcopy(data['upgrades']['hammerhead'])
-            groups[3].append('vengeance')
+        # a heavy cruiser between the frigates and the capital ships
+        def cruiser(key,base,weapon,**stats):
+            ship=deepcopy(data['ships'][base])
+            ship.update(name=key.title(),model=key,label='cruiser',turn=.42,accel=5,radius=17,
+                        sight=155,cost=dict(alloy=1080,flux=420),buildTime=52,**stats)
+            ship.pop('aura',None)
+            ship['systems']=[]
+            ship['weapons'][0]['weapon']=weapon
+            data['ships'][key]=ship
+            data['upgrades'][key]=deepcopy(data['upgrades'][base])
+        if navy: cruiser('vengeance','hammerhead','quad_cannon',hull=1480,armor=1760,speed=9.8)
+        else: cruiser('ravager','split_crown','quad_lance',hull=1490,armor=290,shield=1350,shieldRegen=17,speed=10.4)
+        groups[3].append('vengeance' if navy else 'ravager')
+        if not navy:
+            # quicker and lighter than the Ravager
+            cruiser('widow','sabre_ray','quad_lance',hull=1455,armor=270,shield=1415,shieldRegen=19,speed=11.2)
+            groups[3].append('widow')
+            hull,shield=(data['ships']['sun_lance'][k] for k in ('hull','shield'))
+            for key,base,stats in [('brood_ark','orchid',dict(speed=5.9,wing=12)),
+                                   ('eclipse_gate','sun_lance',dict(hull=hull-450,shield=shield+450)),
+                                   ('basilisk','sun_lance',dict(hull=hull+450,shield=shield-450,speed=6.8)),
+                                   ('obelisk','thorn_cathedral',dict(hull=round(hull*.92),shield=round(shield*.92),speed=5.8,aura=dict(radius=60,repair=0,recharge=7)))]:
+                data['ships'][key]=dict(deepcopy(data['ships'][base]),name=key.replace('_',' ').title(),model=key,**stats)
+                data['upgrades'][key]=deepcopy(data['upgrades'][base])
+                groups[4].append(key)
         unique=groups[-1][-4:]
         units=[g[0] for g in groups[:5]]+[k for g in groups for k in g if k not in unique and k not in [r[0] for r in groups[:5]]]
+        # fleet battles have no economy to even things out, so each branch is balanced for them alone
+        tough=dict(line=.985,ops=1.185,militia=1.275,engineers=1.195,zealot=.85,artisans=.845,vassal=1.065,silent=.92)
         subs={}
         for unit,(key,name,passive,title,effect,text) in zip(unique,branches[:4] if navy else branches[4:]):
-            subs[key]=dict(name=name,unit=unit,passive=passive,durability=1,fleetDurability=1,
+            subs[key]=dict(name=name,unit=unit,passive=passive,durability=1,fleetDurability=tough[key],
                 ability=dict(name=title,text=text,flux=130,cooldown=85,radius=42,effect=effect))
         data['factions'][race]=dict(name='Human Navy' if navy else 'Alien Conclave',units=units,subs=subs,
             tech='Ballistics' if navy else 'Phase plasma',color=3 if navy else 4,doctrine=None,

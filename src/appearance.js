@@ -90,7 +90,7 @@ function previewHull(canvas,slot,style,fn) {
   const draw = () => {
     if(canvas.portrait!==ticket)return;
     const refit = drive ? refitEngines(fn.hull.d) : [];
-    const picture = G.renderer.portrait({scale:[sx,sy,sz],tone:unit==='nightjar'?.35:1,stripes:far.stripes,glow:far.glow,parts:()=>[hullStore.get(unit,lod),...refit]},look,extent,canvas.width,canvas.height);
+    const picture = G.renderer.portrait({scale:[sx,sy,sz],tone:hullTone(unit),stripes:far.stripes,glow:far.glow,parts:()=>[hullStore.get(unit,lod),...refit]},look,extent,canvas.width,canvas.height);
     canvas.getContext('2d').drawImage(picture,0,0);
     for(const p of refit)p.buffer.destroy();
     canvas.onportrait?.();
@@ -98,6 +98,23 @@ function previewHull(canvas,slot,style,fn) {
   draw();
   if(!hullStore.ready.has(unit+'/'+lod))hullStore.want(unit,lod).then(draw);
   return extent;
+}
+
+// which faction a building's look belongs to
+const stationFaction=of=>DATA.factions[of]?of:of==='keep'?'human':'alien';
+// a building with its gun and ring in place, in its fleet's colours
+function previewStation(canvas,key) {
+  const i=key.lastIndexOf('_'), of=key.slice(i+1), kind=key.slice(0,i), faction=stationFaction(of);
+  const [finish,hull]=stationPaint({faction,sub:Object.keys(DATA.factions[faction].subs)[0]},DATA.factions[faction].hull);
+  const parts=[key,...[kind+'_head_'+of,...(faction===of?[]:[kind+'ring_'+of])].filter(FLEET_HULLS.has)], points=FLEET_HULLS.extent(key).concat(parts[1]?FLEET_HULLS.extent(parts[1]):[]);
+  let extent=0;
+  for(let j=0;j<points.length;j+=3)extent=Math.max(extent,Math.abs(.94*points[j]+.34*points[j+2])/235,Math.abs(-.22*points[j]-.76*points[j+1]+.61*points[j+2])/133);
+  const far=hullStore.get(key,2), ticket=canvas.portrait=++portraits;
+  const draw=()=>{
+    if(canvas.portrait!==ticket)return;
+    canvas.getContext('2d').drawImage(G.renderer.portrait({scale:[1,1,1],tone:1,stripes:far.stripes,glow:far.glow,parts:()=>parts.map(k=>hullStore.get(k,3))},{finish,hull,accent:PLAYER_COLORS[0].engine},extent,canvas.width,canvas.height),0,0);
+  };
+  Promise.all(parts.map(k=>hullStore.want(k,3))).then(draw);
 }
 
 // Draw an angled view of the actual mesh without replacing the menu battle.

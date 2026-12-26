@@ -10,7 +10,7 @@ WORKDIR /game
 COPY package*.json ./
 RUN npm ci --omit=dev --ignore-scripts
 COPY --from=build /game/dist dist
-COPY server.cjs admin.cjs ./
+COPY server.cjs admin.cjs log.cjs ./
 RUN mkdir /config && chown node:node /config
 ENV STARFALL_CONFIG=/config/server.yaml
 USER node

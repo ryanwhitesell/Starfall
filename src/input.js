@@ -63,21 +63,31 @@ function selectBox(a, b, add) {
   select((mobile.length ? mobile : boxed).map((s) => s.id), add);
 }
 
+// light up the edge of the map where something was sent past it
+function showEdge(x, z) {
+  if (Math.max(Math.abs(x), Math.abs(z)) <= G.sim.size) return false;
+  G.edge = { x, z, until: performance.now() + 1800 };
+  return true;
+}
 function order(kind, x, z, target) {
   if (!G.selected.size) return;
+  if (!target && showEdge(x, z)) toast('Edge of the battle area. Ships will stop there.', 2);
   issue({ kind, ids: [...G.selected], x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, target });
   if (kind === 'stop') return;
-  const t = target && G.sim.byId.get(target);
-  G.markers.push({ x: t ? t.x : x, z: t ? t.z : z, target, age: 0, color: kind === 'move' ? [0.3, 1.0, 0.55] : [1.0, 0.45, 0.25] });
+  const t = target && G.sim.byId.get(target), lim = G.sim.size;
+  G.markers.push({ x: t ? t.x : clamp(x, -lim, lim), z: t ? t.z : clamp(z, -lim, lim), target, age: 0, color: kind === 'move' ? [0.3, 1.0, 0.55] : [1.0, 0.45, 0.25] });
 }
 function orderAt(sx, sy, attackMove) {
   const enemy = shipAt(sx, sy, hostile);
   if (enemy) return order('attack', enemy.x, enemy.z, enemy.id);
   const g = groundAt(sx, sy);
   if (!g) return;
+  const flying = [...G.selected].some((id) => G.sim.byId.get(id)?.def.structure === undefined || !G.sim.byId.get(id).def.structure);
+  const ring = flying && !attackMove && G.sim.ships.find((s) => s.alive && s.def.kind === 'gate' && s.progress >= 1 && !hostile(s) && Math.hypot(s.x - g.x, s.z - g.z) < s.def.radius);
+  if (ring) { order('move', ring.x, ring.z, ring.id); return toast(G.sim.gateExit(ring).ok ? 'Into the acceleration ring' : 'The ring cannot open there: too close to an enemy base', 2); }
   // with only buildings selected, this sets the rally point
   if ([...G.selected].every((id) => G.sim.byId.get(id)?.def.structure)) {
-    if (G.selected.size) { issue({ kind: 'rally', ids: [...G.selected], x: g.x, z: g.z }); toast('Rally point set', 1.5); }
+    if (G.selected.size) { issue({ kind: 'rally', ids: [...G.selected], x: g.x, z: g.z }); toast(selectedOwn((s) => s.def.kind === 'gate') ? 'Ring exit set' : 'Rally point set', 1.5); }
   } else order(attackMove ? 'attackMove' : 'move', g.x, g.z);
 }
 
@@ -214,6 +224,16 @@ function bindInput(overlay, mini) {
   addEventListener('blur', () => { keys.clear(); mouse.box = mouse.rotating = null; touches.clear(); pinch = null; });
 
   addEventListener('keydown', (e) => {
+    if (G.preview && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      // A slider keeps the focus after it is dragged, so letters still move the camera there.
+      // Arrow keys belong to whichever control has the focus.
+      if (e.target.matches?.('textarea, select, input:not([type=range]):not([type=checkbox])')) return;
+      if (/^Key[WASDQE]$/.test(e.code) || (e.code.startsWith('Arrow') && e.target === document.body)) {
+        keys.add(e.code);
+        editorCam.spin = false;
+      }
+      return;
+    }
     if (!G.started || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.target.matches?.('input, textarea, select')) return;
     keys.add(e.code);
@@ -276,13 +296,15 @@ function panKeys(dt) {
   if (keys.has('KeyQ')) cam.yaw -= dt * 1.4;
   if (keys.has('KeyE')) cam.yaw += dt * 1.4;
   // at the edge of the screen the view slides that way, if that is how the player likes it
-  if (mouse.inside && !G.touch && mouseSettings().edge) {
+  if (!G.preview && mouse.inside && !G.touch && mouseSettings().edge) {
     if (mouse.x < 6) mx -= 1; else if (mouse.x > innerWidth - 6) mx += 1;
     if (mouse.y < 4) mz += 1; else if (mouse.y > innerHeight - 6) mz -= 1;
   }
   const pan = cam.dist * 0.9 * dt, c = Math.cos(cam.yaw), s = Math.sin(cam.yaw);
   cam.x += (c * mz - s * mx) * pan;
   cam.z += (s * mz + c * mx) * pan;
+  // the ship being built must stay findable
+  if (G.preview && framed?.size && (mx || mz)) { const far = framed.size * (framed.fire ? 0.8 : 0.4); cam.x = clamp(cam.x, -far, far); cam.z = clamp(cam.z, -far, far); }
 }
 
 function setBoxMode(on) {

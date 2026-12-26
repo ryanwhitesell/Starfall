@@ -97,18 +97,21 @@ function createSim(data, setup) {
   const HALF = map.size + 80;
   const GW = Math.ceil((HALF * 2) / CELL);
   const cells = Array.from({ length: GW * GW }, () => []);
+  // the same ships again, fighters apart from larger craft, for keeping ships of a kind off each other
+  const kinds = [0, 1].map(() => Array.from({ length: GW * GW }, () => []));
   const masks = new Int32Array(GW * GW);
   let used = [];
   const cellAt = (v) => clamp(((v + HALF) / CELL) | 0, 0, GW - 1);
 
   function rebuildGrid() {
-    for (let i = 0; i < used.length; i++) { cells[used[i]].length = 0; masks[used[i]] = 0; }
+    for (let i = 0; i < used.length; i++) { const k = used[i]; cells[k].length = kinds[0][k].length = kinds[1][k].length = 0; masks[k] = 0; }
     used.length = 0;
     for (const s of sim.ships) {
       const k = cellAt(s.z) * GW + cellAt(s.x);
       const list = cells[k];
       if (!list.length) used.push(k);
       list.push(s);
+      if (s.def.kind !== 'gate') kinds[s.def.fighter ? 1 : 0][k].push(s);   // ships pass through a ring
       masks[k] |= 1 << s.side;
     }
   }
@@ -143,6 +146,8 @@ function createSim(data, setup) {
   }
 
   // ---------------------------------------------------------------- creation
+  // the one place a gun's state is made: new ships and captured ones start with the same fields
+  const mountGun = (g, cd) => ({ w: g.w, at: g.at, reach: g.reach, muzzles: g.muzzles, hot: g.muzzles?.map(() => ({ time: -99, barrel: 0, aim: 0 })), next: 0, cd, burst: 0, gap: 0, target: 0 });
   function addSquad(p, type, x, z, heading, count, temporary) {
     const def = defOf(p, type);
     const squad = { id: nextSquad++, p, type, members: [] };
@@ -168,7 +173,7 @@ function createSim(data, setup) {
         lastHit: -99, repairing: false, shieldFlash: 0, shieldDX: 0, shieldDZ: 0,
         cloak: false, cloakTime: 0, fired: -99, spotted: -99, group: false, frenzy: 0, weak: 0, marked: 0, jamAt: 0, ramCd: 0, stood: false, life: 0, temporary: !!temporary,
         burn: 0, burnTime: 0, burnBy: -1, slow: 0, slowTime: 0, shred: 0, stun: 0, pulse: rnd() * 6,
-        guns: def.guns.map((g) => ({ w: g.w, at: g.at, reach:g.reach, muzzles:g.muzzles, hot:g.muzzles?.map(()=>({time:-99,barrel:0,aim:0})), next:0, cd: 0.4 + rnd(), burst: 0, gap: 0, target: 0 })),
+        guns: def.guns.map((g) => mountGun(g, 0.4 + rnd())),
       };
       if (def.produces || def.kind === 'production') ship.queue = [];
       sim.ships.push(ship);
@@ -797,7 +802,16 @@ function createSim(data, setup) {
     let list = [];
     for (const id of cmd.ids) { const s = get(id); if (s && s.p === p) list.push(s); }
     if (cmd.kind === 'rally') {
-      for (const s of list) if (s.queue) s.rallyX = cmd.x, s.rallyZ = cmd.z;
+      for (const s of list) {
+        if (s.queue) s.rallyX = cmd.x, s.rallyZ = cmd.z;
+        else if (s.def.kind === 'gate') {
+          const dx = cmd.x - s.x, dz = cmd.z - s.z, d = dlen(dx, dz);
+          if (d < s.def.radius) continue;
+          const k = Math.min(1, s.def.throw / d), edge = map.size - 10;
+          s.rallyX = clamp(s.x + dx * k, -edge, edge); s.rallyZ = clamp(s.z + dz * k, -edge, edge);
+          s.heading = datan2(dz, dx);
+        }
+      }
       return;
     }
     // buildings can be told what to shoot, but not where to go
@@ -821,7 +835,9 @@ function createSim(data, setup) {
       q.push(s);
     }
     ax /= list.length; az /= list.length;
-    const heading = datan2(cmd.z - az, cmd.x - ax);
+    // sent into a ring: everyone aims for its centre and keeps its place in the formation for the far side
+    const ring = cmd.kind === 'move' && cmd.target ? get(cmd.target) : null, through = ring && ring.def.kind === 'gate' && ring.side === P[p].side && ring.progress >= 1 ? ring : null;
+    const heading = through ? through.heading : datan2(cmd.z - az, cmd.x - ax);
     const c = dcos(heading), sn = dsin(heading);
     const groups = [...squads.values()].map((members) => ({
       members,
@@ -842,6 +858,7 @@ function createSim(data, setup) {
         cursor += g.width;
         for (const s of g.members) {
           const fx = s.offX - back, fz = (s.offZ + lat) || 0, lim = sim.size;
+          if (through) { s.order = { kind: 'move', x: through.x, z: through.z, target: 0, gate: through.id, ox: fx * c - fz * sn, oz: fx * sn + fz * c }; s.target = 0; continue; }
           if (cmd.kind === 'move' && (s.type==='phase_leaper' || s.def.faction==='alien' && s.def.size==='small') &&
               (s.blinkAt || 0)<=sim.time && !s.stun) {
             const dx=cmd.x-s.x, dz=cmd.z-s.z, dist=dlen(dx,dz);
@@ -925,18 +942,50 @@ function createSim(data, setup) {
     }
   }
 
+  // where a ring sends ships, and whether it may
+  sim.gateExit = (g) => sim.warpSpot(g.p, g.rallyX ?? g.x + dcos(g.heading) * 200, g.rallyX === null ? g.z + dsin(g.heading) * 200 : g.rallyZ);
+  // anything of its owner's that flies into a ring is thrown; allies only when they were sent there
+  function rings() {
+    for (const g of sim.ships) {
+      if (g.def.kind !== 'gate' || !g.alive || g.progress < 1 || P[g.p].power < 0.5) continue;
+      let exit = null;
+      const r = g.def.radius * 0.7, count = sim.ships.length;
+      for (let i = 0; i < count; i++) {
+        const s = sim.ships[i], o = s.order;
+        if (s.side !== g.side || s.def.structure || !s.alive || s.stun > 0 || (s.gateAt || 0) > sim.time) continue;
+        const dx = s.x - g.x, dz = s.z - g.z;
+        if (dx * dx + dz * dz > r * r) continue;
+        const sent = o.gate === g.id;
+        if (!sent && (s.p !== g.p || !(o.kind === 'move' || (o.kind === 'attackMove' && !s.target)))) continue;
+        exit ??= sim.gateExit(g);
+        if (!exit.ok) break;
+        const lim = map.size;
+        s.gateAt = sim.time + g.def.throwWait;
+        s.x = s.px = clamp(exit.x + dx, -lim, lim); s.z = s.pz = clamp(exit.z + dz, -lim, lim);
+        s.heading = s.ph = g.heading; s.speed = s.def.speed;
+        s.jumpTick = sim.tick;
+        if (g.def.flags.sling) s.frenzy = Math.max(s.frenzy || 0, 4);
+        // orders that led into the ring end beyond it; any other destination still stands
+        if (sent || dlen(o.x - g.x, o.z - g.z) < g.def.radius * 2) s.order = { kind: o.kind, x: clamp(exit.x + (sent ? o.ox : dx) + dcos(g.heading) * 30, -lim, lim), z: clamp(exit.z + (sent ? o.oz : dz) + dsin(g.heading) * 30, -lim, lim), target: 0 };
+        sim.events.push({ t: 'gate', x: g.x, z: g.z, tx: s.x, tz: s.z, p: s.p, radius: s.def.radius });
+        sim.events.push({ t: 'warpIn', x: s.x, z: s.z, p: s.p, radius: s.def.radius, heading: g.heading });
+      }
+    }
+  }
+
   // ships of a similar size push each other apart
   function separate(s) {
     const def = s.def, r = def.radius;
     const reach = def.fighter ? r * 2.3 : (r + maxRadius) * 1.12;
     const x0 = cellAt(s.x - reach), x1 = cellAt(s.x + reach), z0 = cellAt(s.z - reach), z1 = cellAt(s.z + reach);
+    const same = kinds[def.fighter ? 1 : 0];
     let touched = 0;
     for (let cz = z0; cz <= z1; cz++) {
       for (let cx = x0; cx <= x1; cx++) {
-        const list = cells[cz * GW + cx];
+        const list = same[cz * GW + cx];
         for (let i = 0; i < list.length; i++) {
           const o = list[i];
-          if (o === s || !o.alive || o.def.fighter !== def.fighter) continue;
+          if (o === s || !o.alive) continue;
           let dx = s.x - o.x, dz = s.z - o.z;
           const want = (r + o.def.radius) * 1.12;
           let d = dx * dx + dz * dz;
@@ -1141,6 +1190,7 @@ function createSim(data, setup) {
       const ex = q.x - q.px, ez = q.z - q.pz, len2 = ex * ex + ez * ez || 1e-6;
       let hit = null, hitU = 2;
       const mx = (q.x + q.px) / 2, mz = (q.z + q.pz) / 2, keep = 1 << q.side;
+      const halfX = Math.abs(ex) / 2 + 0.01, halfZ = Math.abs(ez) / 2 + 0.01;
       const x0 = cellAt(mx - 22), x1 = cellAt(mx + 22), z0 = cellAt(mz - 22), z1 = cellAt(mz + 22);
       for (let cz = z0; cz <= z1; cz++) {
         for (let cx = x0; cx <= x1; cx++) {
@@ -1151,6 +1201,8 @@ function createSim(data, setup) {
             const o = list[i];
             if (o.side === q.side || !o.alive) continue;
             const r = o.def.radius * (o.def.fighter ? 0.95 : 0.75);
+            // most ships nearby are nowhere near the path itself
+            if (Math.abs(o.x - mx) > halfX + r || Math.abs(o.z - mz) > halfZ + r) continue;
             const u = clamp(((o.x - q.px) * ex + (o.z - q.pz) * ez) / len2, 0, 1);
             const ox = o.x - q.px - ex * u, oz = o.z - q.pz - ez * u;
             if (ox * ox + oz * oz < r * r && Math.abs(o.y - q.y) < o.def.radius + 3.5 && u < hitU && !(q.passed && q.passed.includes(o.id))) { hit = o; hitU = u; }
@@ -1248,7 +1300,7 @@ function createSim(data, setup) {
     o.order={kind:'idle',x:o.x,z:o.z,target:0};
     o.def=defOf(s.p,o.type);
     o.hull=o.def.hull*.45; o.armor=o.shield=o.burnTime=0;
-    o.guns=o.def.guns.map(g=>({...g,cd:2,burst:0,gap:0,target:0}));
+    o.guns=o.def.guns.map(g=>mountGun(g,2));
     s.boardAt=sim.time+45;
     sim.events.push({t:'captured',x:o.x,y:o.y,z:o.z,p:s.p});
   }
@@ -1314,10 +1366,13 @@ function createSim(data, setup) {
       if (s.def.flags.carrier) {
         s.pulse += DT;
         const pl = P[s.p];
-        if (s.pulse > 16 && pl.units + pl.queued < cap && !s.temporary) {
+        // each carrier keeps a wing of its own and replaces what it loses, no more
+        const wing = s.def.wing || (s.def.squad > 1 ? 2 : 8);
+        if (s.pulse > 16 && pl.units + pl.queued < cap && !s.temporary && (s.wing = (s.wing || []).filter((id) => sim.byId.has(id))).length < wing) {
           s.pulse = 0;
           const fighter = content.factions[pl.faction].units[0];
-          const squad = addSquad(s.p, fighter, s.x, s.z, s.heading, Math.min(4, cap - pl.units - pl.queued));
+          const squad = addSquad(s.p, fighter, s.x, s.z, s.heading, Math.min(4, wing - s.wing.length, cap - pl.units - pl.queued));
+          s.wing.push(...squad.members);
           command({ kind: 'attackMove', p: s.p, ids: squad.members, x: s.x + dcos(s.heading) * 40, z: s.z + dsin(s.heading) * 40 });
         }
       }
@@ -1583,6 +1638,7 @@ function createSim(data, setup) {
     updateBeams();
     if (useFields) fields();
     if (war) economy();
+    if (war && sim.tick % 3 === 0) rings();
     if (waves && (!sim.wave.done || defense) && sim.tick % sim.wave.period === 0) dropWave();
 
     let dead = 0;
