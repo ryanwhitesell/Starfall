@@ -166,4 +166,4 @@ Mouse and keyboard controls are listed in the game (`/` shows them). On a touchs
 
 ## Tablets
 
-Open the HTTPS site in a WebGPU-capable browser. Graphics start on Low or Medium on touch devices and can be changed in Settings.
+Open the HTTPS site in a WebGPU-capable browser. A plain `http://` address on your network will not work, because browsers only allow WebGPU on secure pages and on localhost. Graphics start on Low or Medium on touch devices and can be changed in Settings.

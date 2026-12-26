@@ -37,9 +37,11 @@ function randomPlanet(seed) {
 }
 
 async function createRenderer(canvas, qualityName) {
+  // browsers hide WebGPU from pages that are not secure, whatever the device can do
+  if (!navigator.gpu && !window.isSecureContext) throw new Error('This address is not secure, so the browser has turned WebGPU off. Open the game at its https:// address instead.');
   if (!navigator.gpu) throw new Error('This game needs WebGPU. Open it in a current Chrome, Edge or Safari.');
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
-  if (!adapter) throw new Error('No graphics adapter is available for WebGPU.');
+  if (!adapter) throw new Error('This browser has WebGPU, but cannot use it with this device\'s graphics. Update the browser and the device, or try another device.');
   const device = await adapter.requestDevice();
   const ctx = canvas.getContext('webgpu');
   const format = navigator.gpu.getPreferredCanvasFormat();
