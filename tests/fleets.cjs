@@ -100,8 +100,17 @@ test('carriers refill a wing of their own but never build a free army',()=>{
   sim.spawn(1,'orchid',80,0,0);
   const drones=()=>sim.ships.filter(s=>s.p===1&&s.type==='glider'&&s.alive&&!start.has(s.id));
   for(let i=0;i<3000;i++)sim.step([]);
-  assert.equal(drones().length,sim.ships.filter(s=>s.type==='wasp_queen').length*2+8);
+  assert.equal(drones().length,sim.ships.filter(s=>s.type==='wasp_queen').length+8);
   const lost=drones()[0]; lost.alive=false;
   for(let i=0;i<800;i++)sim.step([]);
-  assert.equal(drones().length,sim.ships.filter(s=>s.type==='wasp_queen').length*2+8);
+  assert.equal(drones().length,sim.ships.filter(s=>s.type==='wasp_queen').length+8);
+});
+test('a glassing lance keeps one fire burning instead of stacking new ones',()=>{
+  const map={...DATA.maps.duel,nodes:[],starts:[{x:0,z:0},{x:60,z:0}]};
+  const sim=createSim(DATA,{mode:'range',map,seed:7,cap:500,players:['human','alien'].map((faction,i)=>({faction,team:i,color:i,control:'none',name:''}))});
+  sim.spawn(1,'sun_lance',0,0,Math.PI);
+  sim.spawn(0,'sovereign',-90,0,0);
+  let most=0;
+  for(let i=0;i<900;i++){sim.step([]);most=Math.max(most,sim.zones.length);}
+  assert.ok(most>=1&&most<=2,`${most} fires at once`);
 });

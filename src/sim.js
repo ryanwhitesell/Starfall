@@ -1265,8 +1265,11 @@ function createSim(data, setup) {
   function addCloud(q, x, z) {
     if (sim.zones.length < 60) sim.zones.push({ p: q.p, side: q.side, x, z, radius: q.w.splash, dps: q.w.damage * 0.3, time: 3, damageType: 'plasma' });
   }
+  // a beam held on one spot keeps its fire burning; it does not stack a new one on top several times a second
   function addZone(s, x, z, damageType) {
-    if (sim.zones.length < 60) sim.zones.push({ p: s.p, side: s.side, x, z, radius: 9, dps: 13, time: 4, damageType });
+    const old = sim.zones.find((q) => q.from === s.id && dlen(q.x - x, q.z - z) < 6);
+    if (old) { old.time = 4; return; }
+    if (sim.zones.length < 60) sim.zones.push({ from: s.id, p: s.p, side: s.side, x, z, radius: 9, dps: 13, time: 4, damageType });
   }
 
   // lingering fields, barriers, auras, carriers and orbital strikes

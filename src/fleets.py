@@ -2,6 +2,18 @@
 from copy import deepcopy
 
 
+# toughness by ship; measured with equal-number fights inside each class
+TOUGH=dict(
+    dart=1.09,delta_sabre=.8,glider=1.44,stingtail=.97,trisk=1.25,needlefish=.97,
+    anvil=1.19,gravedigger=.8,stingray=.8,bloat_ray=.72,alien_maw=1.25,shroud=1.25,
+    sawback=1.07,warhound=1.25,nightjar=.87,talon=1.14,wasp_queen=1,hookbill=.85,
+    longbow=.92,hammerhead=1.13,tuning_fork=1.02,brickwork=.8,vesper=1.09,
+    split_crown=.82,bellflower=.8,sabre_ray=1.14,broken_ring=1.25,
+    vengeance=.84,ravager=1.21,widow=1.18,
+    sovereign=1.39,citadel=1.32,trident_mass=1.14,orbital_hammer=1.36,warden_keel=1.5,umbra=1.2,
+    tide_sovereign=.82,sun_lance=.83,orchid=.78,dread_maw=.64,thorn_cathedral=1.25,brood_ark=.68,
+    eclipse_gate=.8,basilisk=.84,obelisk=1.1)
+
 def expand_fleets(data):
     weapons = data['weapons']
 
@@ -20,7 +32,7 @@ def expand_fleets(data):
     gun('shards','d_bolt','Crystal needles',damage=2.8,burst=3,burstGap=.09,cooldown=.8,shards=True)
     gun('orb','d_bomb','Burning plasma orb',damage=58,effects={'burn':3})
     gun('sweep','c_lance','Sweeping arc',duration=2.6,damage=95,sweep=True)
-    gun('glass','sweep','Glassing lance',duration=4,damage=510,range=155,cooldown=11,effects={'burn':8})
+    gun('glass','sweep','Glassing lance',duration=4,damage=400,range=155,cooldown=11,effects={'burn':8})
     weapons['glass']['visual'].update(width=3,glow=5)
     for key, base in [('human','corsairs'),('alien','dominion')]:
         for mount in ['pd','heavy','battery']:
@@ -32,8 +44,8 @@ def expand_fleets(data):
         'dart:r_gun delta_sabre:swarm',
         'anvil:r_bomb gravedigger:r_siege stingray:swarm',
         'sawback:r_flak warhound:swarm nightjar:r_hook',
-        'longbow:driver hammerhead:r_cannon tuning_fork:swarm brickwork:r_siege vesper:r_cannon',
-        'sovereign:heavy_driver citadel:r_siege trident_mass:swarm orbital_hammer:heavy_driver warden_keel:r_cannon umbra:r_siege',
+        'longbow:driver hammerhead:r_cannon tuning_fork:driver brickwork:r_siege vesper:r_cannon',
+        'sovereign:heavy_driver citadel:r_siege trident_mass:r_siege orbital_hammer:heavy_driver warden_keel:r_cannon umbra:r_siege',
         'drop_carrier:r_flak flak_barge:r_flak siege_barge:nuclear minelayer:r_point field_tender:r_point']
     alien=[
         'glider:guided stingtail:shards trisk:d_bolt needlefish:shards',
@@ -79,6 +91,8 @@ def expand_fleets(data):
                 if primary=='glass': ship['systems'].append('trail')
                 if key in ('flak_barge','citadel','brickwork','sawback'): ship['systems'].append('intercept')
                 if key in ('drop_carrier','warden_keel','orchid','wasp_queen','dread_maw'): ship['systems'].append('carrier')
+                if key=='dread_maw': ship['wing']=3
+                if key=='wasp_queen': ship['wing']=1
                 if key in ('drop_carrier','hookbill'): ship['boarding']=True
                 if key in ('field_tender','mender_bloom','bellflower'): ship['aura']=dict(radius=60,repair=14,recharge=0 if navy else 18)
                 if key in ('gravity_snare','spire_anchor'): ship['aura']=dict(radius=68,slow=.48)
@@ -112,13 +126,18 @@ def expand_fleets(data):
                 data['ships'][key]=dict(deepcopy(data['ships'][base]),name=key.replace('_',' ').title(),model=key,**stats)
                 data['upgrades'][key]=deepcopy(data['upgrades'][base])
                 groups[4].append(key)
+        # how tough each ship is, tuned so that equal numbers of a class are an even fight between the two sides
+        for key,k in TOUGH.items():
+            ship=data['ships'].get(key)
+            if ship and ship['faction']==race:
+                for part in ('hull','armor','shield'): ship[part]=round(ship[part]*k)
         unique=groups[-1][-4:]
         units=[g[0] for g in groups[:5]]+[k for g in groups for k in g if k not in unique and k not in [r[0] for r in groups[:5]]]
         # fleet battles have no economy to even things out, so each branch is balanced for them alone
-        tough=dict(line=.985,ops=1.185,militia=1.275,engineers=1.195,zealot=.85,artisans=.845,vassal=1.065,silent=.92)
+        tough=dict(line=.925,ops=1.123,militia=1.231,engineers=1.129,zealot=.987,artisans=1.012,vassal=1.243,silent=1.078)
         subs={}
         for unit,(key,name,passive,title,effect,text) in zip(unique,branches[:4] if navy else branches[4:]):
-            subs[key]=dict(name=name,unit=unit,passive=passive,durability=1,fleetDurability=tough[key],
+            subs[key]=dict(name=name,unit=unit,passive=passive,durability=dict(line=1.05,ops=1.05,engineers=1.05,vassal=.9).get(key,1),fleetDurability=tough[key],
                 ability=dict(name=title,text=text,flux=130,cooldown=85,radius=42,effect=effect))
         data['factions'][race]=dict(name='Human Navy' if navy else 'Alien Conclave',units=units,subs=subs,
             tech='Ballistics' if navy else 'Phase plasma',color=3 if navy else 4,doctrine=None,

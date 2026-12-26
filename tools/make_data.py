@@ -89,7 +89,7 @@ WEAPONS = {
     'd_bolt': weapon('Plasma Spitter', 'plasma', 'plasma', 6.6, 0.55, 55, V_FIGHTER, VIOLET, speed=125, width=0.55, length=1.2, glow=3.2),
     'd_bomb': weapon('Plasma Charge', 'bomb', 'plasma', 82, 6.2, 92, V_BOMB, MAGENTA, speed=58, splash=10, arc=0.8, width=1.5, impact=6, light=30),
     'd_caster': weapon('Plasma Caster', 'plasma', 'plasma', 25, 0.9, 68, V_GUNSHIP, MAGENTA, speed=130, splash=4.5, arc=3.2, width=0.85, length=1.5, impact=2.5),
-    'd_lance': weapon('Ion Lance', 'beam', 'ion', 70, 4.3, 112, V_FRIGATE, VIOLET, duration=1.5, arc=3.2, width=1.0, impact=3, light=30, effects={'slow': 0.4}),
+    'd_lance': weapon('Rift Lance', 'beam', 'thermal', 70, 4.3, 112, V_FRIGATE, VIOLET, duration=1.5, arc=3.2, width=1.0, impact=3, light=30, effects={'slow': 0.4}),
     'd_mortar': weapon('Star Mortar', 'plasma', 'plasma', 165, 3.4, 150, V_CAPITAL, [1.0, 0.35, 0.9], speed=92, splash=15, arc=3.2, width=3.2, length=4, impact=10, light=50),
     'd_point': weapon('Spore Guns', 'plasma', 'plasma', 3.2, 0.44, 62, V_POINT, ACID, speed=150, arc=3.2, width=0.35, length=1),
     'd_cantor': weapon('Dirge Orb', 'plasma', 'plasma', 70, 2.4, 105, V_FRIGATE, ACID, speed=85, splash=10, arc=3.2, width=2.2, length=3, impact=7, light=35),
@@ -267,7 +267,7 @@ SUBS = {
 # found by simulating thousands of full computer-vs-computer matches between sub-factions
 SUB_DURABILITY = {'aegis': 1.017, 'verdant': 1.113, 'starwatch': 1.027, 'choir': 1.052, 'blight': 1.057, 'nullcourt': 1.039, 'redjaw': 1.07, 'ghost': 1.176, 'barons': 0.81}
 # Fleet battles are a single clash with no economy, so they are balanced separately
-FLEET_DURABILITY = {'aegis': 0.96, 'verdant': 1.05, 'starwatch': 0.965, 'choir': 1.115, 'blight': 1.14, 'nullcourt': 1.11, 'redjaw': 0.995, 'ghost': 1.065, 'barons': 0.995}
+FLEET_DURABILITY = {'aegis': 0.921, 'verdant': 1.022, 'starwatch': 0.939, 'choir': 1.01, 'blight': 1.041, 'nullcourt': 1.003, 'redjaw': 0.994, 'ghost': 1.057, 'barons': 0.987}
 # Alloy a Scrap Barons fleet strips from one wreck every half second
 SUBS['corsairs']['barons']['salvage'] = 0.45
 for fac, subs in SUBS.items():
@@ -335,7 +335,7 @@ U['sentinel'] = [up('Reinforced frame', '+25% hull and armour', **stats(hull=1.2
 U['thorn'] = [up('Thick spines', '+25% hull and armour', **stats(hull=1.25, armor=1.25)), up('Hotter plasma', '+22% damage', weapon={'damage': 1.22}), up('Regrowth', 'Repairs itself out of combat', flags=['repair'])]
 U['brawler'] = [up('Scrap armour', '+25% hull and armour', **stats(hull=1.25, armor=1.25)), up('Bigger magazines', '+22% damage', weapon={'damage': 1.22}), up('Boosters', '+25% speed', **stats(speed=1.25, accel=1.3))]
 U['resolve'] = [up('Reinforced hull', '+30% hull and armour', **TOUGH), up('Focusing array', '+20% lance range', weapon={'range': 1.2}, only='beam'), up('Split beam', 'The lance also strikes a second target', flags=['split'])]
-U['ossuary'] = [up('Bone lattice', '+30% hull and armour', **TOUGH), up('Greater ion lance', '+20% lance damage', weapon={'damage': 1.2}, only='beam'), up('Searing trail', 'The lance leaves a damaging field', flags=['trail'])]
+U['ossuary'] = [up('Bone lattice', '+30% hull and armour', **TOUGH), up('Greater rift lance', '+20% lance damage', weapon={'damage': 1.2}, only='beam'), up('Searing trail', 'The lance leaves a damaging field', flags=['trail'])]
 U['marauder'] = [up('Iron belt', '+30% hull and armour', **TOUGH), up('Long barrels', '+15% range', weapon={'range': 1.15}, stats={'sight': 1.15}), up('Extra broadside', '+2 shells per volley', weaponAdd={'burst': 2})]
 U['dawnbringer'] = [up('Citadel plating', '+25% hull and armour', **stats(hull=1.25, armor=1.25)), up('Solar capacitors', '+20% damage', weapon={'damage': 1.2}), up('Twin Sunspear', 'Burns a second target', flags=['split'])]
 U['throne'] = [up('Living hull', '+25% hull and armour', **stats(hull=1.25, armor=1.25)), up('Volatile core', '+20% damage', weapon={'damage': 1.2}), up('Hive carrier', 'Spawns Needle squadrons while below your unit cap', flags=['carrier'])]
