@@ -86,7 +86,7 @@ function fleetHulls() {
     let left = 0, right = 0, top = 0;
     for (let i = 0; i < s.data.length; i += STEP) { if (s.data[i + 2] < s.data[left + 2]) left = i; if (s.data[i + 2] > s.data[right + 2]) right = i; if (s.data[i + 1] > s.data[top + 1]) top = i; }
     return {
-      verts: pack(s.data, occlusion(s.data, casters)), pieces, mounts: s.mounts, stripes: s.stripes,
+      verts: pack(s.data, occlusion(s.data, casters)), pieces, mounts: s.mounts, stripes: s.stripes, halos: s.halos, glow: s.glow,
       engines: s.plumes.sort((a, b) => b.r - a.r).map(({ p, d, r }) => { const l = Math.hypot(d[0], d[2]) || 1; return [...p, r, d[0] / l, d[2] / l]; }),
       tips: [left, right, top].map((i) => [...s.data.subarray(i, i + 3)]),
     };

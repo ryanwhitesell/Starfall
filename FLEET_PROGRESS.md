@@ -71,7 +71,7 @@ These are software-rendered frame times. Hardware FPS and long-session GPU memor
 
 ## The authored fleet
 
-The 43 human and alien ships now wear hulls authored in `src/fleet/`, not the blueprint recipes above. The other 41 blueprints and the 24 legacy units are unchanged.
+The 44 human and alien ships now wear hulls authored in `src/fleet/`, not the blueprint recipes above. The other 41 blueprints and the 24 legacy units are unchanged.
 
 - `kit.js`, `human.js` and `alien.js` hold the geometry at three levels of detail. `design/fleet/build.py` bundles the same files into a separate viewing page.
 - `hull.js` packs vertices and bakes shading. `store.js` builds hulls in background workers and shows a coarser level until the finer one is ready.

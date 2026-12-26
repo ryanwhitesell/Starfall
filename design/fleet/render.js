@@ -8,7 +8,7 @@ precision highp float;precision highp sampler2DShadow;
 in vec3 vP,vN;flat in vec3 vM;in float vW;
 layout(location=0) out vec4 oLit;layout(location=1) out vec4 oNor;layout(location=2) out vec4 oEmi;
 uniform vec3 eye,key,rimDir;uniform mat4 LP;uniform mat3 V;uniform sampler2DShadow shadow;uniform float texel,time,power;
-uniform vec3 fin[6];uniform vec4 stripes[8];uniform float slope[8];uniform int nStripe;
+uniform vec3 fin[6],inner;uniform vec4 stripes[8];uniform float slope[8];uniform int nStripe;
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030)+.07);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.31+p.y*3.1);}
 float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 float noise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -32,7 +32,7 @@ void main(){
  int m=int(vM.x+.5);float sd=vM.y;vec3 N=normalize(vN),E=normalize(eye-vP);if(dot(N,E)<0.&&m>=11)N=-N;
  vec3 A=abs(N);vec2 q=A.y>.6?vP.xz:A.z>A.x?vP.xy:vP.zy;vec3 ax=A.y>.6?vec3(1,0,0):A.z>A.x?vec3(1,0,0):vec3(0,0,1),ay=A.y>.6?vec3(0,0,1):vec3(0,1,0);
  vec3 c=vec3(.1),emi=vec3(0);float ro=.6,me=.3;
- float grime=fbm(vP*.35+sd*3.),fine=noise(vP*5.);
+ float grime=fbm(vP*.35+sd*3.),fine=noise(vP*5.);bool lt=dot(inner,vec3(1))>0.;vec3 G=lt?inner:vec3(1.,.18,.015);
  if(m<=3||m==6||m==7||m==8||m==9||m==19){
   c=m==0?fin[0]:m==1?fin[1]:m==2?vec3(.030,.032,.037):m==3?vec3(.17,.175,.185):m==6?vec3(.40,.115,.022):m==7?vec3(.62,.62,.58):m==8?vec3(.50,.19,.085):m==9?vec3(.055,.058,.066):vec3(.5,.29,.03);
   me=m==3||m==8?.85:m==2?.55:.25;ro=m==3||m==8?.38:.58;
@@ -72,10 +72,19 @@ void main(){
   c+=fin[4]*f*.35;c=mix(c,vec3(.36,.27,.27),smoothstep(.35,1.,vW)*(.25+.5*fine));c*=1.-.7*smoothstep(.12,.0,vW)*step(.0001,vW);me=.35;ro=.34+.25*fine;}
  else if(m==23){ // molten core under a cooling crust
   float z=fbm(vP*.32+vec3(time*.05,0,-time*.04)),v=1.-abs(2.*fbm(vP*.55+vec3(0,time*.06,3.))-1.),h=smoothstep(.30,.72,z)*.55+pow(v,5.)*.75;
-  c=vec3(.03,.012,.008);emi=mix(vec3(.30,.012,.004),mix(vec3(1.5,.26,.02),vec3(2.4,1.35,.42),smoothstep(.6,1.1,h)),smoothstep(.12,.7,h))*(.9+.16*sin(time*1.7));ro=.5;}
+  c=vec3(.03,.012,.008);emi=mix(G*G*.3,mix(G*1.5,mix(G,vec3(1.,.95,.75),.30)*2.0,smoothstep(.6,1.1,h)),smoothstep(.12,.7,h))*(.9+.16*sin(time*1.7));ro=.5;}
+ else if(m==25){ // living skin lit by its veins
+  float z=fbm(vP*.3+sd*5.);vec2 wp=q*.17+fbm(vP*.2)*1.8;float v=1.-smoothstep(.0,.16,cells(wp).x),w=1.-smoothstep(.0,.13,cells(wp*2.7+5.).x);
+  float fl=.55+.45*sin(time*1.6-length(vP.xz)*.16+z*5.),rt=.22+.95*exp(-length(vP.xz-vec2(-4.,0.))*.052);
+  c=mix(vec3(.030,.012,.040),fin[3]*.38+fin[4]*.02,smoothstep(.3,.75,z))*(.6+.6*fine);c=mix(c,c*.3,v);
+  emi=G*(v*(.35+.65*fl)*1.25+w*.22+.05+.10*z)*rt;me=.1;ro=.55;}
+ else if(m==26){ // the light inside
+  float z=fbm(vec3(vP.x*.22-time*.7,vP.y*.7,vP.z*.7)+sd*9.);c=G*.08;emi=mix(G*.55,mix(G,vec3(1.,.78,.42),.22)*1.9,smoothstep(.34,.72,z))*(.88+.12*sin(time*1.3));ro=.3;}
  else if(m==20){float f=max(dot(N,E),0.),z=fbm(vP*.35+vec3(time*.08,0,0));c=vec3(.5,.4,.6);emi=mix(vec3(.20,.45,1.),vec3(1.,.35,.75),z)*(.10+.75*pow(1.-f,2.)+.55*smoothstep(.48,.66,z))*.62;c*=.35;ro=.12;}
  else{vec3 g=m==4?vec3(1.,.52,.13):m==5?vec3(.22,.60,1.):m==10?vec3(.10,.92,.95):m==16?vec3(.08,.85,.42):m==17?vec3(1.,.36,.08):vec3(.62,.22,1.);
-  float s=m==4?1.5*(.45+.85*fract(sd*13.)):m==17?.42:2.6*power;if(m==16)s=1.5;if(m==10)s=1.9;emi=g*s;if(m==5||m==10)emi+=s*.18;c=g*.1;}
+  if(m==17&&lt)g=mix(G,vec3(1.,.8,.6),.1);float s=m==4?1.5*(.45+.85*fract(sd*13.)):m==17?(lt?.9:.42):2.6*power;if(m==16)s=1.5;if(m==10)s=1.9;emi=g*s;if(m==5||m==10)emi+=s*.18;c=g*.1;}
+ if(lt&&(m==14||m==15||m==22||m==12)){vec3 ax2=vec3(clamp(vP.x,-34.,26.),.4,0.)-vP;float fr=length(ax2),tw=dot(N,ax2/max(fr,.01));bool bn=m==14||m==15;
+  emi+=G*(bn?clamp(.14+.86*tw,0.,1.):max(tw,0.))*exp(-fr*(bn?.085:.10))*(bn?.75:.55)*(.35+.65*fine)*(.85+.15*sin(time*1.3-vP.x*.12));}
  float nl=max(dot(N,key),0.),sh=nl>0.?shade(vP,normalize(vN)):0.;
  vec3 F0=mix(vec3(.045),c,me),dif=c*(1.-me),H=normalize(key+E);float a=max(ro*ro,.02),nh=max(dot(N,H),0.),nv=max(dot(N,E),.03),d=nh*nh*(a*a-1.)+1.;
  vec3 Fr=F0+(1.-F0)*pow(1.-max(dot(H,E),0.),5.);vec3 spec=Fr*min(a*a/(3.1416*d*d)/(4.*mix(nl*nv,1.,.25)+.05),9.);
@@ -164,7 +173,7 @@ function renderer(canvas) {
     for (let i = 0; i < data.length; i += STRIDE) rad = Math.max(rad, Math.hypot(data[i] - mid[0], data[i + 1] - mid[1], data[i + 2] - mid[2]));
     const vao = gl.createVertexArray(), buf = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, STRIDE * 4, i * 12); }
-    return { vao, buf, count: data.length / STRIDE, mid, rad, lo, hi, plumes: built.plumes, stripes: built.stripes };
+    return { vao, buf, count: data.length / STRIDE, mid, rad, lo, hi, plumes: built.plumes, stripes: built.stripes, glow: built.glow };
   };
   const free = (m) => { gl.deleteVertexArray(m.vao); gl.deleteBuffer(m.buf); };
   const PC = { 5: [0.12, 0.42, 1], 10: [0.05, 0.75, 0.85], 16: [0.05, 0.8, 0.35], 17: [1, 0.34, 0.06], 18: [0.6, 0.2, 1], 7: [0.75, 0.85, 1], 6: [1, 0.62, 0.12] };
@@ -185,12 +194,12 @@ function renderer(canvas) {
     // surfaces
     u = use(P.main, { shadow: shTex }); gl.bindFramebuffer(gl.FRAMEBUFFER, B.g); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(u.VP, false, VP); gl.uniformMatrix4fv(u.LP, false, L); gl.uniformMatrix3fv(u.V, false, new Float32Array([right[0], up[0], back[0], right[1], up[1], back[1], right[2], up[2], back[2]]));
-    gl.uniform3fv(u.eye, eye); gl.uniform3fv(u.key, key); gl.uniform3fv(u.rimDir, rim); gl.uniform1f(u.texel, 1 / SH); gl.uniform1f(u.time, o.time || 0); gl.uniform1f(u.power, o.power); gl.uniform3fv(u.fin, o.fin);
+    gl.uniform3fv(u.eye, eye); gl.uniform3fv(u.key, key); gl.uniform3fv(u.rimDir, rim); gl.uniform1f(u.texel, 1 / SH); gl.uniform1f(u.time, o.time || 0); gl.uniform1f(u.power, o.power); gl.uniform3fv(u.fin, o.fin); gl.uniform3fv(u.inner, m.glow || [0, 0, 0]);
     const st = m.stripes.slice(0, 8); gl.uniform1i(u.nStripe, st.length); if (st.length) { gl.uniform4fv(u.stripes, st.flatMap(([x, a, b, , w]) => [x, a, b, w])); gl.uniform1fv(u.slope, st.map((q) => q[3])); }
     gl.drawArrays(gl.TRIANGLES, 0, m.count);
     if (o.power > 0 && m.plumes.length) {
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); gl.bindVertexArray(blank); u = use(P.plume); gl.uniformMatrix4fv(u.VP, false, VP); gl.uniform3fv(u.eye, eye); gl.uniform1f(u.time, o.time || 0);
-      for (const p of m.plumes) { gl.uniform3fv(u.o, p.p); gl.uniform3fv(u.d, p.d); gl.uniform1f(u.r, p.r); gl.uniform1f(u.len, p.len * (0.35 + 0.65 * o.power)); gl.uniform1f(u.k, o.power * 0.9); gl.uniform3fv(u.col, PC[p.mat] || PC[5]); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+      for (const p of m.plumes) { gl.uniform3fv(u.o, p.p); gl.uniform3fv(u.d, p.d); gl.uniform1f(u.r, p.r); gl.uniform1f(u.len, p.len * (0.35 + 0.65 * o.power)); gl.uniform1f(u.k, o.power * 0.9); gl.uniform3fv(u.col, (m.glow && [16, 17].includes(p.mat) && m.glow) || PC[p.mat] || PC[5]); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
       gl.disable(gl.BLEND); gl.depthMask(true);
     }
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(blank);

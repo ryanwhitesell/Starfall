@@ -12,6 +12,84 @@ return {
     k.tower(-25, 5, 0, 1); k.deck(whole([[-12, 0], [-12, 4], [6, 3.4], [10, 0]]), 4.4, 6.6, { mat: 0 }); k.turret(-10, 6.8, 0, 1.2, 3);
     k.stripe(-29, 11, 19, 0.6); k.stripe(14, 0, 8, 0.5); k.stripe(36, 11, 28, 0.35, 0.9);
   },
+  // an upright blade of a hull; arms reach out from its waist, each with one great gun above another
+  vengeance(k) {
+    // inside, an outline is drawn in x and y and its thickness runs sideways
+    const upright = (z, fn) => k.at([0, 0, z], [1, 0, 0], [0, 0, 1], [0, 1, 0], fn);
+    // half thickness of the blade: broad at the waist, thin at crown and keel
+    const thick = (x, y) => 7.6 - Math.abs(y - 1) * (y > 0 ? 0.062 : 0.082);
+    const crown = [[-20, -1], [-25, 16], [-22, 36], [-16, 45], [-3, 43], [2, 38], [12, 8], [15, -1]];
+    const keel = [[-17, 1], [13, 1], [11, -12], [4, -32], [0, -47], [-5, -50], [-11, -36], [-18, -12]];
+    for (const [poly, mat] of [[crown, 0], [keel, 0]]) {
+      const core = inset(ccw(poly), 2.3);
+      upright(0, () => {
+        k.plate(core, (x, y) => 0.8 - thick(x, y), (x, y) => thick(x, y) - 0.8, 0.1, 2);
+        k.flank(core, -2.7, 2.7, { t: 0.6, win: 0.75 });
+      });
+      k.both(() => upright(0, () => {
+        k.plate(poly, (x, y) => thick(x, y) - 2.3, thick, [0.9, 0.7], mat);
+        k.greeb(inset(ccw(poly), 1.4), thick, { h: 0.7, s: 7, d: 0.65, mats: [0, 0, 1, 2] });
+        k.flank(inset(ccw(poly), 0.15), 2.8, 4.6, { t: 0.4, win: 0, mats: [0, 1, 2] });
+      }));
+    }
+    // olive cheeks over the bridge and down the keel
+    k.both(() => upright(0, () => {
+      k.plate([[-21, 20], [-19.5, 34], [-14, 42], [-5, 40.5], [-1, 32], [-8, 20]], (x, y) => thick(x, y) - 0.4, (x, y) => thick(x, y) + 1.2, [0.7, 0.6], 1);
+      k.greeb([[-19, 22], [-18, 33], [-14, 40], [-6, 39], [-3, 32], [-9, 22]], (x, y) => thick(x, y) + 1.2, { h: 0.5, s: 4, mats: [1, 1, 0] });
+      k.plate([[-14, -13], [7, -13], [1, -31], [-9, -31]], (x, y) => thick(x, y) - 0.4, (x, y) => thick(x, y) + 0.9, [0.6, 0.5], 1);
+      k.greeb([[-11, -15], [5, -15], [0, -29], [-7, -29]], (x, y) => thick(x, y) + 0.9, { h: 0.5, s: 4, mats: [1, 0, 2] });
+    }));
+    // the lit face between the armour, window by window
+    const face = (y) => (y > 0 ? (y < 8 ? mix(15, 12, y / 8) : mix(12, 2, (y - 8) / 30)) : y > -12 ? mix(13, 11, -y / 12) : mix(11, 4, (-y - 12) / 20)) - 1.7;
+    for (let y = -30; y < 36; y += 1.25) {
+      if (Math.abs(y) < 5) continue;
+      const w = thick(0, y) - 2.8;
+      if (Math.round((y + 30) / 1.25) % 6 === 0) { k.box(face(y), y, 0, 1.6, 0.7, w * 2 + 1.4, 3); continue; }
+      for (let z = -w + 0.4; z < w; z += 0.85) if (k.rnd() < 0.6) k.lamp(face(y) + 0.1, y, z, 0.8, 0.34, 0.46, k.rnd() < 0.14 ? 5 : 4);
+    }
+    // crown: twin horns, masts and the command deck
+    k.both(() => {
+      upright(3.4, () => k.plate([[-23, 34], [-22, 53], [-19.5, 55], [-17, 53], [-15, 34]], -0.9, 0.9, 0.4, 0));
+      k.box(-19.5, 48, 4.5, 2.4, 6, 0.6, 2); k.rod([-6, 42, 3], [-6, 57, 3], 0.22, 3, 0.07); k.rod([-10, 42, 2], [-10, 52, 2], 0.18, 3, 0.06);
+    });
+    k.move(0, 43, 0, () => { k.deck(rect(-14, -3, -3.4, 3.4, 0.8), -1, 2, { mat: 1 }); k.turret(-7, 2.2, 0, 0.7, 2); });
+    k.move(7.2, 20, 0, () => { k.plate(rect(-3, 3.4, -5.4, 5.4, 1), -1.2, 1.4, 0.4, 0); for (let z = -4.6; z < 4.8; z += 0.8) k.lamp(3.5, 0.2, z, 0.2, 0.5, 0.5); });
+    // arms
+    const wing = [[-24, 5], [-20, 22], [-13, 36], [6, 36], [9, 26], [22, 9], [20, 5]];
+    k.both(() => {
+      k.hull(wing, -3.6, 3.2, { mat: 1, side: { win: 0.6 }, s: 6 });
+      k.deck([[-20, 9], [-15, 26], [-2, 26], [4, 16], [4, 9]], 3, 5.2, { mat: 0 });
+      k.plate([[4, 8], [24, 7], [14, 22], [6, 27]], 2.8, (x, z) => 5 - z * 0.05, [0.7, 0.6], 1);
+      k.turret(-8, 5.4, 20, 0.95, 2); k.turret(11, 4.4, 14, 0.75, 2);
+      k.under(() => { k.deck([[-16, 9], [-12, 25], [2, 25], [8, 12], [8, 9]], 3.4, 5.2, { mat: 0 }); });
+      k.beam([-4, -4, 9], [-4, -15, 5], 2, 1.6, 3); k.beam([-4, 5, 10], [-4, 16, 6], 2, 1.6, 3);
+      // gun pods
+      const pod = [[-21, -12], [-26, -3], [-26, 4], [-20, 13], [4, 15], [13, 12.5], [14, 4.6], [6, 1.6], [6, -2.4], [14, -5.4], [13, -13.5], [4, -16]];
+      upright(41, () => k.hull(pod, -5.4, 5.4, { mat: 1, side: { win: 0.5 }, trench: 1.2, s: 6.5 }));
+      upright(46.2, () => { k.plate([[-19, -7], [-22, 0], [-18, 9], [2, 11], [2, -12], [-14, -11]], 0, 1.5, [0.8, 0.7], 0); k.greeb([[-17, -7], [-19, 0], [-16, 8], [0, 9.6], [0, -10], [-13, -9.6]], 1.5, { h: 0.6, s: 4, mats: [0, 2, 1] }); });
+      for (const y of [8.6, -9.4]) { k.turn([10, y, 41], [1, 0, 0], [[0, 3.8], [4, 3.8, 0], [4.8, 3.2, 3, 1], [4.8, 2.2]], 2, 24); k.box(7, y, 41, 8, 5.4, 9, 2); }
+      k.engine(-27.5, 0.5, 41, 3.6);
+      k.box(9, -0.4, 41, 6, 2.4, 6, 2); for (let z = 38.6; z < 44; z += 0.9) k.lamp(12.2, -0.4, z, 0.2, 0.6, 0.5, 17);
+    });
+    // four great guns, two by two; each runs back on its own. Numbered as they fire: arm by arm
+    k.both((s) => { for (const y of [8.6, -9.4]) k.piece(`gun${s < 0 ? (y > 0 ? 0 : 2) : (y > 0 ? 3 : 1)}`, { pivot: [0, 0, 0], turns: false, travel: 7 }, () => {
+      k.turn([6, y, 41], [1, 0, 0], [[0, 0], [0, 2.5], [14, 2.5, 0], [14, 1.7, 3, 1], [33, 1.55, 2], [33, 2.6, 3, 1], [35, 2.6, 24], [35, 2, 24], [36.2, 2, 24], [36.2, 2.6, 24], [38.2, 2.6, 24], [38.2, 2, 24], [39.4, 2, 24], [39.4, 2.6, 24], [43, 2.5, 24, 1], [43, 1.25, 24], [38, 1.2, 24], [38, 0]], 2, 24);
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, u = Math.cos(a) * 1.9, w = Math.sin(a) * 1.9; k.rod([19, y + u, 41 + w], [39, y + u, 41 + w], 0.32, 3, 0.32, 6); }
+      for (const x of [24, 30]) k.turn([x, y, 41], [1, 0, 0], [[0, 1.6], [0, 2.4], [1.3, 2.4, 0, 1], [1.3, 1.6]], 2, 20);
+    }); });
+    // fore and aft spine through the waist
+    k.deck(whole([[-46, 0], [-42, 3], [-26, 9], [14, 9], [27, 3.5], [31, 0]]), -1.4, 2.8, { mat: 1, side: { win: 0.6 } });
+    k.ball(19, -4.4, 0, 4.6, 0); k.turn([15, -4.4, 0], [1, 0, 0], [[0, 4.9], [1.4, 4.9, 3, 1], [1.4, 4]], 2, 24);
+    // sensor globe and reactor drum low on the keel
+    k.ball(12, -33, 0, 7.4, 0, 1, 32); k.ring([12, -33, 0], [1, 0, 0], 7.4, 0.35, 2); k.ring([12, -33, 0], [0, 1, 0], 7.4, 0.25, 2);
+    k.turn([5, -33, 0], [-1, 0, 0], [[-2, 5], [0, 7.2, 3, 1], [3, 7.2, 0], [3, 6.2], [9, 6.2, 2], [9, 7.6, 0], [15, 7.6, 1], [15, 6.4, 3, 1], [22, 6.4, 2], [22, 7, 0], [27, 6.4, 0], [28, 4]], 2, 32);
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; k.beam([2, -33 + Math.cos(a) * 6.5, Math.sin(a) * 6.5], [-18, -33 + Math.cos(a) * 6.5, Math.sin(a) * 6.5], 0.5, 0.5, i % 3 ? 3 : 6); }
+    k.engine(-24, -33, 0, 5);
+    for (const y of [9, 20, 31]) k.engine(-25, y, 0, y > 25 ? 2.8 : 3.6);
+    k.both(() => { k.rod([-2, -46, 1.6], [-2, -58, 1.6], 0.2, 3, 0.06); });
+    k.rod([-5, -48, 0], [-5, -62, 0], 0.26, 3, 0.07);
+    k.stripe(2, 27, 35, 0.4, 0.95); k.stripe(-34, 0, 8, 0.6);
+  },
   // broad armoured delta with a raised gun spine
   anvil(k) {
     for (const z of [-9, -3, 3, 9]) k.engine(-40, z % 9 ? 2.6 : 0, z, 2.7);

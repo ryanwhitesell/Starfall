@@ -6,7 +6,7 @@ const source=['dmath','tech','ai','sim','powers','meshes','fleet-models','socket
  .map(f=>readFileSync('src/'+f+'.js','utf8').split('// ---------------------------------------------------------------- maps')[0]).join('\n');
 const {createSim,MODELS,buildModel,stockDesign,makeShip,cleanCustom,CONCEPTS,DRIVES,yardModel,hardpoint,rollBlueprint}=new Function('DATA','screens',source+'\ninstallFleet();return {createSim,MODELS,buildModel,stockDesign,makeShip,cleanCustom,CONCEPTS,DRIVES,yardModel,hardpoint,rollBlueprint}')(DATA,{});
 test('all concepts resolve, normalize, serialize and build at game LODs',()=>{
-  assert.equal(Object.keys(CONCEPTS).length,84);
+  assert.equal(Object.keys(CONCEPTS).length,85);
   const unique=new Set(),cost=[0,0];
   for(const b of Object.values(CONCEPTS)){
     const d=stockDesign(b.id),s=makeShip({design:d},{});
@@ -22,8 +22,8 @@ test('all concepts resolve, normalize, serialize and build at game LODs',()=>{
       if(detail===true)unique.add(require('node:crypto').createHash('sha256').update(m.data).digest('hex'));
     }
   }
-  assert.equal(unique.size,84);
-  console.log('Average far / near triangles',cost.map(v=>Math.round(v/84)));
+  assert.equal(unique.size,85);
+  console.log('Average far / near triangles',cost.map(v=>Math.round(v/85)));
 });
 test('six proof hulls accept all drives at both levels',()=>{
   assert.equal(DRIVES.length,12);
@@ -140,7 +140,7 @@ test('a saved modular fleet stays deterministic across 3600 ticks',()=>{
   assert.ok(a.ships.every(s=>Number.isFinite(s.x+s.z+s.hull)));
 });
 
-test('rigged propulsion bounds remain finite across all 1008 hull and drive pairings',()=>{
+test('rigged propulsion bounds remain finite across all 1020 hull and drive pairings',()=>{
   for(const id of Object.keys(CONCEPTS))for(const drive of DRIVES){
     const d={...stockDesign(id),drive,spacing:1.3,engineScale:1.25,vector:20,mirror:true};
     const model=yardModel(d,52);
@@ -156,7 +156,7 @@ test('rigged propulsion bounds remain finite across all 1008 hull and drive pair
 test('every fleet ship fires from the guns on its hull, in turn',()=>{
   const {sockets,loadHulls}=require('../tools/sockets.cjs');
   const hulls=loadHulls(),table=sockets(DATA,hulls);
-  assert.equal(Object.keys(table).length,43);
+  assert.equal(Object.keys(table).length,44);
   const written=new Function(readFileSync('src/sockets.js','utf8')+';return SOCKETS')();
   assert.deepEqual(written,table,'run node tools/sockets.cjs');
   for(const unit of Object.keys(table)){
@@ -165,7 +165,7 @@ test('every fleet ship fires from the guns on its hull, in turn',()=>{
     // a bomber that carries only missiles keeps its turrets for show
     if(weapons.some(w=>w.muzzles.some(m=>m.reach)))assert.equal(turrets.size,hulls.shape(unit,2).mounts.length,unit+' has a turret that never fires');
   }
-  for(const unit of ['sovereign','flak_barge','siege_barge','talon','tide_sovereign']){
+  for(const unit of ['sovereign','vengeance','flak_barge','siege_barge','talon','tide_sovereign']){
     const run=()=>{
       const sim=createSim(DATA,{mode:'range',map:{...DATA.maps.duel,nodes:[]},seed:4,cap:300,
         players:[0,1].map(team=>({team,control:'none',faction:DATA.ships[unit].faction,sub:Object.keys(DATA.factions[DATA.ships[unit].faction].subs)[0]}))});
@@ -185,5 +185,26 @@ test('every fleet ship fires from the guns on its hull, in turn',()=>{
     const one=run();
     assert.ok(one.from.length>1,unit+' uses one muzzle only');
     assert.deepEqual(run(),one);
+  }
+});
+test('the Vengeance fires its four great guns one at a time, arm by arm',()=>{
+  // dead ahead, off to one side, and close in, where an arm could look masked
+  for(const [x,z] of [[90,0],[80,35],[45,20],[40,-20]]){
+    const sim=createSim(DATA,{mode:'range',map:{...DATA.maps.duel,nodes:[]},seed:9,cap:300,
+      players:[0,1].map(team=>({team,control:'none',faction:'human',sub:'line'}))});
+    sim.spawn(0,'vengeance',0,0,0);sim.spawn(1,'citadel',x,z,Math.PI);
+    const [a,b]=sim.ships,fired=[];
+    a.target=b.id;b.guns.forEach(g=>{g.cd=1e9;});
+    for(let i=0;i<900;i++){
+      b.hull=b.def.hull;b.armor=b.def.armor;
+      sim.step([]);
+      const now=a.guns[0].hot.flatMap((h,j)=>h.time===sim.time?[j]:[]);
+      assert.ok(now.length<2,'two great guns at once');
+      fired.push(...now);
+    }
+    assert.ok(fired.length>=8,'fired '+fired.length+' at '+x+','+z);
+    const side=j=>Math.sign(a.guns[0].muzzles[j].p[2]);
+    for(let i=1;i<fired.length;i++)assert.equal(side(fired[i]),-side(fired[i-1]),'same arm twice');
+    assert.equal(new Set(fired).size,4);
   }
 });

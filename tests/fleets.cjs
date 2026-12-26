@@ -2,8 +2,8 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {readFileSync}=require('node:fs');
 const {DATA,rosterOf}=require('../dist/rules.cjs');
-const source=['dmath','tech','ai','sim','powers','meshes','fleet-models'].map(f=>readFileSync('src/'+f+'.js','utf8')).join('\n');
-const {createSim,MODELS,buildModel}=new Function('DATA',source+'\nreturn {createSim,MODELS,buildModel}')(DATA);
+const source=['dmath','tech','ai','sim','powers','meshes','fleet-models','sockets','blueprints','shipyard','fleet/kit','fleet/human','fleet/alien','fleet/hull','fleet/store'].map(f=>readFileSync('src/'+f+'.js','utf8')).join('\n');
+const {createSim,MODELS,buildModel}=new Function('DATA',source+'\ninstallFleet();return {createSim,MODELS,buildModel}')(DATA);
 function battle(mode='war',i=0){
   return createSim(DATA,{mode,seed:881,map:DATA.maps.duel,cap:500,fleetSize:500,
     players:['human','alien'].map((faction,team)=>{
@@ -14,7 +14,7 @@ function battle(mode='war',i=0){
 }
 test('all expansion hulls render at both detail levels and fit their gameplay scale',()=>{
   const hulls=Object.values(DATA.ships).filter(d=>['human','alien'].includes(d.faction));
-  assert.equal(hulls.length,43);
+  assert.equal(hulls.length,44);
   for(const d of hulls) for(const detail of [true,false]){
     const mesh=buildModel(MODELS[d.model],detail,d.radius);
     assert.ok(mesh.data.length && mesh.data.every(Number.isFinite),d.name);

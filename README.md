@@ -26,7 +26,7 @@ A browser-based space RTS. Visit the game site in a WebGPU-capable browser. Solo
 | Human Navy | Mass drivers, autocannons, missiles | None |
 | Alien Conclave | Guided plasma, crystal shards, beams | None |
 
-**Human Navy** ships trade shields for armour and deal 20% more damage below 65% hull. The Drop Carrier automatically boards a nearby unshielded enemy ship or completed building at 35% hull or less. Command Nexuses are immune. Captures require free unit capacity for ships and have a 45-second cooldown per carrier. Flak Barges, Sawbacks, Brickworks and Citadels can intercept missiles.
+**Human Navy** ships trade shields for armour and deal 20% more damage below 65% hull. The Drop Carrier automatically boards a nearby unshielded enemy ship or completed building at 35% hull or less. Command Nexuses are immune. Captures require free unit capacity for ships and have a 45-second cooldown per carrier. Flak Barges, Sawbacks, Brickworks and Citadels can intercept missiles. The Vengeance is a heavy cruiser between the frigates and the capital ships: it needs no drydock upgrade, and its four fixed siege cannons fire one at a time, alternating between its two arms, so keep its bow on the target.
 
 **Alien Conclave** ships rely on regenerating shields. Small ships cloak outside combat. Give a move order more than 24 units away to blink up to 38 units, or 85 for a Phase Leaper. Blink recharges in 18 seconds. Hookbills use the boarding rules above on ships only. Spire Anchors and Gravity Snares recover Alloy from nearby wrecks. Six crystal hits within a rolling two-second window trigger a burst.
 

@@ -55,7 +55,7 @@ function open(s){
  selected=s; $('stage').hidden=false;document.body.style.overflow='hidden';
  $('name').textContent=s.id+' / '+s.name;
  $('info').textContent=roleNames[s.role]+' · '+s.features;
- $('ref').hidden=s.legacy||false;if(!s.legacy)$('ref').src=refs[s.id];
+ $('ref').hidden=!refs[s.id];if(refs[s.id])$('ref').src=refs[s.id];
  for(const k of ['drive','gun','power','fire','save'])$(k).hidden=!!s.legacy;
  $('drive').value=s.drive||'stock';$('gun').value='';
  for(const opt of $('gun').options)opt.disabled=!s.legacy && !!opt.value && !!partConflict(yardBase(s.id),0,opt.value);

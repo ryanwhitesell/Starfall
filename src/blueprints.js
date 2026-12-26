@@ -57,6 +57,7 @@ Pulse plate|Curved pusher, pistons, axial emitter|18 6 0|H45
 Gravity impellers|Twin wells, radial vanes, thick belt|26 6 0|H46
 Bow drives|Forward outriggers, long trails, slim core|14 6 0|H47|dart
 Plasma trench|Forked tail, glowing channel, chisel nose|25 6 0|H48
+Vengeance|Upright blade hull, twin arms, four great guns|0 6 0||vengeance
 `)
 catalog('A',`
 Swift|Needle bow, swept fins, satellite blades|8 5 0||stingtail
@@ -96,7 +97,7 @@ Lattice|Oval cage, zigzag ribs, inner dart|-14 5 0
 Ascendant|Twin high arches, thick keel, braided tail|2 7 0
 Thorn|Bronze crest, seven spears, black core|-12 8 0
 `)
-const DRIVES=Object.keys(CONCEPTS).filter(k=>k.startsWith('H') && +k.slice(1)>=37);
+const DRIVES=Object.keys(CONCEPTS).filter(k=>CONCEPTS[k].drive===k);
 const CONCEPT_BY_UNIT=Object.fromEntries(Object.values(CONCEPTS).filter(b=>b.ship).map(b=>[b.ship,b.id]));
 
 
@@ -134,7 +135,7 @@ function yardScale(d,r) {
   const k=r/52;
   return [k*(d.length||1),k*(d.height||1),k*(d.width||1)];
 }
-// The 43 fleet ships carry their own guns: every muzzle on the hull, in world units.
+// The 44 fleet ships carry their own guns: every muzzle on the hull, in world units.
 function muzzlesOf(d,i,weapon,r){
   const unit=CONCEPTS[d.blueprint].ship, rows=SOCKETS[unit];
   if(!rows)return null;

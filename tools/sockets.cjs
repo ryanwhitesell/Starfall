@@ -1,4 +1,4 @@
-// Writes src/sockets.js: where every gun of the 43 fleet ships sits, read off the hulls themselves,
+// Writes src/sockets.js: where every gun of the 44 fleet ships sits, read off the hulls themselves,
 // so that shots leave the barrels you can see.  Run after changing a hull:  node tools/sockets.cjs
 const { readFileSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
@@ -10,6 +10,8 @@ const read = (f) => readFileSync(path.join(root, f), 'utf8');
 const both = (...p) => p.flatMap(([x, y, z]) => [[x, y, -z], [x, y, z]]);
 const FIXED = {
   longbow: [[[51, 2.6, 0]]],
+  // staggered between the arms: top, then the other arm's lower gun, and back
+  vengeance: [[[49, 8.6, -41], [49, -9.4, 41], [49, -9.4, -41], [49, 8.6, 41]]],
   sovereign: [[[47, 1.4, 0]], both([-24, 8, 27.6], [-33, 8, 27.6])],
   delta_sabre: [both([-11, 1.6, 18.6], [-11, 1.6, 21.6])],
   gravedigger: [[[42, -0.4, 19]]],
@@ -21,11 +23,11 @@ const FIXED = {
   stingray: [both([-10, -6.6, 9], [-5.6, -6.6, 9], [-1.2, -6.6, 9], [3.2, -6.6, 9])],
   citadel: [null, both([-10, -5.4, 30], [7, -5.4, 30], [24, -5.4, 30])],
   warden_keel: [null, both([-8, 10.4, 9], [2, 12.4, 10], [-27, 15.4, 11])],
-  glider: [[[51, -2.6, 0], ...both([47, -3.8, 4])]],
+  glider: [[[53, -2.6, 0], ...both([39, -6, 8])]],
   talon: [both([52, 0.6, 22]), [[41, -1.7, 0]]],
   hookbill: [[[47, 0, 0]], both([52, 0.4, 11])],
   alien_maw: [[[18, 0, 0]]],
-  split_crown: [[[52, -4.6, 0]], both([-17.8, 16.8, 27.6], [2.7, 23.5, 32.5]), both([22.7, 25.8, 34.4], [34, 14.6, 25.4])],
+  split_crown: [[[54, -4.4, 0]], both([-23, 28.5, 11.1], [-4, 32.2, 11]), both([15, 29.1, 11.1], [32, 21.7, 11.3])],
   tide_sovereign: [[[54, -5, 0]], [[8, 19.6, 0]], both([15, 13, 3], [8, 16, 2.6]), both([-26, 20, 4], [-17, 20, 4])],
   mender_bloom: [[[48, -4, 0]], both([22, -2, 24]), both([0, -2, 31], [-20, 0, 30])],
   spire_anchor: [[[4, 7.6, 0]], both([4, 18, 24.6]), both([43, 13, 12])],

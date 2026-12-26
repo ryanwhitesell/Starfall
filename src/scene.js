@@ -276,6 +276,11 @@ function buildScene(alpha, dt, time) {
         if (jump <= 0.35 && !s.cloak && px > 6 && !busy) drawCharge(s, x, y, z, heading, roll, now, dt);
       } else writeInstance(mesh, x, y, z, heading, 0, roll, def.scale || 1, hull, damage, accent, thrust, jump, livery, s.id);
       if (jump > 0.35) continue;
+      // light pooling inside the open alien hulls
+      if (detailed && mesh?.halos?.length && !s.cloak) {
+        const c = Math.cos(heading), sn = Math.sin(heading), cr = Math.cos(roll), sr = Math.sin(roll), beat = 0.16 * (1 - damage * 0.7) * (0.85 + 0.15 * Math.sin(time * 1.3 + s.id));
+        for (const [hx, hy, hz, r] of mesh.halos) { const side = hz * cr + hy * sr; fx.glow(x + c * hx - sn * side, y + hy * cr - hz * sr, z + sn * hx + c * side, r, mesh.glow, beat); }
+      }
       if (s.cloak && px > 3) fx.ring(x, y, z, def.radius * (1.1 + 0.15 * Math.sin(time * 4 + s.id)), [0.3, 0.8, 1.0], 0.5, 0.3);
       // a green pulse while a repair is under way
       if (s.repairing && px > 3 && sim.time - s.lastHit > REPAIR.quiet) {

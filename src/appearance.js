@@ -90,7 +90,7 @@ function previewHull(canvas,slot,style,fn) {
   const draw = () => {
     if(canvas.portrait!==ticket)return;
     const refit = drive ? refitEngines(fn.hull.d) : [];
-    const picture = G.renderer.portrait({scale:[sx,sy,sz],tone:unit==='nightjar'?.35:1,stripes:far.stripes,parts:()=>[hullStore.get(unit,lod),...refit]},look,extent,canvas.width,canvas.height);
+    const picture = G.renderer.portrait({scale:[sx,sy,sz],tone:unit==='nightjar'?.35:1,stripes:far.stripes,glow:far.glow,parts:()=>[hullStore.get(unit,lod),...refit]},look,extent,canvas.width,canvas.height);
     canvas.getContext('2d').drawImage(picture,0,0);
     for(const p of refit)p.buffer.destroy();
     canvas.onportrait?.();

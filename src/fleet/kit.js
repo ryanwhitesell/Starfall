@@ -2,7 +2,7 @@
 // One function, so a worker can be handed its source and the game's own names stay clear.
 function fleetKit() {
 // Every vertex is position, normal, material, part seed, edge wear.
-const MAT = { gun: 0, olive: 1, dark: 2, steel: 3, amber: 4, blue: 5, orange: 6, white: 7, copper: 8, deck: 9, cyan: 10, shell: 11, trim: 12, crystal: 13, silver: 14, bronze: 15, green: 16, fire: 17, purple: 18, hazard: 19, pearl: 20, flesh: 21 };
+const MAT = { gun: 0, olive: 1, dark: 2, steel: 3, amber: 4, blue: 5, orange: 6, white: 7, copper: 8, deck: 9, cyan: 10, shell: 11, trim: 12, crystal: 13, silver: 14, bronze: 15, green: 16, fire: 17, purple: 18, hazard: 19, pearl: 20, flesh: 21, chitin: 22, molten: 23, muzzle: 24, membrane: 25, inner: 26 };
 const STRIDE = 9;
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -52,7 +52,8 @@ const curve = (pts, n = 40) => {
 // lod 0 is everything, 1 drops small parts and thins curves, 2 keeps the silhouette.
 // rig leaves turrets out of the hull and lists them in mounts, so that they can turn.
 function kit(seed = 1, lod = 0, rig = false) {
-  const out = [], plumes = [], stripes = [], mounts = [], pieces = {};
+  const out = [], plumes = [], stripes = [], mounts = [], pieces = {}, halos = [];
+  let light = null;
   const CUT = [0, 1.9, 7][lod];
   let mute = 0, sink = out;
   // is a part this long and this wide worth drawing at this level?
@@ -299,6 +300,9 @@ function kit(seed = 1, lod = 0, rig = false) {
     fn(); sink = old;
   };
   const plume = (o, dir, r, len, mat) => { const p = px(o); let d = nx(dir); plumes.push({ p, d, r, len, mat }); };
+  // the colour that burns inside this hull, and soft pools of it hanging in the open
+  const glow = (r, g, b) => { light = [r, g, b]; };
+  const halo = (x, y, z, r) => halos.push([x, y, z, r]);
   // engine: ribbed housing, open bell, glowing throat
   const engine = (x, y, z, r, o = {}) => {
     const g = o.mat ?? 5, L = o.len ?? r * 2.4, dir = o.dir || [-1, 0, 0];
@@ -357,7 +361,7 @@ function kit(seed = 1, lod = 0, rig = false) {
     };
     const strips = [[1, 0.8, 0.45, ridge], [ridge, -0.3, -0.7, -1]];
     for (const side of [1, -1]) for (const s of strips) grid(us.map(([u, f]) => s.map((q) => place(u, f, q, side))), side < 0 && back != null ? back : mat, { wear: plates > 1 ? us.map((q) => q[1]) : null, face: (p, i) => { const U = fr(us[i][0]).U; return [U[0] * side, U[1] * side, U[2] * side]; } });
-    if (rim != null) for (const s of [1, -1]) tube(us.filter((_, i) => i % 2 === 0).map(([u, f]) => place(u, f, s, 1)), (u) => Math.max(0.05, w * rimR * (1 - u * 0.75)), rim, 60, 5);
+    if (rim != null) for (const s of [1, -1]) tube(us.filter((_, i) => i % 2 === 0).map(([u, f]) => place(u, f, s, 1)), (u) => Math.max(0.05, w * rimR * (1 - u * 0.75)), rim, plates > 1 ? 60 : 16, plates > 1 ? 5 : 4);
     if (o.glow) tube(us.filter(([u], i) => i % 3 === 0 && u > (o.gFrom ?? 0.1) && u < (o.gTo ?? 0.7)).map(([u, f]) => { const F = fr(u); return add(place(u, 0, -0.8, -1), F.U, -w * 0.05); }), Math.max(0.16, w * 0.07), o.glow, 50, 6);
     for (let i = 0; i < teeth; i++) {
       const u = mix(o.from ?? 0.3, o.to ?? 0.95, i / teeth), F = fr(u), W = w * prof(u), side = o.side ?? -1, base = add(F.p, F.B, W * side * 0.93), L = tooth * (0.45 + 0.75 * (1 - u)) * (i % 3 ? 0.7 : 1.15), d = unit(sub(fr(u + 0.02).p, F.p));
@@ -400,8 +404,8 @@ function kit(seed = 1, lod = 0, rig = false) {
   // glowing slits along a line
   const slits = (a, b, n, h, mat = 10, w = 0.35) => { for (let i = 0; i < n; i++) { const p = mix3(a, b, n > 1 ? i / (n - 1) : 0.5); beam(add(p, [-h * 0.3, h * 0.5, 0]), add(p, [h * 0.3, -h * 0.5, 0]), w, 0.18, mat); } };
   const spire = (x, y, z, h, r = 0.5) => { turn([x, y, z], [0, 1, 0], [[0, r], [h * 0.25, r * 0.6], [h * 0.28, r * 0.9, 12], [h * 0.34, r * 0.5], [h * 0.6, r * 0.28], [h, 0.01, 12]], 11, 7); };
-  const done = () => ({ data: new Float32Array(out), plumes, stripes, mounts, pieces });
-  return { lod, rnd, ran, pick, at, move, both, under, tri, quad, plate, box, beam, turn, rod, ball, ring, grid, tube, lamp, greeb, flank, hull, deck, turret, gunhouse, barrel, piece, plume, engine, mast, tower, truss, hangar, stripe, emblem, blade, thorn, sail, body, cowl, crystal, shard, drum, slits, spire, done };
+  const done = () => ({ data: new Float32Array(out), plumes, stripes, mounts, pieces, halos, glow: light });
+  return { lod, rnd, ran, pick, at, move, both, under, tri, quad, plate, box, beam, turn, rod, ball, ring, grid, tube, lamp, greeb, flank, hull, deck, turret, gunhouse, barrel, piece, plume, engine, mast, tower, truss, hangar, stripe, emblem, blade, thorn, sail, body, cowl, crystal, shard, drum, slits, spire, glow, halo, seed: part, done };
 }
 
 return { MAT, STRIDE, add, sub, cross, dot3, unit, mix, mix3, clamp01, smooth, rect, whole, ccw, inset, curve, kit };

@@ -23,7 +23,7 @@ const server=require('../server.cjs').createServer();
       const assert=require('node:assert/strict');
       await a.click('[data-go=editors]');
       await a.click('[data-go=conceptHangar]');
-      assert.equal(await a.locator('[data-hull]').count(),84);
+      assert.equal(await a.locator('[data-hull]').count(),85);
       await a.click('[data-hull=H29]');
       await a.waitForFunction(()=>game.G.preview && game.sim?.ships.length);
       await a.click('#socketOverlay button:first-of-type');

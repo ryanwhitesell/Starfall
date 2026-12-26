@@ -247,7 +247,7 @@ function updateBuildPanel() {
   const shipButton = (u, o, key, act) => {
     const def = sim.def(G.me, u);
     const cost = o.locked ? def.cost : o.cost;
-    return button(act, u, `${def.name}${o.n > 1 ? ` ×${o.n}` : ''}`, key, o.locked || costText(cost), o.locked || poor(cost), `${def.role} · ${[...new Set(def.guns.map((g) => g.w.name))].join(', ')}`);
+    return button(act, u, `${def.name}${o.n > 1 ? ` ×${o.n}` : ''}`, key, o.locked || costText(cost), o.locked || poor(cost), `${def.label || def.role} · ${[...new Set(def.guns.map((g) => g.w.name))].join(', ')}`);
   };
   const structures = (defence) => '<div class="grid">' + BUILD_MENU.filter(([type]) => (sim.def(G.me, type).kind === 'defence') === defence).map(([type, key]) => {
     const def = sim.def(G.me, type);

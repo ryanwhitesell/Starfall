@@ -6,7 +6,7 @@ const WGSL_FLEET = WGSL_COMMON + /*wgsl*/`
 @group(0) @binding(3) var ambientTex: texture_2d<f32>;
 struct Hull {
   scale: vec4f,                 // hull space to world units, number of stripes
-  tone: vec4f,                  // darkening of the two base paints
+  tone: vec4f,                  // darkening of the two base paints, colour of the light inside
   stripes: array<vec4f, 8>,     // x, inner z, outer z, slope
   widths: array<vec4f, 8>,
 }
@@ -120,6 +120,10 @@ const THIRD = array<vec3f, 10>(vec3f(0.5), vec3f(0.51, 0.51, 0.46), vec3f(0.52, 
   var metal = 0.3;
   let grime = fbm(P * 0.35 + sd * 3.0, 3);
   var fine = 0.5;
+  // light burning inside an alien hull; ships without their own burn like embers
+  let lit = dot(H.tone.yzw, vec3f(1.0)) > 0.0 && !ghost;
+  let G = select(vec3f(1.0, 0.18, 0.015), H.tone.yzw, lit);
+  let T = F.eye.w;
   if (detail > 0.0) { fine = mix(0.5, noise3(P * 5.0), clamp(1.5 - px * 5.0, 0.0, 1.0)); }
 
   if (m <= 3 || (m >= 6 && m <= 9) || m == 19 || m == 24) {
@@ -232,8 +236,28 @@ const THIRD = array<vec3f, 10>(vec3f(0.5), vec3f(0.51, 0.51, 0.46), vec3f(0.52, 
     let v = 1.0 - abs(2.0 * fbm(P * 0.55 + vec3f(0.0, t * 0.06, 3.0), 4) - 1.0);
     let h = smoothstep(0.30, 0.72, z) * 0.55 + pow(v, 5.0) * 0.75;
     c = vec3f(0.03, 0.012, 0.008);
-    emit = mix(vec3f(0.30, 0.012, 0.004), mix(vec3f(1.5, 0.26, 0.02), vec3f(2.4, 1.35, 0.42), smoothstep(0.6, 1.1, h)), smoothstep(0.12, 0.7, h)) * (0.9 + 0.16 * sin(t * 1.7));
+    emit = mix(G * G * 0.3, mix(G * 1.5, mix(G, vec3f(1.0, 0.95, 0.75), 0.30) * 2.0, smoothstep(0.6, 1.1, h)), smoothstep(0.12, 0.7, h)) * (0.9 + 0.16 * sin(t * 1.7));
     rough = 0.5;
+  } else if (m == 25) {
+    // living skin: thin, dark, and lit by the veins that feed it
+    let z = fbm(P * 0.3 + sd * 5.0, 3);
+    let warp = q * 0.17 + fbm(P * 0.2, 2) * 1.8;
+    let far = clamp(px * 0.5, 0.0, 1.0);
+    let v = mix(1.0 - smoothstep(0.0, 0.16, cells(warp)), 0.22, far);
+    let w = mix(1.0 - smoothstep(0.0, 0.13, cells(warp * 2.7 + 5.0)), 0.18, far);
+    let flow = 0.55 + 0.45 * sin(T * 1.6 - length(P.xz) * 0.16 + z * 5.0);
+    let root = 0.22 + 0.95 * exp(-length(P.xz - vec2f(-4.0, 0.0)) * 0.052);
+    c = mix(vec3f(0.030, 0.012, 0.040), min(base * 0.55, vec3f(0.09, 0.05, 0.10)), smoothstep(0.3, 0.75, z)) * (0.6 + 0.6 * fine);
+    c = mix(c, c * 0.3, v);
+    emit = G * (v * (0.35 + 0.65 * flow) * 1.25 + w * 0.22 + 0.05 + 0.10 * z) * root;
+    metal = 0.1;
+    rough = 0.55;
+  } else if (m == 26) {
+    // the light inside: slow currents running toward the bow
+    let z = fbm(vec3f(P.x * 0.22 - T * 0.7, P.y * 0.7, P.z * 0.7) + sd * 9.0, 3);
+    c = G * 0.08;
+    emit = mix(G * 0.55, mix(G, vec3f(1.0, 0.78, 0.42), 0.22) * 1.9, smoothstep(0.34, 0.72, z)) * (0.88 + 0.12 * sin(T * 1.3));
+    rough = 0.3;
   } else if (m == 20) {
     let z = fbm(P * 0.35 + vec3f(F.eye.w * 0.08, 0.0, 0.0), 4);
     c = vec3f(0.17, 0.14, 0.21);
@@ -245,12 +269,21 @@ const THIRD = array<vec3f, 10>(vec3f(0.5), vec3f(0.51, 0.51, 0.46), vec3f(0.52, 
     if (m == 4) { g = vec3f(1.0, 0.52, 0.13); } else if (m == 5) { g = vec3f(0.22, 0.60, 1.0); } else if (m == 10) { g = vec3f(0.10, 0.92, 0.95); } else if (m == 16) { g = vec3f(0.08, 0.85, 0.42); } else if (m == 17) { g = vec3f(1.0, 0.36, 0.08); }
     var s = 0.5 + 2.4 * i.accent.a;
     if (m == 4) { s = 1.5 * (0.45 + 0.85 * fract(sd * 13.0)); }
-    if (m == 17) { s = 0.6; }
+    if (m == 17) { s = select(0.6, 1.0, lit); g = select(g, mix(G, vec3f(1.0, 0.8, 0.6), 0.10), lit); }
     if (m == 16) { s = 1.5; }
     if (m == 10) { s = 1.7; }
     if (m == 5 || m == 10 || m == 16 || m == 18) { g = mix(g, i.accent.rgb, select(0.45, 0.75, m == 5)); }
     emit = g * s + s * select(0.0, 0.14, m == 5 || m == 10);
     c = g * 0.1;
+  }
+  if (lit && (m == 14 || m == 15 || m == 22 || m == 12)) {
+    // it spills over whatever faces the spine
+    let axis = vec3f(clamp(P.x, -34.0, 26.0), 0.4, 0.0) - P;
+    let far = length(axis);
+    let toward = dot(normalize(i.localN) * select(-1.0, 1.0, dot(i.normal, view) >= 0.0), axis / max(far, 0.01));
+    let bone = m == 14 || m == 15;
+    let face = select(max(toward, 0.0), clamp(0.14 + 0.86 * toward, 0.0, 1.0), bone);
+    emit += G * face * exp(-far * select(0.10, 0.085, bone)) * select(0.55, 0.70, bone) * (0.35 + 0.65 * fine) * (0.85 + 0.15 * sin(T * 1.3 - P.x * 0.12));
   }
   if (ghost) { c = base; emit *= 0.05; metal = 0.6; rough = 0.3; }
   else if (i.hull.a > 0.05 && m != 23) {

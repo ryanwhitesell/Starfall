@@ -4,7 +4,7 @@
 // ============================================================================
 const gunStates = new WeakMap();
 // pieces of a hull that move by themselves
-const MOVING = { siege_barge: ['house', 'barrel'], longbow: ['barrel'], gravedigger: ['barrel'] };
+const MOVING = { siege_barge: ['house', 'barrel'], longbow: ['barrel'], gravedigger: ['barrel'], vengeance: ['gun0', 'gun1', 'gun2', 'gun3'] };
 
 function gunState(s, mesh) {
   let g = gunStates.get(s);
@@ -76,7 +76,7 @@ function drawGuns(s, mesh, x, y, z, heading, roll, px, hull, damage, accent, fin
     put(meshes.get(`gun:house${m.guns}`), m.p[0] - ca * rock * 0.16 * m.k, m.p[1], m.p[2] - sa * rock * 0.16 * m.k, yaw, rock * 0.02, flip, m.k, 0);
   }
 
-  // the great guns built into three of the hulls
+  // the great guns built into some of the hulls
   const parts = MOVING[mesh.unit];
   if (parts && mesh.lod < 2) {
     const pieces = hullStore.get(mesh.unit, mesh.lod).pieces, a = g.main, own = a.gun ? a : null;
@@ -85,7 +85,16 @@ function drawGuns(s, mesh, x, y, z, heading, roll, px, hull, damage, accent, fin
     for (const name of parts) {
       const p = pieces[name];
       if (!p) continue;
-      const [sx, sy, sz] = mesh.scale, X = p.pivot[0] * sx, Z = p.pivot[2] * sz;
+      const [sx, sy, sz] = mesh.scale;
+      // one of several: its number is its place in the firing order
+      if (/\d$/.test(name)) {
+        const n = +name.at(-1), own = s.guns[0], b = ((g.great ||= [])[n] ||= { fired: -99, heat: 0 }), t = own?.muzzles && !own.muzzles[n]?.reach && own.hot[n]?.time || -99;
+        if (t !== b.fired) { b.fired = t; b.heat = 1; }
+        b.heat *= Math.exp(-dt * 0.7);
+        put(meshes.get(`${mesh.name}:${name}`), p.pivot[0] * sx - kick(now - t, 0.32) * p.travel * sx, p.pivot[1] * sy, p.pivot[2] * sz, 0, 0, 0, 1, b.heat);
+        continue;
+      }
+      const X = p.pivot[0] * sx, Z = p.pivot[2] * sz;
       if (p.turns && name === parts[0]) a.yaw = turnTo(a.yaw, bearing(own, X, Z) ?? (G.preview ? 0.4 * Math.sin(now * 0.4) : 0), dt * 0.9);
       const yaw = p.turns ? a.yaw : 0, back = kick(now - a.fired, 0.45) * p.travel * sx;
       put(meshes.get(`${mesh.name}:${name}`), X - Math.cos(yaw) * back, p.pivot[1] * sy, Z - Math.sin(yaw) * back, yaw, 0, 0, 1, name === 'barrel' ? a.heat : 0);
@@ -98,7 +107,7 @@ function drawCharge(s, x, y, z, heading, roll, now, dt) {
   const fx = G.fx, sim = G.sim, c = Math.cos(heading), sn = Math.sin(heading), cb = Math.cos(roll), sb = -Math.sin(roll);
   const human = s.def.faction === 'human', target = sim.byId.get(s.target);
   for (const gun of s.guns) {
-    if (!gun.muzzles || gun.w.type === 'missile' && human) continue;
+    if (!gun.muzzles || gun.w.type === 'missile' && human || gun.w.caliber) continue;
     const w = gun.w, v = w.visual, build = Math.min(human ? 2.4 : 1.1, w.cooldown * 0.5), size = clamp(v.width * 2.2, s.def.radius * 0.03, s.def.radius * 0.07);
     const ready = target?.alive && gun.burst <= 0 && Math.hypot(target.x - s.x, target.z - s.z) < w.range * 1.1 + target.def.radius ? clamp(1 - gun.cd / build, 0, 1) : 0;
     gun.muzzles.forEach((m, j) => {

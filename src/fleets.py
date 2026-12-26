@@ -10,6 +10,7 @@ def expand_fleets(data):
 
     gun('driver','r_siege','Spinal mass driver',damage=185,cooldown=8,burst=1,arc=.38,speed=310,spread=0,recoil=3)
     gun('heavy_driver','driver','Heavy spinal driver',damage=520,cooldown=10,range=160,recoil=5)
+    gun('quad_cannon','r_siege','Quad siege cannons',damage=130,cooldown=5.6,burst=4,burstGap=.42,range=138,arc=.6,speed=230,spread=.006,splash=6,stagger=True,caliber=1.5)
     gun('nuclear','r_rocket','Nuclear torpedo',damage=650,cooldown=42,burst=1,splash=45,range=150,tracking=.65,spread=0)
     weapons['nuclear']['visual'].update(width=1.4,impact=25,light=90)
     gun('swarm','r_rocket','Swarm launcher',damage=10,burst=7,burstGap=.08,smoke=True)
@@ -84,6 +85,15 @@ def expand_fleets(data):
                     dict(name='Reinforcement',text='+20% hull and armour',stats=dict(hull=1.2,armor=1.2)),
                     dict(name='Targeting',text='+12% weapon range',weapon=dict(range=1.12)),
                     dict(name='Overcharge',text='+25% damage',weapon=dict(damage=1.25))]
+        if navy:
+            # a heavy cruiser between the frigates and the capital ships
+            ship=deepcopy(data['ships']['hammerhead'])
+            ship.update(name='Vengeance',model='vengeance',label='cruiser',hull=1480,armor=1760,speed=9.8,turn=.42,accel=5,radius=17,
+                        sight=155,cost=dict(alloy=1080,flux=420),buildTime=52)
+            ship['weapons'][0]['weapon']='quad_cannon'
+            data['ships']['vengeance']=ship
+            data['upgrades']['vengeance']=deepcopy(data['upgrades']['hammerhead'])
+            groups[3].append('vengeance')
         unique=groups[-1][-4:]
         units=[g[0] for g in groups[:5]]+[k for g in groups for k in g if k not in unique and k not in [r[0] for r in groups[:5]]]
         subs={}

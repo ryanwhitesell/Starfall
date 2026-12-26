@@ -11,7 +11,7 @@ const OLD_PAINT = [[0, 6, 5, 3, 4, 2, 2, 7, 1, 5, 6], [11, 12, 10, 21, 10, 2, 2,
 const plainHulls = new Map();
 function hullModel(d, radius) {
   const unit = CONCEPTS[d.blueprint].ship, scale = yardScale(d, radius), drive = d.drive && d.drive !== 'stock' ? d.drive : null;
-  const old = [0, 1, 3, 7, 4, 2, 1, 7, 10, 3, 2, 0, 1, 4, 3, 1, 2, 2, 2, 10, 4, 3, 3, 2];
+  const old = [0, 1, 3, 7, 4, 2, 1, 7, 10, 3, 2, 0, 1, 4, 3, 1, 2, 2, 2, 10, 4, 3, 3, 2, 0, 2];
   const plain = (lod) => {
     const key = `${unit}/${lod}`;
     let p = plainHulls.get(key);
@@ -111,7 +111,7 @@ function addHullMesh(name, fn) {
   const h = hullStore.get(unit, 2);
   const list = (engines || h.engines).map(([x, y, z, size, u, v]) => { const l = Math.hypot(u * sx, v * sz) || 1; return [x * sx, y * sy, z * sz, size * k, u * sx / l, v * sz / l]; });
   const mounts = mountsOf(unit).map((m, i) => ({ ...m, index: i, p: [m.p[0] * sx, m.p[1] * sy, m.p[2] * sz], k: m.k * sx }));
-  const info = { hull: true, unit, scale, tone: unit === 'nightjar' ? 0.35 : 1, stripes: h.stripes, engines: list, motion, mounts, tips: h.tips.map(([x, y, z]) => [x * sx, y * sy, z * sz]) };
+  const info = { hull: true, unit, scale, tone: unit === 'nightjar' ? 0.35 : 1, stripes: h.stripes, glow: h.glow, halos: h.halos.map(([x, y, z, r]) => [x * sx, y * sy, z * sz, r * k]), engines: list, motion, mounts, tips: h.tips.map(([x, y, z]) => [x * sx, y * sy, z * sz]) };
   for (const [suffix, lod] of [['', 0], [':mid', 1], [':far', 2]]) r.addHull(name + suffix, { ...info, lod, parts: () => { const g = hullStore.get(unit, lod); return extra.length ? [g, extra[lod === 2 ? 1 : 0]] : [g]; }, extra });
   for (const [suffix, lod] of [['', 0], [':mid', 1]]) for (const piece of MOVING[unit] || []) {
     r.addHull(`${name}${suffix}:${piece}`, { hull: true, unit, scale, tone: 1, stripes: [], lod: 1, extra: [], parts: () => { const p = hullStore.get(unit, lod).pieces[piece]; return p ? [p] : []; } });

@@ -13,7 +13,8 @@ const revise={
  A35:'Loop outer cables around aft nacelle'
 };
 const rows=[];
-const manifest=Object.values(CONCEPTS).map(b=>{
+// the Vengeance came after the reference sheets
+const manifest=Object.values(CONCEPTS).filter(b=>b.id!=='H49').map(b=>{
  const n=+b.id.slice(1)-1,human=b.id.startsWith('H');
  const sheet=(human?'HDEF':'ABC')[Math.floor(n/12)],base=yardBase(b.id);
  const d=stockDesign(b.id),model=yardModel(d,base.radius);

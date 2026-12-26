@@ -969,7 +969,7 @@ function createSim(data, setup) {
     for(let n=0;n<list.length;n++){
       const i=(gun.next+n)%list.length, m=list[i];
       const dx=target.x-mountX(s,m.p), dz=target.z-mountZ(s,m.p), ahead=dx*c+dz*sn, out=dz*c-dx*sn, d=dlen(dx,dz)||1;
-      if(Math.abs(m.p[2])>s.def.radius*.12 && out*Math.sign(m.p[2])<-.35*d)continue;
+      if(!gun.w.stagger && Math.abs(m.p[2])>s.def.radius*.12 && out*Math.sign(m.p[2])<-.35*d)continue;
       if(!m.reach && turrets && ahead<.9*d)continue;
       j=i;
       break;
@@ -977,7 +977,7 @@ function createSim(data, setup) {
     gun.next=(j+1)%list.length;
     const m=list[j], hot=gun.hot[j];
     hot.time=sim.time;
-    gun.caliber=m.reach?m.reach/7.8:0;
+    gun.caliber=m.reach?m.reach/7.8:gun.w.caliber||0;
     if(!m.reach)return m.p;
     const angle=datan2(target.z-mountZ(s,m.p),target.x-mountX(s,m.p))-s.heading;
     gun.aim=hot.aim=angle;

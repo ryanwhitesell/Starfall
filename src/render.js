@@ -8,9 +8,9 @@ const HDR = 'rgba16float';
 
 // what each quality level costs
 const QUALITY = {
-  low: { level: 0, scale: 0.75, maxWidth: 1280, samples: 1, bloom: 4, sky: 1024, planet: 1024, sprites: 16000, particles: 0.35, shields: 80, lodPx: 26, hullPx: 120, rocks: 0.35 },
+  low: { level: 0, scale: 0.75, maxWidth: 1280, samples: 1, bloom: 4, sky: 1024, planet: 1024, sprites: 16000, particles: 0.35, shields: 80, lodPx: 26, hullPx: 1e9, rocks: 0.35 },
   medium: { level: 1, scale: 0.9, maxWidth: 1920, samples: 1, bloom: 5, sky: 2048, planet: 1536, sprites: 36000, particles: 0.65, shields: 200, lodPx: 18, hullPx: 150, rocks: 0.65 },
-  high: { level: 2, scale: 1.0, maxWidth: 2560, samples: 4, bloom: 6, sky: 4096, planet: 2048, sprites: MAX_SPRITES, particles: 1.0, shields: MAX_SHIELDS, lodPx: 13, hullPx: 1e9, rocks: 1.0 },
+  high: { level: 2, scale: 1.0, maxWidth: 2560, samples: 4, bloom: 6, sky: 4096, planet: 2048, sprites: MAX_SPRITES, particles: 1.0, shields: MAX_SHIELDS, lodPx: 13, hullPx: 120, rocks: 1.0 },
 };
 
 // backdrop of each environment
@@ -291,9 +291,9 @@ async function createRenderer(canvas, qualityName) {
   }
 
   const hullBuffer = (verts) => vertexBuffer(verts);
-  function hullBind({ scale, tone, stripes }) {
+  function hullBind({ scale, tone, stripes, glow }) {
     const data = new Float32Array(72);
-    data.set([...scale, Math.min(8, stripes.length), tone, 0, 0, 0]);
+    data.set([...scale, Math.min(8, stripes.length), tone, ...(glow || [0, 0, 0])]);
     stripes.slice(0, 8).forEach(([x, z0, z1, slope, w], i) => { data.set([x, z0, z1, slope], 8 + i * 4); data[40 + i * 4] = w; });
     const uniform = buffer(data.byteLength, GPUBufferUsage.UNIFORM);
     device.queue.writeBuffer(uniform, 0, data);
