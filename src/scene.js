@@ -263,7 +263,7 @@ function buildScene(alpha, dt, time) {
       const detailed = px > Q.lodPx, now = sim.time + (alpha - 1) * DT;
       const name = style?.mesh || def.model;
       let mesh = meshes.get(detailed ? name : farName(name));
-      if(detailed && px<(mesh?.hull?Q.hullPx:55) && !G.preview && mesh?.medium)mesh=(px<44 && mesh.medium.low) || mesh.medium;
+      if(detailed && px<(mesh?.hull?Q.hullPx:55) && !G.preview && mesh?.medium)mesh=(px<Q.midPx && mesh.medium.low) || mesh.medium;
       const damage = health < 1 ? clamp(1 - health, 0, 1) : 0;
       const jump = s.jumpTick === undefined ? 0 : Math.max(0,1-(sim.tick-s.jumpTick+alpha)/14);
       if (mesh?.hull) {
@@ -550,14 +550,14 @@ function drawMiniguns(s, mesh, y, yaw, rise, tint, damage, dark, finish, dt, px)
 
 const DIMMED = [0, 0, 0];
 function drawStructure(s, time, dt, look, px) {
-  const fx = G.fx, meshes = G.renderer.meshes;
+  const fx = G.fx, meshes = G.renderer.meshes, Q = G.renderer.quality;
   const def = s.def, player = G.setup.players[s.p], faction = player.faction;
   const built = s.progress >= 1;
   const health = (s.hull + s.armor) / (def.hull + def.armor);
   const damage = built ? clamp(1 - health, 0, 1) : 0;
   const rise = (0.35 + 0.65 * s.progress) * (def.scale || 1), grown = 0.35 + 0.65 * s.progress;
   const { x, y, z } = s;
-  const step = (key) => { const m = stationMesh(key); return !m ? undefined : px > G.renderer.quality.hullPx ? m : px > 44 ? m.medium : px > 14 ? m.medium.low : m.far; };
+  const step = (key) => { const m = stationMesh(key); return !m ? undefined : px > Q.hullPx ? m : px > Q.midPx ? m.medium : px > (Q.lite ? 24 : 14) ? m.medium.low : m.far; };
   const yaw = def.kind === 'gate' ? s.heading : G.sim.facing(s.p);
   const isSel = G.selected.has(s.id);
   if (isSel || G.inspect === s.id || hud.hoverBuilding === s) {

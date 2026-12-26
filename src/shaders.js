@@ -246,9 +246,12 @@ fn ringDensity(r: f32) -> f32 {
   return clamp((a * 1.7 - 0.45) * (0.45 + b), 0.0, 1.0) * edge * gap;
 }
 
-@fragment fn sky(i: FullOut) -> @location(0) vec4f {
-  let ndc = vec2f(i.uv.x * 2.0 - 1.0, 1.0 - i.uv.y * 2.0);
-  let d = normalize(F.forward.xyz + F.right.xyz * ndc.x * F.right.w + F.up.xyz * ndc.y * F.up.w);
+fn lookAlong(uv: vec2f) -> vec3f {
+  let ndc = vec2f(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+  return normalize(F.forward.xyz + F.right.xyz * ndc.x * F.right.w + F.up.xyz * ndc.y * F.up.w);
+}
+// everything far away: stars, sun, planet, rings and moon
+fn heavens(d: vec3f) -> vec3f {
   let eye = F.eye.xyz;
   let sun = F.sun.xyz;
   let theme = i32(F.sun.w);
@@ -352,12 +355,10 @@ fn ringDensity(r: f32) -> f32 {
     c = vec3f(0.26, 0.25, 0.24) * (0.35 + a * 1.1 + crater * 0.25) * F.sunColor.rgb * max(dot(n, sun), 0.0) * 0.45 + vec3f(0.004, 0.006, 0.012);
   }
 
-  // Setup preview renders directly to the canvas without the battle post pass.
-  if (F.forward.w < 0.0) {
-    let exposed = max(c * 1.6, vec3f(0.0));
-    return vec4f(pow(exposed / (1.0 + exposed),vec3f(0.4545)),1.0);
-  }
-  // tactical grid on the battle plane
+  return c;
+}
+// tactical grid on the battle plane
+fn gridLight(d: vec3f) -> vec3f {
   if (d.y < -0.02) {
     let tg = -F.eye.y / d.y;
     let p = F.eye.xz + d.xz * tg;
@@ -370,15 +371,31 @@ fn ringDensity(r: f32) -> f32 {
       // the grid dies away before the edge of the map, which stays unseen until it matters
       // and where its lines would run together in the distance
       let fade = smoothstep(1.5, 5.0, cell / max(fw.x, 0.001)) * exp(-tg * 0.002) * smoothstep(0.0, 70.0, half - max(abs(p.x), abs(p.y)));
-      c += vec3f(0.05, 0.19, 0.28) * clamp(line, 0.0, 1.0) * 0.17 * fade;
+      return vec3f(0.05, 0.19, 0.28) * clamp(line, 0.0, 1.0) * 0.17 * fade;
     }
   }
-  return vec4f(c, 1.0);
+  return vec3f(0.0);
+}
+@fragment fn sky(i: FullOut) -> @location(0) vec4f {
+  let d = lookAlong(i.uv);
+  let c = heavens(d);
+  // Setup preview renders directly to the canvas without the battle post pass.
+  if (F.forward.w < 0.0) {
+    let exposed = max(c * 1.6, vec3f(0.0));
+    return vec4f(pow(exposed / (1.0 + exposed),vec3f(0.4545)),1.0);
+  }
+  return vec4f(c + gridLight(d), 1.0);
+}
+// the same in two steps for weak devices: the far part at half size, then that picture under a sharp grid
+@fragment fn skyFar(i: FullOut) -> @location(0) vec4f { return vec4f(heavens(lookAlong(i.uv)), 1.0); }
+@fragment fn skyNear(i: FullOut) -> @location(0) vec4f {
+  return vec4f(textureSampleLevel(skyTex, samp, i.uv, 0.0).rgb + gridLight(lookAlong(i.uv)), 1.0);
 }
 `;
 
 const WGSL_MESH = WGSL_COMMON + /*wgsl*/`
 override WARP: bool = true;
+override LITE: bool = false;
 @group(0) @binding(1) var skyTex: texture_2d<f32>;
 @group(0) @binding(2) var samp: sampler;
 @group(0) @binding(3) var ambientTex: texture_2d<f32>;
@@ -536,9 +553,12 @@ struct VOut {
 
   let refl = reflect(-view, n);
   let soft = textureSampleLevel(ambientTex, samp, skyUv(refl), 0.0).rgb;
-  let sharp = textureSampleLevel(skyTex, samp, skyUv(refl), 0.0).rgb;
-  let env = mix(sharp, soft, clamp(rough * 1.6, 0.0, 1.0));
-  let around = textureSampleLevel(ambientTex, samp, skyUv(n), 0.0).rgb;
+  var env = soft;
+  var around = soft;
+  if (!LITE) {
+    env = mix(textureSampleLevel(skyTex, samp, skyUv(refl), 0.0).rgb, soft, clamp(rough * 1.6, 0.0, 1.0));
+    around = textureSampleLevel(ambientTex, samp, skyUv(n), 0.0).rgb;
+  }
   // bounce light from the planet below
   let below = F.atmosphere.rgb * max(-n.y, 0.0) * 0.16;
   col += (diff * (around * 0.95 + vec3f(0.018, 0.022, 0.034) + below) + env * (f0 + (max(vec3f(1.0 - rough), f0) - f0) * pow(1.0 - ndv, 5.0)) * 1.75
@@ -671,6 +691,7 @@ const WGSL_POST = WGSL_COMMON + /*wgsl*/`
 @group(0) @binding(2) var samp: sampler;
 @group(0) @binding(3) var bloomTex: texture_2d<f32>;
 
+override LITE: bool = false;
 // one bad pixel (not-a-number or infinite) would smear into a black square through the blur, so none gets past here
 fn tap(uv: vec2f) -> vec3f {
   let c = textureSampleLevel(srcTex, samp, uv, 0.0).rgb;
@@ -680,12 +701,19 @@ fn tap(uv: vec2f) -> vec3f {
 
 @fragment fn down(i: FullOut) -> @location(0) vec4f {
   let t = 1.0 / vec2f(textureDimensions(srcTex));
+  if (LITE) {
+    return vec4f((tap(i.uv + t * vec2f(-1, -1)) + tap(i.uv + t * vec2f(1, -1)) + tap(i.uv + t * vec2f(-1, 1)) + tap(i.uv + t * vec2f(1, 1))) * 0.25, 1.0);
+  }
   var c = tap(i.uv) * 0.5;
   c += (tap(i.uv + t * vec2f(-1, -1)) + tap(i.uv + t * vec2f(1, -1)) + tap(i.uv + t * vec2f(-1, 1)) + tap(i.uv + t * vec2f(1, 1))) * 0.125;
   return vec4f(c, 1.0);
 }
 @fragment fn up(i: FullOut) -> @location(0) vec4f {
   let t = 1.0 / vec2f(textureDimensions(srcTex));
+  if (LITE) {
+    let s = t * 0.75;
+    return vec4f((tap(i.uv - s) + tap(i.uv + s) + tap(i.uv + vec2f(s.x, -s.y)) + tap(i.uv + vec2f(-s.x, s.y))) * 0.25, 1.0);
+  }
   var c = tap(i.uv) * 4.0;
   c += (tap(i.uv + t * vec2f(-1, 0)) + tap(i.uv + t * vec2f(1, 0)) + tap(i.uv + t * vec2f(0, -1)) + tap(i.uv + t * vec2f(0, 1))) * 2.0;
   c += tap(i.uv + t * vec2f(-1, -1)) + tap(i.uv + t * vec2f(1, -1)) + tap(i.uv + t * vec2f(-1, 1)) + tap(i.uv + t * vec2f(1, 1));
@@ -693,7 +721,8 @@ fn tap(uv: vec2f) -> vec3f {
 }
 @fragment fn final_(i: FullOut) -> @location(0) vec4f {
   let off = (i.uv - 0.5) * dot(i.uv - 0.5, i.uv - 0.5) * 0.0035;
-  var c = vec3f(tap(i.uv + off).r, tap(i.uv).g, tap(i.uv - off).b);
+  var c = tap(i.uv);
+  if (!LITE) { c = vec3f(tap(i.uv + off).r, c.g, tap(i.uv - off).b); }
   c += textureSampleLevel(bloomTex, samp, i.uv, 0.0).rgb * 0.1;
   c *= 0.93;
   // filmic curve, then a touch of contrast and saturation

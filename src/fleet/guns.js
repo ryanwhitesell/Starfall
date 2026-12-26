@@ -28,7 +28,7 @@ function drawGuns(s, mesh, x, y, z, heading, roll, px, hull, damage, accent, fin
   const meshes = G.renderer.meshes, sim = G.sim, g = gunState(s, mesh), S = s.def.scale || 1, unitPx = px / s.def.radius * S;
   const c = Math.cos(heading), sn = Math.sin(heading), cb = Math.cos(roll), sb = -Math.sin(roll);
   const enemy = sim.byId.get(s.target) || (s.order.kind === 'attack' ? sim.byId.get(s.order.target) : null);
-  const wide = s.def.radius * 0.12;
+  const wide = s.def.radius * 0.12, lite = G.renderer.quality.lite;
   const put = (m, lx, ly, lz, yaw, pitch, turn, k, power) => {
     lx *= S; ly *= S; lz *= S; k *= S;
     const side = lz * cb - ly * sb;
@@ -48,7 +48,7 @@ function drawGuns(s, mesh, x, y, z, heading, roll, px, hull, damage, accent, fin
 
   for (let i = 0; i < mesh.mounts.length; i++) {
     const m = mesh.mounts[i], size = m.k * 2.8 * unitPx, own = g.owner[i];
-    if (size < 1.3 || gunsDrawn > 7000) continue;
+    if (size < (lite ? 2.5 : 1.3) || gunsDrawn > 7000) continue;
     const want = bearing(own, m.p[0], m.p[2]);
     if (own && own.hot.time !== g.seen[i]) {   // it fired since the last frame
       g.seen[i] = own.hot.time;
@@ -60,7 +60,7 @@ function drawGuns(s, mesh, x, y, z, heading, roll, px, hull, damage, accent, fin
     const idle = G.preview ? m.yaw + 0.5 * Math.sin(now * 0.5 + i * 1.7) : m.yaw;
     g.yaw[i] = turnTo(g.yaw[i], want ?? idle, dt * (want === null ? 0.7 : 3.2));
     const yaw = g.yaw[i], ca = Math.cos(yaw), sa = Math.sin(yaw), flip = m.down ? Math.PI : 0;
-    if (size < 6) {
+    if (size < (lite ? 12 : 6)) {
       gunsDrawn++;
       put(meshes.get(m.guns > 2 ? 'gun:far3' : 'gun:far2'), m.p[0], m.p[1], m.p[2], yaw, 0, flip, m.k, 0);
       continue;

@@ -619,7 +619,7 @@ function drawBuildOutline(ctx,sim) {
 }
 
 function drawOverlay(ov, overlay) {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
+  const dpr = Math.min(devicePixelRatio || 1, G.renderer.quality.lite ? 1 : 2);
   if (overlay.width !== Math.round(innerWidth * dpr) || overlay.height !== Math.round(view.screenH * dpr)) {
     overlay.width = Math.round(innerWidth * dpr); overlay.height = Math.round(view.screenH * dpr);
   }

@@ -8,9 +8,9 @@ const HDR = 'rgba16float';
 
 // what each quality level costs
 const QUALITY = {
-  low: { level: 0, scale: 0.75, maxWidth: 1280, samples: 1, bloom: 4, sky: 1024, planet: 1024, sprites: 16000, particles: 0.35, shields: 80, lodPx: 26, hullPx: 1e9, rocks: 0.35 },
-  medium: { level: 1, scale: 0.9, maxWidth: 1920, samples: 1, bloom: 5, sky: 2048, planet: 1536, sprites: 36000, particles: 0.65, shields: 200, lodPx: 18, hullPx: 150, rocks: 0.65 },
-  high: { level: 2, scale: 1.0, maxWidth: 2560, samples: 4, bloom: 6, sky: 4096, planet: 2048, sprites: MAX_SPRITES, particles: 1.0, shields: MAX_SHIELDS, lodPx: 13, hullPx: 120, rocks: 1.0 },
+  low: { level: 0, scale: 0.75, maxWidth: 1280, samples: 1, bloom: 4, sky: 1024, planet: 1024, sprites: 16000, particles: 0.35, shields: 80, lodPx: 34, midPx: 130, hullPx: 1e9, rocks: 0.35, lite: true },
+  medium: { level: 1, scale: 0.9, maxWidth: 1920, samples: 1, bloom: 5, sky: 2048, planet: 1536, sprites: 36000, particles: 0.65, shields: 200, lodPx: 18, midPx: 44, hullPx: 150, rocks: 0.65 },
+  high: { level: 2, scale: 1.0, maxWidth: 2560, samples: 4, bloom: 6, sky: 4096, planet: 2048, sprites: MAX_SPRITES, particles: 1.0, shields: MAX_SHIELDS, lodPx: 13, midPx: 44, hullPx: 120, rocks: 1.0 },
 };
 
 // backdrop of each environment
@@ -49,13 +49,15 @@ async function createRenderer(canvas, qualityName) {
     const chip = gl ? `${gl.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}, ${gl.getParameter(gl.VERSION)}` : 'no WebGL 2 either';
     throw new Error(`This browser has WebGPU, but cannot use it with this device's graphics (${chip}). Update the browser and the device, or try another device.`);
   }
-  const device = await adapter.requestDevice();
+  // half the memory traffic of a 16-bit picture, where the device can draw to it
+  const packed = 'rg11b10ufloat-renderable', slight = adapter.features.has(packed);
+  const device = await adapter.requestDevice({ requiredFeatures: slight ? [packed] : [] });
   const ctx = canvas.getContext('webgpu');
   const format = navigator.gpu.getPreferredCanvasFormat();
   ctx.configure({ device, format, alphaMode: 'opaque' });
   // what that mode cannot do: smooth the edges of an HDR picture, or choose which corner a flat value comes from
   const Q = compat ? { ...QUALITY[qualitySetting() === 'auto' ? 'low' : qualityName] || QUALITY.low, samples: 1 } : QUALITY[qualityName] || QUALITY.high;
-  const SAMPLES = Q.samples;
+  const SAMPLES = Q.samples, SCENE = Q.lite && slight ? 'rg11b10ufloat' : HDR, LITE = +!!Q.lite;
 
   const errors = [];
   device.addEventListener('uncapturederror', (e) => { crashlog.report('graphics error', e.error); if (errors.length < 20) errors.push(e.error.message); console.error(e.error.message); });
@@ -206,7 +208,7 @@ async function createRenderer(canvas, qualityName) {
     return device.createRenderPipeline({
       layout: device.createPipelineLayout({ bindGroupLayouts: [group] }),
       vertex: { module: m, entryPoint: vs, buffers },
-      fragment: { module: m, entryPoint: fs, constants, targets: [{ format: HDR, blend }] },
+      fragment: { module: m, entryPoint: fs, constants, targets: [{ format: SCENE, blend }] },
       primitive: { topology: 'triangle-list', cullMode: cull },
       depthStencil: { format: 'depth24plus', depthWriteEnabled: depthWrite, depthCompare },
       multisample: { count: SAMPLES },
@@ -214,10 +216,18 @@ async function createRenderer(canvas, qualityName) {
   };
   const attrs = (stride, stepMode, list) => ({ arrayStride: stride * 4, stepMode, attributes: list.map(([loc, off, n]) => ({ shaderLocation: loc, offset: off * 4, format: n === 1 ? 'float32' : `float32x${n}` })) });
 
-  const skyPipe = pipeline(WGSL_SKY, skyLayout, { vs: 'backdrop', fs: 'sky', depthWrite: false, depthCompare: 'less-equal' });
+  // Weak devices paint the planet and the stars at half size, then lay the sharp grid over them.
+  const skyPipe = Q.lite
+    ? pipeline(WGSL_SKY, layoutFor([[1, 'texture'], [2, 'sampler']]), { vs: 'backdrop', fs: 'skyNear', depthWrite: false, depthCompare: 'less-equal' })
+    : pipeline(WGSL_SKY, skyLayout, { vs: 'backdrop', fs: 'sky', depthWrite: false, depthCompare: 'less-equal' });
+  const skyModule = Q.lite && module(WGSL_SKY);
+  const skyFarPipe = Q.lite && device.createRenderPipeline({
+    layout: device.createPipelineLayout({ bindGroupLayouts: [skyLayout] }),
+    vertex: { module: skyModule, entryPoint: 'fullscreen' }, fragment: { module: skyModule, entryPoint: 'skyFar', targets: [{ format: SCENE }] },
+  });
   // ships warping in dissolve pixel by pixel, which costs every hull drawn that way its early depth test
   const [meshPipe, meshJumpPipe] = [0, 1].map((WARP) => pipeline(WGSL_MESH, meshLayout, {
-    constants: { WARP },
+    constants: { WARP, LITE },
     buffers: [
       attrs(7, 'vertex', [[0, 0, 3], [1, 3, 3], [2, 6, 1]]),
       attrs(INST_FLOATS, 'instance', [[3, 0, 4], [4, 4, 4], [5, 8, 4], [6, 12, 4], [7, 16, 4], [8, 20, 4]]),
@@ -232,7 +242,7 @@ async function createRenderer(canvas, qualityName) {
       { arrayStride: HULL_VERTEX, stepMode: 'vertex', attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'snorm8x4' }, { shaderLocation: 2, offset: 16, format: 'uint8x4' }] },
       attrs(INST_FLOATS, 'instance', [[3, 0, 4], [4, 4, 4], [5, 8, 4], [6, 12, 4], [7, 16, 4], [8, 20, 4]]),
     ] },
-    fragment: { module: fleetModule, entryPoint: 'fs', constants: { WARP }, targets: [{ format: HDR }] },
+    fragment: { module: fleetModule, entryPoint: 'fs', constants: { WARP, LITE }, targets: [{ format: SCENE }] },
     primitive: { topology: 'triangle-list' },
     depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' },
     multisample: { count: SAMPLES },
@@ -246,9 +256,9 @@ async function createRenderer(canvas, qualityName) {
   // ---------------- post chain
   const post = module(WGSL_POST);
   const postPipe = (entry, target, blend) => device.createRenderPipeline({
-    layout: 'auto', vertex: { module: post, entryPoint: 'fullscreen' }, fragment: { module: post, entryPoint: entry, targets: [{ format: target, blend }] },
+    layout: 'auto', vertex: { module: post, entryPoint: 'fullscreen' }, fragment: { module: post, entryPoint: entry, constants: { LITE }, targets: [{ format: target, blend }] },
   });
-  const downPipe = postPipe('down', HDR), upPipe = postPipe('up', HDR, additive), finalPipe = postPipe('final_', format);
+  const downPipe = postPipe('down', SCENE), upPipe = postPipe('up', SCENE, additive), finalPipe = postPipe('final_', format);
 
   let targets = null;
   function resize(w, h) {
@@ -258,17 +268,19 @@ async function createRenderer(canvas, qualityName) {
     const made = [];
     const tex = (tw, th, fmt, usage, count = 1) => { const t = device.createTexture({ size: [tw, th], format: fmt, usage, sampleCount: count }); made.push(t); return t; };
     const RT = GPUTextureUsage.RENDER_ATTACHMENT, TB = GPUTextureUsage.TEXTURE_BINDING;
-    const msaa = SAMPLES > 1 ? tex(w, h, HDR, RT, SAMPLES).createView() : null;
+    const msaa = SAMPLES > 1 ? tex(w, h, SCENE, RT, SAMPLES).createView() : null;
     const depth = tex(w, h, 'depth24plus', RT, SAMPLES).createView();
-    const scene = tex(w, h, HDR, RT | TB).createView();
+    const scene = tex(w, h, SCENE, RT | TB).createView();
+    const far = Q.lite && tex(Math.ceil(w / 2), Math.ceil(h / 2), SCENE, RT | TB).createView();
     const mips = [];
-    for (let i = 1; i <= Q.bloom; i++) mips.push(tex(Math.max(1, w >> i), Math.max(1, h >> i), HDR, RT | TB).createView());
+    for (let i = 1; i <= Q.bloom; i++) mips.push(tex(Math.max(1, w >> i), Math.max(1, h >> i), SCENE, RT | TB).createView());
     const group = (pipe, src, extra) => device.createBindGroup({
       layout: pipe.getBindGroupLayout(0),
       entries: [{ binding: 1, resource: src }, { binding: 2, resource: clampSampler }, ...(extra || [])],
     });
     targets = {
-      w, h, textures: made, msaa, depth, scene, mips,
+      w, h, textures: made, msaa, depth, scene, mips, far,
+      sky: far ? bind(skyPipe.getBindGroupLayout(0), [{ binding: 1, resource: far }, { binding: 2, resource: clampSampler }]) : skyBind,
       down: mips.map((_, i) => group(downPipe, i ? mips[i - 1] : scene)),
       up: mips.slice(1).map((m) => group(upPipe, m)),
       final: group(finalPipe, scene, [{ binding: 0, resource: { buffer: frameBuffer } }, { binding: 3, resource: mips[0] }]),
@@ -355,8 +367,8 @@ async function createRenderer(canvas, qualityName) {
       for (const t of S.made || []) t.destroy();
       S.w = S.picture.width = w; S.h = S.picture.height = h;
       const RT = GPUTextureUsage.RENDER_ATTACHMENT, make = (fmt, usage, sampleCount) => device.createTexture({ size: [w, h], format: fmt, usage, sampleCount });
-      S.made = [make(HDR, RT | GPUTextureUsage.TEXTURE_BINDING, 1), make('depth24plus', RT, SAMPLES)];
-      if (SAMPLES > 1) S.made.push(make(HDR, RT, SAMPLES));
+      S.made = [make(SCENE, RT | GPUTextureUsage.TEXTURE_BINDING, 1), make('depth24plus', RT, SAMPLES)];
+      if (SAMPLES > 1) S.made.push(make(SCENE, RT, SAMPLES));
       S.final = device.createBindGroup({ layout: finalPipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: S.uniform } }, { binding: 1, resource: view(S.made[0]) }, { binding: 2, resource: clampSampler }, { binding: 3, resource: view(S.made[0]) }] });
     }
     // the same projection the socket labels use: u = .94x + .34z, v = -.22x - .76y + .61z
@@ -408,6 +420,7 @@ async function createRenderer(canvas, qualityName) {
     if (shields) device.queue.writeBuffer(shieldBuffer, 0, shieldData, 0, shields * SHIELD_FLOATS);
 
     const enc = device.createCommandEncoder();
+    if (targets.far) full(enc, targets.far, skyFarPipe, skyBind);
     const pass = enc.beginRenderPass({
       colorAttachments: [SAMPLES > 1
         ? { view: targets.msaa, resolveTarget: targets.scene, loadOp: 'clear', storeOp: 'discard' }
@@ -433,7 +446,7 @@ async function createRenderer(canvas, qualityName) {
       for (const p of m.now) drawPart(pass, p, m.draw);
     }
     pass.setPipeline(skyPipe);
-    pass.setBindGroup(0, skyBind);
+    pass.setBindGroup(0, targets.sky);
     pass.draw(3);
     pass.setBindGroup(0, plainBind);
     if (shields) {

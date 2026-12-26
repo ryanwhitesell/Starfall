@@ -43,8 +43,9 @@ const hullStore = (() => {
   let next = 0, renderer = null;
   const key = (unit, lod) => `${unit}/${lod}`;
   function accept(unit, lod, h) {
-    const full = renderer.hullPart(h);
-    const entry = { ...h, ...full, slim: h.slim && renderer.hullPart({ verts: h.verts, index: h.slim }, full), pieces: Object.fromEntries(Object.entries(h.pieces).map(([n, p]) => [n, { ...p, ...renderer.hullPart(p) }])) };
+    // a weak device draws every level one step plainer
+    const full = renderer.hullPart(h), lite = renderer.quality.lite;
+    const entry = { ...h, ...full, slim: h.slim && renderer.hullPart({ verts: h.verts, index: (lite && h.lean) || h.slim }, full), mid: lite && h.lean && renderer.hullPart({ verts: h.verts, index: h.slim }, full), pieces: Object.fromEntries(Object.entries(h.pieces).map(([n, p]) => [n, { ...p, ...renderer.hullPart(p) }])) };
     ready.set(key(unit, lod), entry);
     wanted.get(key(unit, lod))?.done();
     wanted.delete(key(unit, lod));
@@ -54,7 +55,7 @@ const hullStore = (() => {
     renderer = r;
     const code = `${[fleetKit, humanFleet, alienFleet, stationFleet, fleetHulls].join('\n')}
       const HULL_VERTEX = ${HULL_VERTEX}, H = fleetHulls();
-      onmessage = ({ data: [unit, lod] }) => { const hull = H.hull(unit, lod); postMessage({ unit, lod, hull }, [hull, ...Object.values(hull.pieces)].flatMap((p) => [p.verts, p.index.buffer, ...(p.slim ? [p.slim.buffer] : [])])); };`;
+      onmessage = ({ data: [unit, lod] }) => { const hull = H.hull(unit, lod); postMessage({ unit, lod, hull }, [hull, ...Object.values(hull.pieces)].flatMap((p) => [p.verts, p.index.buffer, ...(p.slim ? [p.slim.buffer] : []), ...(p.lean ? [p.lean.buffer] : [])])); };`;
     try {
       const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
       for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)); i++) {
@@ -111,7 +112,7 @@ function addHullMesh(name, fn) {
   const list = (engines || h.engines).map(([x, y, z, size, u, v]) => { const l = Math.hypot(u * sx, v * sz) || 1; return [x * sx, y * sy, z * sz, size * k, u * sx / l, v * sz / l]; });
   const mounts = mountsOf(unit).map((m, i) => ({ ...m, index: i, p: [m.p[0] * sx, m.p[1] * sy, m.p[2] * sz], k: m.k * sx }));
   const info = { hull: true, unit, scale, tone: hullTone(unit), stripes: h.stripes, glow: h.glow, halos: h.halos.map(([x, y, z, r]) => [x * sx, y * sy, z * sz, r * k]), engines: list, motion, mounts, tips: h.tips.map(([x, y, z]) => [x * sx, y * sy, z * sz]) };
-  for (const [suffix, lod, slim] of [['', 0], [':mid', 1], [':low', 1, true], [':far', 2, true]]) r.addHull(name + suffix, { ...info, lod, parts: () => { let g = hullStore.get(unit, lod); if (slim) g = g.slim || g; return extra.length ? [g, extra[lod === 2 ? 1 : 0]] : [g]; }, extra });
+  for (const [suffix, lod, slim] of [['', 0], [':mid', 1], [':low', 1, true], [':far', 2, true]]) r.addHull(name + suffix, { ...info, lod, parts: () => { let g = hullStore.get(unit, lod); g = (slim ? g.slim : lod === 1 && g.mid) || g; return extra.length ? [g, extra[lod === 2 ? 1 : 0]] : [g]; }, extra });
   for (const [suffix, lod] of [['', 0], [':mid', 1]]) for (const piece of MOVING[unit] || []) {
     r.addHull(`${name}${suffix}:${piece}`, { hull: true, unit, scale, tone: 1, stripes: [], lod: 1, extra: [], parts: () => { const p = hullStore.get(unit, lod).pieces[piece]; return p ? [p] : []; } });
   }
@@ -139,7 +140,7 @@ function stationMesh(key) {
   if (made || !FLEET_HULLS.has(key)) return made;
   const h = hullStore.get(key, 2), k = stationScale(key);
   const info = { hull: true, unit: key, scale: [k, k, k], tone: 1, stripes: h.stripes, glow: h.glow, halos: h.halos.map((v) => v.map((n) => n * k)), engines: [], mounts: [], tips: h.tips.map((v) => v.map((n) => n * k)), extra: [] };
-  for (const [suffix, lod, slim] of [['', 0], [':mid', 1], [':low', 1, true], [':far', 2, true]]) r.addHull(key + suffix, { ...info, lod, parts: () => { const g = hullStore.get(key, lod); return [(slim && g.slim) || g]; } });
+  for (const [suffix, lod, slim] of [['', 0], [':mid', 1], [':low', 1, true], [':far', 2, true]]) r.addHull(key + suffix, { ...info, lod, parts: () => { const g = hullStore.get(key, lod); return [(slim ? g.slim : lod === 1 && g.mid) || g]; } });
   const mesh = r.meshes.get(key);
   (mesh.medium = r.meshes.get(key + ':mid')).low = r.meshes.get(key + ':low');
   mesh.far = r.meshes.get(key + ':far');
@@ -153,7 +154,7 @@ async function wantStations(players) {
   keys.forEach(stationMesh);
   const near = keys.map((k) => hullStore.want(k, 1));
   await Promise.all(near.filter((_, i) => keys[i].startsWith('nexus')));
-  Promise.all(near).then(() => keys.forEach((k) => hullStore.want(k, 0)));
+  if (!G.renderer.quality.lite) Promise.all(near).then(() => keys.forEach((k) => hullStore.want(k, 0)));
 }
 // the finish and paint a side's buildings wear
 const stationPaint = (player, hull) => FLEET_FINISH[player?.sub] || [0, hull];

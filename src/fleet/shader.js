@@ -5,6 +5,7 @@ const WGSL_FLEET = WGSL_COMMON + /*wgsl*/`
 @group(0) @binding(2) var samp: sampler;
 @group(0) @binding(3) var ambientTex: texture_2d<f32>;
 override WARP: bool = true;
+override LITE: bool = false;      // weak devices: the same paints with less texture in them
 struct Hull {
   scale: vec4f,                 // hull space to world units, number of stripes
   tone: vec4f,                  // darkening of the two base paints, colour of the light inside
@@ -44,6 +45,12 @@ struct VOut {
   return o;
 }
 
+// layered noise; a weak device gets one layer or two, at the same average
+fn layers(p: vec3f, n: i32) -> f32 {
+  if (!LITE) { return fbm(p, n); }
+  if (n < 4) { return noise3(p) * (1.0 - exp2(-f32(n))); }
+  return (noise3(p) * 0.67 + noise3(p * 2.03 + vec3f(17.1, 31.7, 5.3)) * 0.33) * 0.9375;
+}
 fn h2(p0: vec2f) -> f32 {
   var p = fract(p0 * vec2f(0.1031, 0.1030) + 0.07);
   p += dot(p, p.yx + 33.33);
@@ -108,7 +115,7 @@ const THIRD = array<vec3f, 10>(vec3f(0.5), vec3f(0.51, 0.51, 0.46), vec3f(0.52, 
   if (an.y > 0.6 * length(i.localN)) { q = P.xz; } else if (an.z > an.x) { q = P.xy; }
   // one pixel in hull space
   let px = max(length(fwidth(P)) * 0.7, 0.0001);
-  let detail = select(0.0, clamp(1.35 - px * 1.1, 0.0, 1.0), F.sunColor.w > 0.5);
+  let detail = select(0.0, clamp(1.35 - px * 1.1, 0.0, 1.0), !LITE && F.sunColor.w > 0.5);
   let open = clamp(i.shade.x, 0.0, 1.0);
   let wear = max(i.shade.y, 0.0);
   let finish = clamp(i32(i.mark.x + 0.5), 0, 9);
@@ -119,7 +126,7 @@ const THIRD = array<vec3f, 10>(vec3f(0.5), vec3f(0.51, 0.51, 0.46), vec3f(0.52, 
   var emit = vec3f(0.0);
   var rough = 0.6;
   var metal = 0.3;
-  let grime = fbm(P * 0.35 + sd * 3.0, 3);
+  let grime = layers(P * 0.35 + sd * 3.0, 3);
   var fine = 0.5;
   // light burning inside an alien hull; ships without their own burn like embers
   let lit = dot(H.tone.yzw, vec3f(1.0)) > 0.0 && !ghost;
@@ -178,17 +185,17 @@ const THIRD = array<vec3f, 10>(vec3f(0.5), vec3f(0.51, 0.51, 0.46), vec3f(0.52, 
   } else if (m == 11 || m == 21) {
     // ceramic shell, clouded and iridescent
     let f = pow(1.0 - ndv, 2.0);
-    let z = fbm(P * 0.16 + sd * 5.0, 4);
+    let z = layers(P * 0.16 + sd * 5.0, 4);
     let b = SECOND[finish];
     c = mix(base * 0.62, b * 0.72, smoothstep(0.25, 0.75, z));
-    if (finish == 7) { c = mix(c, vec3f(0.06, 0.10, 0.24), smoothstep(0.35, 0.85, fbm(P * 0.12 + 20.0, 3) + 0.35 * f) * 0.8); }
+    if (finish == 7) { c = mix(c, vec3f(0.06, 0.10, 0.24), smoothstep(0.35, 0.85, layers(P * 0.12 + 20.0, 3) + 0.35 * f) * 0.8); }
     c = mix(c, b * vec3f(1.4, 0.8, 1.25) + 0.03, f * 0.55);
     c *= 0.7 + 0.35 * fine + 0.2 * fract(sd * 9.0);
     c *= 1.0 - 0.75 * smoothstep(0.12, 0.0, wear) * step(0.003, wear);
     let rim = THIRD[finish] * vec3f(1.7, 1.4, 1.75);
     c = mix(c, rim, smoothstep(0.9, 1.0, wear) * 0.75);
     if (detail > 0.0) {
-      let l = line(cells(q * 0.16 + fbm(P * 0.22, 2) * 1.5), 0.022, px * 0.16);
+      let l = line(cells(q * 0.16 + layers(P * 0.22, 2) * 1.5), 0.022, px * 0.16);
       let k = line(cells(q * 0.6 + 9.0), 0.02, px * 0.6);
       c = mix(c, rim, l * 0.4 * detail);
       c *= 1.0 - 0.16 * k * detail;
@@ -202,11 +209,11 @@ const THIRD = array<vec3f, 10>(vec3f(0.5), vec3f(0.51, 0.51, 0.46), vec3f(0.52, 
     // engraved silver
     let br = noise3(vec3f(P.x * 0.9, P.y * 7.0, P.z * 7.0));
     c = THIRD[finish] * 1.6 * (0.55 + 0.35 * br + 0.35 * grime) * (0.8 + 0.35 * fract(sd * 5.0));
-    if (detail > 0.0) { let w = plates(q * vec2f(1.0, 1.6) + fbm(P * 0.3, 2) * 2.0, 7.0, 2.0); c *= 1.0 - 0.45 * line(w.x, 0.03, px) * detail; }
+    if (detail > 0.0) { let w = plates(q * vec2f(1.0, 1.6) + layers(P * 0.3, 2) * 2.0, 7.0, 2.0); c *= 1.0 - 0.45 * line(w.x, 0.03, px) * detail; }
     c *= 1.0 - 0.8 * smoothstep(0.13, 0.0, wear) * step(0.003, wear);
     c = mix(c, vec3f(0.55, 0.50, 0.44), smoothstep(0.88, 1.0, wear) * 0.8);
     c = mix(c, c * vec3f(0.50, 0.40, 0.31), smoothstep(0.44, 0.68, grime) * 0.8);
-    n = normalize(n + (vec3f(noise3(P * 3.0), noise3(P * 3.0 + 9.0), noise3(P * 3.0 + 19.0)) - 0.5) * 0.3 * detail);
+    if (detail > 0.0) { n = normalize(n + (vec3f(noise3(P * 3.0), noise3(P * 3.0 + 9.0), noise3(P * 3.0 + 19.0)) - 0.5) * 0.3 * detail); }
     metal = 0.85;
     rough = 0.40 + 0.22 * fine;
   } else if (m == 15) { c = vec3f(0.40, 0.27, 0.155) * (0.6 + 0.8 * noise3(P * 2.0)); metal = 0.9; rough = 0.36; }
@@ -222,8 +229,8 @@ const THIRD = array<vec3f, 10>(vec3f(0.5), vec3f(0.51, 0.51, 0.46), vec3f(0.52, 
   } else if (m == 22) {
     // rough chitin
     let r = noise3(vec3f(P.x * 1.2, P.y * 4.0, P.z * 4.0));
-    let z = fbm(P * 0.4 + sd * 7.0, 3);
-    n = normalize(n + (vec3f(noise3(P * 2.6), noise3(P * 2.6 + 9.0), noise3(P * 2.6 + 19.0)) - 0.5) * 0.75 * detail * clamp(1.6 - px * 2.6, 0.0, 1.0));
+    let z = layers(P * 0.4 + sd * 7.0, 3);
+    if (detail > 0.0) { n = normalize(n + (vec3f(noise3(P * 2.6), noise3(P * 2.6 + 9.0), noise3(P * 2.6 + 19.0)) - 0.5) * 0.75 * detail * clamp(1.6 - px * 2.6, 0.0, 1.0)); }
     c = mix(vec3f(0.022, 0.016, 0.026), base * 0.75, smoothstep(0.35, 0.8, z)) * (0.55 + 0.8 * r) * (0.7 + 0.6 * fract(sd * 9.0));
     c += SECOND[finish] * pow(1.0 - ndv, 3.0) * 0.35;
     c = mix(c, vec3f(0.36, 0.27, 0.27), smoothstep(0.35, 1.0, wear) * (0.25 + 0.5 * fine));
@@ -233,19 +240,20 @@ const THIRD = array<vec3f, 10>(vec3f(0.5), vec3f(0.51, 0.51, 0.46), vec3f(0.52, 
   } else if (m == 23) {
     // molten core under a cooling crust
     let t = F.eye.w;
-    let z = fbm(P * 0.32 + vec3f(t * 0.05, 0.0, -t * 0.04), 4);
-    let v = 1.0 - abs(2.0 * fbm(P * 0.55 + vec3f(0.0, t * 0.06, 3.0), 4) - 1.0);
+    let z = layers(P * 0.32 + vec3f(t * 0.05, 0.0, -t * 0.04), 4);
+    let v = 1.0 - abs(2.0 * layers(P * 0.55 + vec3f(0.0, t * 0.06, 3.0), 4) - 1.0);
     let h = smoothstep(0.30, 0.72, z) * 0.55 + pow(v, 5.0) * 0.75;
     c = vec3f(0.03, 0.012, 0.008);
     emit = mix(G * G * 0.3, mix(G * 1.5, mix(G, vec3f(1.0, 0.95, 0.75), 0.30) * 2.0, smoothstep(0.6, 1.1, h)), smoothstep(0.12, 0.7, h)) * (0.9 + 0.16 * sin(t * 1.7));
     rough = 0.5;
   } else if (m == 25) {
     // living skin: thin, dark, and lit by the veins that feed it
-    let z = fbm(P * 0.3 + sd * 5.0, 3);
-    let warp = q * 0.17 + fbm(P * 0.2, 2) * 1.8;
+    let z = layers(P * 0.3 + sd * 5.0, 3);
+    let warp = q * 0.17 + layers(P * 0.2, 2) * 1.8;
     let far = clamp(px * 0.5, 0.0, 1.0);
     let v = mix(1.0 - smoothstep(0.0, 0.16, cells(warp)), 0.22, far);
-    let w = mix(1.0 - smoothstep(0.0, 0.13, cells(warp * 2.7 + 5.0)), 0.18, far);
+    var w = 0.18;
+    if (!LITE) { w = mix(1.0 - smoothstep(0.0, 0.13, cells(warp * 2.7 + 5.0)), 0.18, far); }
     let flow = 0.55 + 0.45 * sin(T * 1.6 - length(P.xz) * 0.16 + z * 5.0);
     let root = 0.22 + 0.95 * exp(-length(P.xz - vec2f(-4.0, 0.0)) * 0.052);
     c = mix(vec3f(0.030, 0.012, 0.040), min(base * 0.55, vec3f(0.09, 0.05, 0.10)), smoothstep(0.3, 0.75, z)) * (0.6 + 0.6 * fine);
@@ -255,12 +263,12 @@ const THIRD = array<vec3f, 10>(vec3f(0.5), vec3f(0.51, 0.51, 0.46), vec3f(0.52, 
     rough = 0.55;
   } else if (m == 26) {
     // the light inside: slow currents running toward the bow
-    let z = fbm(vec3f(P.x * 0.22 - T * 0.7, P.y * 0.7, P.z * 0.7) + sd * 9.0, 3);
+    let z = layers(vec3f(P.x * 0.22 - T * 0.7, P.y * 0.7, P.z * 0.7) + sd * 9.0, 3);
     c = G * 0.08;
     emit = mix(G * 0.55, mix(G, vec3f(1.0, 0.78, 0.42), 0.22) * 1.9, smoothstep(0.34, 0.72, z)) * (0.88 + 0.12 * sin(T * 1.3));
     rough = 0.3;
   } else if (m == 20) {
-    let z = fbm(P * 0.35 + vec3f(F.eye.w * 0.08, 0.0, 0.0), 4);
+    let z = layers(P * 0.35 + vec3f(F.eye.w * 0.08, 0.0, 0.0), 4);
     c = vec3f(0.17, 0.14, 0.21);
     emit = mix(vec3f(0.20, 0.45, 1.0), vec3f(1.0, 0.35, 0.75), z) * (0.10 + 0.75 * pow(1.0 - ndv, 2.0) + 0.55 * smoothstep(0.48, 0.66, z)) * 0.7;
     rough = 0.12;
@@ -315,11 +323,14 @@ const THIRD = array<vec3f, 10>(vec3f(0.5), vec3f(0.51, 0.51, 0.46), vec3f(0.52, 
   let ao = mix(1.0, open * open, 0.85);
   let shadow = smoothstep(0.12, 0.62, open);
   var col = (diff + spec) * ndl * shadow * F.sunColor.rgb * 1.9;
-  let around = textureSampleLevel(ambientTex, samp, skyUv(n), 0.0).rgb;
   let refl = reflect(-view, n);
   let soft = textureSampleLevel(ambientTex, samp, skyUv(refl), 0.0).rgb;
-  let sharp = textureSampleLevel(skyTex, samp, skyUv(refl), 0.0).rgb;
-  let env = mix(sharp, soft, clamp(rough * 1.6, 0.0, 1.0));
+  var env = soft;
+  var around = soft;
+  if (!LITE) {
+    around = textureSampleLevel(ambientTex, samp, skyUv(n), 0.0).rgb;
+    env = mix(textureSampleLevel(skyTex, samp, skyUv(refl), 0.0).rgb, soft, clamp(rough * 1.6, 0.0, 1.0));
+  }
   let below = F.atmosphere.rgb * max(-n.y, 0.0) * 0.18;
   let fe = f0 + (max(vec3f(1.0 - rough), f0) - f0) * pow(1.0 - ndv, 5.0);
   col += (diff * (around * 1.5 + mix(vec3f(0.05, 0.065, 0.11), vec3f(0.17, 0.20, 0.27), n.y * 0.5 + 0.5) + below) + fe * (env * 1.5 + vec3f(0.07, 0.085, 0.12) + below)) * ao;

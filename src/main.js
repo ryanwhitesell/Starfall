@@ -48,7 +48,7 @@ async function prepare(setup) {
   // have the ships of this match ready before it opens; an editor only shows what it puts there itself
   const range = setup.mode === 'range';
   const fleet = [...new Set([...(range || setup.backdrop ? [] : G.sim.players.flatMap((p) => p.roster || [])), ...G.sim.ships.map((s) => s.type)])].filter(FLEET_HULLS.has);
-  const hulls = Promise.all(fleet.map((id) => hullStore.want(id, 1))).then(() => { if (!setup.backdrop) fleet.forEach((id) => hullStore.want(id, 0)); });
+  const hulls = Promise.all(fleet.map((id) => hullStore.want(id, 1))).then(() => { if (!setup.backdrop && !G.renderer.quality.lite) fleet.forEach((id) => hullStore.want(id, 0)); });
   await G.renderer.setEnvironment(setup.planet && setup.planet !== 'map' ? setup.planet : setup.map.env, setup.orbit, setup.planetSeed ?? setup.seed);
   const yards = setup.mode === 'fleet' || range ? null : wantStations(setup.players);
   await yards;
@@ -148,20 +148,21 @@ function frame(now) {
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   if (loading || !G.sim) return;
-  if (real > 0) fps += (1 / real - fps) * 0.05;
+  if (real > 0) fps += (1 / real - fps) * Math.min(0.25, real * 3);
   const time = now / 1000;
   const Q = G.renderer.quality;
 
   // weak devices trade resolution for frame rate
   slowFor = fps < 42 ? slowFor + real : fps > 56 ? Math.min(0, slowFor) - real : 0;
-  if (slowFor > 3 && resolutionScale > 0.5) { resolutionScale -= 0.1; slowFor = 0; }
-  if (slowFor < -12 && resolutionScale < 1) { resolutionScale += 0.1; slowFor = 0; }
-  const scale = Math.min(Math.min(devicePixelRatio || 1, 2) * Q.scale * resolutionScale, Q.maxWidth / innerWidth);
+  if (slowFor > 1.5 && resolutionScale > 0.5) { resolutionScale = Math.max(0.5, resolutionScale - (fps < 25 ? 0.2 : 0.1)); slowFor = 0; }
+  if (slowFor < -12 && resolutionScale < 1) { resolutionScale = Math.min(1, resolutionScale + 0.1); slowFor = 0; }
+  const scale = Math.min(Math.min(devicePixelRatio || 1, 2) * Q.scale, Q.maxWidth / innerWidth) * resolutionScale;
   const bar = G.started ? Math.round($('bar').getBoundingClientRect().height) : 0;
   // Keep picking and HUD overlays in the playable area. The 3D world continues
   // underneath a translucent dock, which still owns its own pointer events.
   view.screenH = Math.max(120, innerHeight - bar);
-  view.renderH = hudLayout.alpha < 1 ? innerHeight : view.screenH;
+  // a weak device skips what an almost solid dock would hide
+  view.renderH = hudLayout.alpha < (Q.lite ? 0.85 : 1) ? innerHeight : view.screenH;
   canvas.style.height = `${view.renderH}px`;
   overlay.style.height = `${view.screenH}px`;
   view.w = Math.max(2, Math.round(innerWidth * scale));
