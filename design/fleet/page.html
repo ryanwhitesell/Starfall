@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starfall Reach Hangar</title>
+<meta name="claude:search" content="A 3D hangar for the game Starfall Reach. Browse all 43 ships of the human navy and alien fleet by sub-faction, then rotate, zoom and repaint each detailed model.">
+<style>
+:root{color-scheme:dark;--bg:#06080d;--ink:#e9ebee;--dim:#98a0ad;--line:#232a36;--acc:#ffb454}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+header{padding:28px clamp(16px,3vw,44px) 14px;display:flex;flex-wrap:wrap;gap:14px 32px;align-items:end}
+h1{margin:0;font-size:clamp(26px,3.4vw,40px);line-height:1.05;letter-spacing:-.01em;font-weight:650}
+header p{margin:8px 0 0;color:var(--dim);max-width:62ch}
+.tools{margin-left:auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.set{display:flex;flex-wrap:wrap;gap:4px}
+button,select{background:#10151e;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer;min-height:38px}
+button:hover,select:hover{border-color:#5a6678}
+button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+main{padding:0 clamp(16px,3vw,44px) 60px}
+h2{margin:30px 0 10px;font-size:19px;font-weight:620}h2 span{color:var(--dim);font-weight:400;font-size:14px;margin-left:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:10px}
+.card{padding:0;text-align:left;overflow:hidden;border-radius:6px;background:#070a11}
+.card canvas{display:block;width:100%;aspect-ratio:8/5;transition:transform .35s}
+.card:hover canvas{transform:scale(1.05)}
+.card span{display:flex;justify-content:space-between;align-items:baseline;padding:9px 12px 11px;position:relative;background:#0c1119}
+.card b{font-size:16px;font-weight:620}.card small{color:var(--dim);font-size:13px}
+#stage{position:fixed;inset:0;z-index:5;background:var(--bg)}
+#view{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#view:active{cursor:grabbing}
+.info{position:absolute;left:clamp(14px,2.4vw,36px);top:clamp(12px,2.4vw,30px);pointer-events:none;max-width:min(420px,72vw);text-shadow:0 1px 8px #000}
+.info strong{display:block;font-size:clamp(26px,3.6vw,44px);line-height:1.05;font-weight:650}
+.info p{margin:6px 0 0}#role,#count{color:var(--dim)}#count{font-size:13px;font-variant-numeric:tabular-nums}
+#close{position:absolute;right:clamp(12px,2.4vw,30px);top:clamp(12px,2.4vw,30px)}
+.dock{position:absolute;left:0;right:0;bottom:0;padding:14px;display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center}
+.dock button,.dock select,#close{background:#0b0f17e6}
+@media(max-width:640px){.tools{margin-left:0}.dock{gap:6px;padding:8px}.dock button,.dock select{padding:6px 9px;font-size:13px}#text{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.card canvas{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Starfall Reach hangar</h1>
+  <p id="note">All 43 ships. Open one to turn it in 3D. Ships are sized to fit the frame, not to scale with each other.</p></div>
+  <div class="tools"><div class="set" id="filters"></div>
+  <select id="paint" aria-label="Paint"><option value="battle">Battle finish</option><option value="faction">Sub-faction colours</option></select></div>
+</header>
+<main id="list"></main>
+<div id="stage" hidden role="dialog" aria-label="Ship viewer">
+  <canvas id="view" aria-label="3D ship. Drag to rotate, scroll to zoom, right-drag to move."></canvas>
+  <div class="info"><strong id="name"></strong><p id="role"></p><p id="text"></p><p id="count"></p></div>
+  <button id="close">Close</button>
+  <div class="dock"><div class="set"><button id="prev">Previous</button><button id="next">Next</button></div><div class="set" id="views"></div>
+  <div class="set"><button id="spin" aria-pressed="true">Spin</button><button id="engines" aria-pressed="true">Engines</button><select id="paint2" aria-label="Paint"><option value="battle">Battle finish</option><option value="faction">Sub-faction colours</option></select></div></div>
+</div>
+<script>
+/*CODE*/
+</script>
+</body>
+</html>

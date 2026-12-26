@@ -69,18 +69,19 @@ function openShipPicker(select,trigger,title,sync) {
     popup.setAttribute('aria-activedescendant',entry.id);
     if (scroll) entry.scrollIntoView({block:'nearest'});
     cancelAnimationFrame(pending);
-    if (weapon || i === select.selectedIndex) return clear();
+    if ((weapon && !shipSpec.design.blueprint) || i === select.selectedIndex) return clear();
     pending = requestAnimationFrame(() => {
       const value = select.options[i].value;
-      const spec = {...shipSpec,design:{...shipSpec.design}};
-      if (key.startsWith('d.')) spec.design[key.slice(2)] = value;
+      const spec = {...shipSpec,design:{...shipSpec.design},guns:[...shipSpec.guns]};
+      if(weapon)changePart(spec,Number(key.slice(2)),value,true);
+      else if (key.startsWith('d.')) spec.design[key.slice(2)] = value;
       else spec[key] = value;
       const ship = makeShip(spec,weapons);
       const faction = DATA.factions[ship.faction];
       const color = PLAYER_COLORS[faction.color];
       const mesh = 's_hover';
       addShipMesh(mesh,customModel(ship.design,ship.radius),ship.radius);
-      G.shipHover = {mesh,hull:PAINTS[ship.design.paint][1] || faction.hull,
+      G.shipHover = {mesh,design:ship.design,finish:ship.design.finish,hull:PAINTS[ship.design.paint][1] || (ship.design.blueprint?null:faction.hull),
         accent:color.accent,engine:color.engine,mark:color.engine,css:color.css};
     });
   }
@@ -99,6 +100,14 @@ function openShipPicker(select,trigger,title,sync) {
     item.setAttribute('role','option');
     item.setAttribute('aria-selected',String(option.selected));
     item.textContent = option.textContent;
+    if(key==='d.drive'){
+      const tile=document.createElement('canvas');
+      tile.width=520;tile.height=280;
+      tile.style.cssText='width:78px;vertical-align:middle;margin-right:8px';
+      item.prepend(tile);
+      const d=stockDesign(option.value==='stock'?shipSpec.design.blueprint:option.value);
+      previewShip(tile,{color:0,faction:yardBase(d.blueprint).faction},null,{design:d,thumb:true});
+    }
     if (key === 'd.paint') {
       const rgb = PAINTS[option.value][1] || DATA.factions[shipSpec.faction].hull;
       item.style.setProperty('--swatch','rgb('+rgb.map(c=>Math.round(Math.sqrt(c)*255)).join(',')+')');
@@ -106,7 +115,8 @@ function openShipPicker(select,trigger,title,sync) {
     }
     if (weapon) {
       const spec = {...shipSpec,guns:[...shipSpec.guns]};
-      spec.guns[Number(key.slice(2))] = option.value;
+      if(spec.design.blueprint)changePart(spec,Number(key.slice(2)),option.value,true);
+      else spec.guns[Number(key.slice(2))] = option.value;
       const {cost} = makeShip(spec,weapons);
       const price = document.createElement('small');
       price.textContent = 'Ship cost · '+cost.alloy+' Alloy · '+cost.flux+' Flux';
@@ -123,7 +133,7 @@ function openShipPicker(select,trigger,title,sync) {
   const above = box.top > innerHeight-box.bottom && innerHeight-box.bottom < 240;
   popup.style[above?'bottom':'top'] = (above ? innerHeight-box.top : box.bottom)+3+'px';
   popup.style.maxHeight = Math.min(300,(above?box.top:innerHeight-box.bottom)-12)+'px';
-  popup.style.width = Math.min(innerWidth-16,Math.max(box.width,weapon?280:190))+'px';
+  popup.style.width = Math.min(innerWidth-16,Math.max(box.width,weapon?390:key==='d.drive'?300:190))+'px';
   popup.style.left = Math.min(box.left,innerWidth-parseFloat(popup.style.width)-8)+'px';
   document.body.append(popup);
   popup.focus({preventScroll:true});

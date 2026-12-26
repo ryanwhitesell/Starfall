@@ -8,9 +8,9 @@ const HDR = 'rgba16float';
 
 // what each quality level costs
 const QUALITY = {
-  low: { level: 0, scale: 0.75, maxWidth: 1280, samples: 1, bloom: 4, sky: 1024, planet: 1024, sprites: 16000, particles: 0.35, shields: 80, lodPx: 26, rocks: 0.35 },
-  medium: { level: 1, scale: 0.9, maxWidth: 1920, samples: 1, bloom: 5, sky: 2048, planet: 1536, sprites: 36000, particles: 0.65, shields: 200, lodPx: 18, rocks: 0.65 },
-  high: { level: 2, scale: 1.0, maxWidth: 2560, samples: 4, bloom: 6, sky: 4096, planet: 2048, sprites: MAX_SPRITES, particles: 1.0, shields: MAX_SHIELDS, lodPx: 13, rocks: 1.0 },
+  low: { level: 0, scale: 0.75, maxWidth: 1280, samples: 1, bloom: 4, sky: 1024, planet: 1024, sprites: 16000, particles: 0.35, shields: 80, lodPx: 26, hullPx: 120, rocks: 0.35 },
+  medium: { level: 1, scale: 0.9, maxWidth: 1920, samples: 1, bloom: 5, sky: 2048, planet: 1536, sprites: 36000, particles: 0.65, shields: 200, lodPx: 18, hullPx: 150, rocks: 0.65 },
+  high: { level: 2, scale: 1.0, maxWidth: 2560, samples: 4, bloom: 6, sky: 4096, planet: 2048, sprites: MAX_SPRITES, particles: 1.0, shields: MAX_SHIELDS, lodPx: 13, hullPx: 1e9, rocks: 1.0 },
 };
 
 // backdrop of each environment
@@ -210,6 +210,20 @@ async function createRenderer(canvas, qualityName) {
       attrs(INST_FLOATS, 'instance', [[3, 0, 4], [4, 4, 4], [5, 8, 4], [6, 12, 4], [7, 16, 4], [8, 20, 4]]),
     ],
   });
+  // the fleet hulls: smaller vertices, their own shading, and a scale and stripes for each mesh
+  const hullLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: stages, buffer: {} }] });
+  const fleetModule = module(WGSL_FLEET);
+  const fleetPipe = device.createRenderPipeline({
+    layout: device.createPipelineLayout({ bindGroupLayouts: [meshLayout, hullLayout] }),
+    vertex: { module: fleetModule, entryPoint: 'vs', buffers: [
+      { arrayStride: HULL_VERTEX, stepMode: 'vertex', attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'snorm8x4' }, { shaderLocation: 2, offset: 16, format: 'uint8x4' }] },
+      attrs(INST_FLOATS, 'instance', [[3, 0, 4], [4, 4, 4], [5, 8, 4], [6, 12, 4], [7, 16, 4], [8, 20, 4]]),
+    ] },
+    fragment: { module: fleetModule, entryPoint: 'fs', targets: [{ format: HDR }] },
+    primitive: { topology: 'triangle-list' },
+    depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' },
+    multisample: { count: SAMPLES },
+  });
   const spritePipe = pipeline(WGSL_SPRITE, plainLayout, { buffers: [attrs(SPRITE_FLOATS, 'instance', [[0, 0, 4], [1, 4, 4], [2, 8, 4]])], depthWrite: false, blend: additive });
   const shieldPipe = pipeline(WGSL_SHIELD, plainLayout, {
     buffers: [attrs(3, 'vertex', [[0, 0, 3]]), attrs(SHIELD_FLOATS, 'instance', [[1, 0, 4], [2, 4, 4], [3, 8, 4]])],
@@ -276,6 +290,23 @@ async function createRenderer(canvas, qualityName) {
     meshes.set(name, { name, buffer: vertexBuffer(data), verts: data.length / 7, data: new Float32Array(16 * INST_FLOATS), count: 0, tips: tipsOf(data), ...extra });
   }
 
+  const hullBuffer = (verts) => vertexBuffer(verts);
+  function hullBind({ scale, tone, stripes }) {
+    const data = new Float32Array(72);
+    data.set([...scale, Math.min(8, stripes.length), tone, 0, 0, 0]);
+    stripes.slice(0, 8).forEach(([x, z0, z1, slope, w], i) => { data.set([x, z0, z1, slope], 8 + i * 4); data[40 + i * 4] = w; });
+    const uniform = buffer(data.byteLength, GPUBufferUsage.UNIFORM);
+    device.queue.writeBuffer(uniform, 0, data);
+    return { uniform, group: device.createBindGroup({ layout: hullLayout, entries: [{ binding: 0, resource: { buffer: uniform } }] }) };
+  }
+  // the triangles belong to the hull store; only the uniform and any refitted engines are this mesh's own
+  function addHull(name, info) {
+    meshes.get(name)?.buffer.destroy();
+    const { uniform, group } = hullBind(info);
+    const destroy = () => { uniform.destroy(); if (info.lod === 0) for (const e of info.extra) e.buffer.destroy(); };
+    meshes.set(name, { ...info, name, hull: true, group, buffer: { destroy }, data: new Float32Array(16 * INST_FLOATS), count: 0 });
+  }
+
   const scope = await device.popErrorScope();
   if (scope) throw new Error(scope.message);
 
@@ -286,6 +317,52 @@ async function createRenderer(canvas, qualityName) {
     pass.draw(3);
     pass.end();
   };
+
+  // A still picture of one hull for the menus, seen along a fixed slanting view with no perspective.
+  let studio;
+  function portrait(info, look, extent, w, h) {
+    if (!studio) {
+      const picture = document.createElement('canvas'), context = picture.getContext('webgpu');
+      context.configure({ device, format, alphaMode: 'opaque' });
+      const uniform = buffer(FRAME_FLOATS * 4, GPUBufferUsage.UNIFORM), instance = buffer(INST_FLOATS * 4, GPUBufferUsage.VERTEX);
+      studio = { picture, context, uniform, instance, w: 0, h: 0,
+        mesh: device.createBindGroup({ layout: meshLayout, entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: view(textures.sky) }, { binding: 2, resource: sampler }, { binding: 3, resource: view(textures.ambient) }] }) };
+    }
+    const S = studio;
+    if (S.w !== w || S.h !== h) {
+      for (const t of S.made || []) t.destroy();
+      S.w = S.picture.width = w; S.h = S.picture.height = h;
+      const RT = GPUTextureUsage.RENDER_ATTACHMENT, make = (fmt, usage, sampleCount) => device.createTexture({ size: [w, h], format: fmt, usage, sampleCount });
+      S.made = [make(HDR, RT | GPUTextureUsage.TEXTURE_BINDING, 1), make('depth24plus', RT, SAMPLES)];
+      if (SAMPLES > 1) S.made.push(make(HDR, RT, SAMPLES));
+      S.final = device.createBindGroup({ layout: finalPipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: S.uniform } }, { binding: 1, resource: view(S.made[0]) }, { binding: 2, resource: clampSampler }, { binding: 3, resource: view(S.made[0]) }] });
+    }
+    // the same projection the socket labels use: u = .94x + .34z, v = -.22x - .76y + .61z
+    const X = extent * 260, Y = extent * 140, R = 1 / (extent * 1200), f = new Float32Array(FRAME_FLOATS);
+    f.set([0.94 / X, 0.22 / Y, 0.26 * R, 0, 0, 0.76 / Y, -0.65 * R, 0, 0.34 / X, -0.61 / Y, -0.71 * R, 0, 0, 0, 0.5, 1]);
+    f.set([-0.26e5, 0.65e5, 0.71e5, 3], 16);
+    writeEnvironment(f, { ...env, sun: [0.42, 0.72, 0.5], sunColor: [2.1, 1.95, 1.8] });
+    device.queue.writeBuffer(S.uniform, 0, f);
+    device.queue.writeBuffer(S.instance, 0, new Float32Array([1, 0, 0, 0, 0, 1, 0, look.finish, 0, 0, 1, 0, 0, 0, 0, 1, ...look.hull, 0, ...look.accent, 0.7]));
+    const { uniform, group } = hullBind(info), enc = device.createCommandEncoder(), scene = view(S.made[0]), clearValue = { r: 0.006, g: 0.011, b: 0.022, a: 1 };
+    const pass = enc.beginRenderPass({
+      colorAttachments: [SAMPLES > 1 ? { view: view(S.made[2]), resolveTarget: scene, loadOp: 'clear', storeOp: 'discard', clearValue } : { view: scene, loadOp: 'clear', storeOp: 'store', clearValue }],
+      depthStencilAttachment: { view: view(S.made[1]), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' },
+    });
+    pass.setPipeline(fleetPipe);
+    pass.setBindGroup(0, S.mesh);
+    pass.setBindGroup(1, group);
+    for (const p of info.parts()) {
+      pass.setVertexBuffer(0, p.buffer);
+      pass.setVertexBuffer(1, S.instance);
+      pass.draw(p.verts, 1);
+    }
+    pass.end();
+    full(enc, S.context.getCurrentTexture().createView(), finalPipe, S.final);
+    device.queue.submit([enc.finish()]);
+    uniform.destroy();
+    return S.picture;
+  }
 
   const stats = { triangles: 0, instances: 0 };
   function draw(counts) {
@@ -298,7 +375,8 @@ async function createRenderer(canvas, qualityName) {
       m.draw = Math.min(m.count, MAX_INSTANCES - offset);
       if (m.draw) device.queue.writeBuffer(instanceBuffer, offset * INST_FLOATS * 4, m.data, 0, m.draw * INST_FLOATS);
       offset += m.draw;
-      stats.triangles += (m.draw * m.verts) / 3;
+      if (m.hull) m.now = m.draw ? m.parts() : [];
+      stats.triangles += (m.draw * (m.hull ? m.now.reduce((a, p) => a + p.verts, 0) : m.verts)) / 3;
     }
     stats.instances = offset;
     const sprites = Math.min(counts.sprites, Q.sprites), shields = Math.min(counts.shields, Q.shields);
@@ -318,10 +396,17 @@ async function createRenderer(canvas, qualityName) {
     pass.setPipeline(meshPipe);
     pass.setBindGroup(0, meshBind);
     for (const m of meshes.values()) {
-      if (!m.draw) continue;
+      if (!m.draw || m.hull) continue;
       pass.setVertexBuffer(0, m.buffer);
       pass.setVertexBuffer(1, instanceBuffer, m.offset * INST_FLOATS * 4);
       pass.draw(m.verts, m.draw);
+    }
+    pass.setPipeline(fleetPipe);
+    for (const m of meshes.values()) {
+      if (!m.draw || !m.hull) continue;
+      pass.setBindGroup(1, m.group);
+      pass.setVertexBuffer(1, instanceBuffer, m.offset * INST_FLOATS * 4);
+      for (const p of m.now) { pass.setVertexBuffer(0, p.buffer); pass.draw(p.verts, m.draw); }
     }
     pass.setBindGroup(0, plainBind);
     if (shields) {
@@ -343,5 +428,5 @@ async function createRenderer(canvas, qualityName) {
     device.queue.submit([enc.finish()]);
   }
 
-  return { device, errors, meshes, addMesh, frameData, spriteData, shieldData, resize, draw, setEnvironment, previewPlanet, quality: Q, stats };
+  return { device, errors, meshes, addMesh, addHull, hullBuffer, portrait, frameData, spriteData, shieldData, resize, draw, setEnvironment, previewPlanet, quality: Q, stats };
 }

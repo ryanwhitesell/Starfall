@@ -19,6 +19,63 @@ const server=require('../server.cjs').createServer();
       return p;
     };
     const a=await page(url);
+    if(process.argv.includes('yard')){
+      const assert=require('node:assert/strict');
+      await a.click('[data-go=editors]');
+      await a.click('[data-go=conceptHangar]');
+      assert.equal(await a.locator('[data-hull]').count(),84);
+      await a.click('[data-hull=H29]');
+      await a.waitForFunction(()=>game.G.preview && game.sim?.ships.length);
+      await a.click('#socketOverlay button:first-of-type');
+      await a.waitForSelector('#shipChoices');
+      await a.keyboard.press('Escape');
+      const choose=async(k,id)=>a.locator('[data-key="'+k+'"]').evaluate((el,v)=>{
+        el.value=v;
+        if(el.value!==v)throw Error('No option '+v);
+        el.dispatchEvent(new Event('input',{bubbles:true}));
+      },id);
+      const meshCount=await a.evaluate(()=>game.G.renderer.meshes.size);
+      for(const drive of ['H39','H46','H39','H46']){
+        await choose('d.drive',drive);
+        await a.waitForFunction(id=>game.G.renderer.meshes.get('s_view')?.motion?.family===id,drive);
+        await a.waitForFunction(id=>game.G.renderer.meshes.get(id==='H39'?'yardVector':'yardRotor')?.count>0,drive);
+        assert.equal(await a.evaluate(()=>game.G.renderer.meshes.size),meshCount);
+      }
+      await choose('d.drive','H38');
+      await choose('g.0','swarm');
+      await a.click('#save');
+      await a.click('[data-load]');
+      await a.click('summary:text-is("Export / import as text")');
+      await a.click('#exportBtn');
+      const {ship}=JSON.parse(await a.inputValue('#shareText'));
+      assert.equal(ship.design.drive,'H38');
+      assert.equal(ship.weapons[0].weapon,'swarm');
+      await a.click('[data-picker="d.drive"]');
+      await a.locator('#shipChoices [data-value=H47]').hover();
+      await a.waitForFunction(()=>!!game.G.shipHover);
+      await a.keyboard.press('Escape');
+      await a.waitForFunction(()=>!game.G.shipHover);
+      await a.click('#exportBtn');
+      assert.equal(JSON.parse(await a.inputValue('#shareText')).ship.design.drive,'H38');
+      await a.click('[data-lock-slider="d.spacing"]');
+      await a.click('#random');
+      assert.equal(await a.inputValue('[data-key="d.spacing"]'),'1');
+      await a.click('#undoRandom');
+      await a.waitForFunction(()=>game.sim?.ships.some(s=>s.type==='s_view'));
+      await a.screenshot({path:'review/builder.png'});
+      assert.deepEqual(await a.evaluate(()=>game.errors),[]);
+      const result=await a.evaluate(async saved=>{
+        const s={...saved,model:'s_yard'};
+        const players=[{faction:'human',sub:'line',control:'human',fleet:{s_yard:1},team:0,color:0},
+          {faction:'alien',sub:'silent',control:'ai',fleet:{orchid:1},team:1,color:1}];
+        await game.start({mode:'fleet',map:game.data.maps.duel,cap:300,fleetSize:300,seed:324,custom:{ships:{s_yard:s},weapons:{}},players});
+        const unit=game.sim.ships.find(s=>s.type==='s_yard');
+        return [unit?.guns[0].w.name,unit?.def.design.drive,game.G.renderer.meshes.has('s_yard:mid'),game.errors];
+      },ship);
+      assert.deepEqual(result,['Swarm launcher','H38',true,[]]);
+      console.log('H29 assembly, weapon, storage, hover, locks and solo launch OK');
+      return;
+    }
     if(process.argv.includes('fleets')){
       await a.click('[data-go=fleet]');
       for (const [i,faction] of ['human','alien'].entries()){
@@ -28,6 +85,7 @@ const server=require('../server.cjs').createServer();
       }
       await a.click('#go');
       await a.waitForFunction(()=>game.G.started && game.sim.time>4);
+      await a.screenshot({path:'review/match.png'});
       const result=await a.evaluate(()=>[game.sim.players.map(p=>p.faction),game.errors]);
       console.log(result);
       if(result[0].join()!=='human,alien'||result[1].length) throw Error('Fleet render failed');

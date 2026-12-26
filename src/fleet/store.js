@@ -1,0 +1,135 @@
+// ============================================================================
+// The fleet hulls in use: built once each in the background, shared by every ship that wears them.
+// ============================================================================
+const FLEET_HULLS = fleetHulls();
+const HULL_HALF = 52;   // half length of an authored hull, which spans one ship radius
+
+// what the older builder draws, in terms of the fleet's materials: human, then alien
+const OLD_PAINT = [[0, 6, 5, 3, 4, 2, 2, 7, 1, 5, 6], [11, 12, 10, 21, 10, 2, 2, 12, 21, 10, 14]];
+
+// A hull for the ship builder, the tests and the size checks, which all read plain triangles.
+const plainHulls = new Map();
+function hullModel(d, radius) {
+  const unit = CONCEPTS[d.blueprint].ship, scale = yardScale(d, radius), drive = d.drive && d.drive !== 'stock' ? d.drive : null;
+  const old = [0, 1, 3, 7, 4, 2, 1, 7, 10, 3, 2, 0, 1, 4, 3, 1, 2, 2, 2, 10, 4, 3, 3, 2];
+  const plain = (lod) => {
+    const key = `${unit}/${lod}`;
+    let p = plainHulls.get(key);
+    if (!p) {
+      const s = FLEET_HULLS.shape(unit, lod, false), n = s.data.length / FLEET_HULLS.STEP, data = new Float32Array(n * 7);
+      for (let i = 0; i < n; i++) { for (let k = 0; k < 6; k++) data[i * 7 + k] = s.data[i * FLEET_HULLS.STEP + k]; data[i * 7 + 6] = old[s.data[i * FLEET_HULLS.STEP + 6]] ?? 0; }
+      plainHulls.set(key, (p = { data, engines: s.plumes.map(({ p: o, d: v, r }) => { const l = Math.hypot(v[0], v[2]) || 1; return [...o, r, v[0] / l, v[2] / l]; }).sort((a, b) => b[3] - a[3]) }));
+    }
+    return p;
+  };
+  const make = (lod) => (m) => {
+    const p = plain(m.detail ? lod : 2), [sx, sy, sz] = scale, k = Math.min(sy, sz);
+    for (let i = 0; i < p.data.length; i += 7) {
+      const nx = p.data[i + 3] / sx, ny = p.data[i + 4] / sy, nz = p.data[i + 5] / sz, l = Math.hypot(nx, ny, nz) || 1;
+      m.out.push(p.data[i] * sx, p.data[i + 1] * sy, p.data[i + 2] * sz, nx / l, ny / l, nz / l, p.data[i + 6]);
+    }
+    if (drive) yardModel({ ...d, bare: true }, radius)(m);
+    else for (const [x, y, z, r, u, v] of p.engines) { const l = Math.hypot(u * sx, v * sz) || 1; m.engines.push([x * sx, y * sy, z * sz, r * k, u * sx / l, v * sz / l]); }
+  };
+  const fn = make(1);
+  fn.medium = make(1);
+  fn.hull = { unit, d, scale, drive, radius };
+  return fn;
+}
+
+// ---- building
+const hullStore = (() => {
+  const ready = new Map(), wanted = new Map(), workers = [];
+  let next = 0, renderer = null;
+  const key = (unit, lod) => `${unit}/${lod}`;
+  function accept(unit, lod, h) {
+    const buffers = (v) => ({ buffer: renderer.hullBuffer(v), verts: v.byteLength / HULL_VERTEX });
+    const entry = { ...h, ...buffers(h.verts), pieces: Object.fromEntries(Object.entries(h.pieces).map(([n, p]) => [n, { ...p, ...buffers(p.verts) }])) };
+    ready.set(key(unit, lod), entry);
+    wanted.get(key(unit, lod))?.done();
+    wanted.delete(key(unit, lod));
+    return entry;
+  }
+  function start(r) {
+    renderer = r;
+    const code = `${[fleetKit, humanFleet, alienFleet, fleetHulls].join('\n')}
+      const HULL_VERTEX = ${HULL_VERTEX}, H = fleetHulls();
+      onmessage = ({ data: [unit, lod] }) => { const hull = H.hull(unit, lod); postMessage({ unit, lod, hull }, [hull.verts, ...Object.values(hull.pieces).map((p) => p.verts)]); };`;
+    try {
+      const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+      for (let i = 0; i < Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)); i++) {
+        const w = new Worker(url);
+        w.onmessage = ({ data }) => accept(data.unit, data.lod, data.hull);
+        // a page that may not start workers builds its hulls between frames instead
+        w.onerror = () => { workers.length = 0; for (const k of [...wanted.keys()]) later(k); };
+        workers.push(w);
+      }
+    } catch { workers.length = 0; }
+  }
+  const later = (k) => setTimeout(() => { if (!ready.has(k) && wanted.has(k)) { const [unit, lod] = k.split('/'); accept(unit, +lod, FLEET_HULLS.hull(unit, +lod)); } }, 0);
+  function want(unit, lod) {
+    const k = key(unit, lod);
+    if (ready.has(k)) return Promise.resolve();
+    let w = wanted.get(k);
+    if (!w) {
+      let done;
+      const promise = new Promise((r) => { done = r; });
+      wanted.set(k, (w = { promise, done }));
+      if (workers.length) workers[next++ % workers.length].postMessage([unit, lod]); else later(k);
+    }
+    return w.promise;
+  }
+  // the best there is of a hull at this level or coarser; asks for the level itself if it is missing
+  function get(unit, lod) {
+    const h = ready.get(key(unit, lod));
+    if (h) return h;
+    if (lod === 2) return accept(unit, 2, FLEET_HULLS.hull(unit, 2));
+    want(unit, lod);
+    return (lod < 2 && ready.get(key(unit, lod + 1))) || get(unit, 2);
+  }
+  return { start, want, get, ready };
+})();
+
+// the engines of a refit as hull triangles, near and far
+function refitEngines(d) {
+  let bare = yardModel({ ...d, bare: true, length: 1, width: 1, height: 1 }, HULL_HALF);
+  if (bare.animate) bare = bare.animate();
+  const built = [true, false].map((detail) => buildModel(bare, detail, HULL_HALF)), paint = OLD_PAINT[+(d.blueprint[0] === 'A')];
+  const parts = built.map(({ data }) => {
+    const wide = new Float32Array(data.length / 7 * FLEET_HULLS.STEP);
+    for (let i = 0, o = 0; i < data.length; i += 7, o += FLEET_HULLS.STEP) { for (let c = 0; c < 6; c++) wide[o + c] = data[i + c]; wide[o + 6] = paint[data[i + 6]] ?? 0; wide[o + 7] = ((i / 21 | 0) % 97) / 97; }
+    const verts = FLEET_HULLS.pack(wide);
+    return { buffer: G.renderer.hullBuffer(verts), verts: verts.byteLength / HULL_VERTEX };
+  });
+  return Object.assign(parts, { engines: built[0].engines, motion: bare.motion });
+}
+
+// what to draw with one of a ship's three meshes: hull, gun mounts and any swapped engines
+function addHullMesh(name, fn) {
+  const r = G.renderer, { unit, d, scale, drive } = fn.hull, [sx, sy, sz] = scale, k = Math.min(sy, sz);
+  const extra = drive ? refitEngines(d) : [], engines = extra.engines, motion = extra.motion && { ...extra.motion, sx, sy, sz };
+  const h = hullStore.get(unit, 2);
+  const list = (engines || h.engines).map(([x, y, z, size, u, v]) => { const l = Math.hypot(u * sx, v * sz) || 1; return [x * sx, y * sy, z * sz, size * k, u * sx / l, v * sz / l]; });
+  const mounts = mountsOf(unit).map((m, i) => ({ ...m, index: i, p: [m.p[0] * sx, m.p[1] * sy, m.p[2] * sz], k: m.k * sx }));
+  const info = { hull: true, unit, scale, tone: unit === 'nightjar' ? 0.35 : 1, stripes: h.stripes, engines: list, motion, mounts, tips: h.tips.map(([x, y, z]) => [x * sx, y * sy, z * sz]) };
+  for (const [suffix, lod] of [['', 0], [':mid', 1], [':far', 2]]) r.addHull(name + suffix, { ...info, lod, parts: () => { const g = hullStore.get(unit, lod); return extra.length ? [g, extra[lod === 2 ? 1 : 0]] : [g]; }, extra });
+  for (const [suffix, lod] of [['', 0], [':mid', 1]]) for (const piece of MOVING[unit] || []) {
+    r.addHull(`${name}${suffix}:${piece}`, { hull: true, unit, scale, tone: 1, stripes: [], lod: 1, extra: [], parts: () => { const p = hullStore.get(unit, lod).pieces[piece]; return p ? [p] : []; } });
+  }
+  r.meshes.get(name).medium = r.meshes.get(name + ':mid');
+  meshNames.add(name);
+}
+// turrets as the hull lists them, the same at every level
+const mountLists = new Map();
+function mountsOf(unit) {
+  if (!mountLists.has(unit)) mountLists.set(unit, FLEET_HULLS.shape(unit, 2).mounts);
+  return mountLists.get(unit);
+}
+
+// one gunhouse, one barrel of each length, shared by every turret in the game
+function loadTurrets() {
+  for (const [name, verts] of Object.entries(FLEET_HULLS.turrets())) {
+    const part = [{ buffer: G.renderer.hullBuffer(verts), verts: verts.byteLength / HULL_VERTEX }];
+    G.renderer.addHull(`gun:${name}`, { scale: [1, 1, 1], tone: 1, stripes: [], parts: () => part, extra: [] });
+  }
+}

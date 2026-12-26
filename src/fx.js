@@ -44,6 +44,46 @@ function createFx(renderer) {
     }
   };
 
+  // A gun going off. caliber is the size of the turret, 0 for a gun built into the hull.
+  const tongues = [];
+  function blast(e, radius) {
+    const { x, y, z, angle, caliber, weapon: { type, visual: v } } = e, c = Math.cos(angle), s = Math.sin(angle), close = fx.focus.r < 520;
+    if (type === 'plasma' || (type === 'bomb' && !caliber) || (type === 'missile' && v.color[2] > 0.5)) {
+      // alien emitters let go of a gathered charge
+      const r = Math.min(v.width, radius * 0.06);
+      fx.particle({ x, y, z, size: r * 5, life: 0.13, color: v.color, k: 3 });
+      fx.particle({ x, y, z, size: r * 2.2, life: 0.1, color: [1, 1, 1], k: 4 });
+      if (v.width > 0.7) { ring(x, y, z, r * 0.6, r * 6, 0.32, v.color, 0.9); fx.flash(x, y, z, v.light * 1.2, v.color, 6, 0.3); }
+      if (close) for (let i = 0; i < 4 * amount; i++) { const a = angle + rand(-0.7, 0.7), p = rand(20, 60) * (0.1 + r); fx.particle({ x, y, z, vx: Math.cos(a) * p, vy: rand(-4, 4), vz: Math.sin(a) * p, size: 0.03 + r * 0.12, life: rand(0.12, 0.3), color: v.color, k: 3, kind: 1, drag: 5 }); }
+      return;
+    }
+    if (type === 'missile' && caliber < 1) {
+      // a rack: fire out of the back of the cell, and smoke left hanging
+      const r = Math.min(v.width, radius * 0.045);
+      tongues.push({ x, y, z, c: -c, s: -s, size: r * 7, wide: r * 1.5, life: 0.16, age: 0, color: [1, 0.55, 0.2], jets: false });
+      fx.flash(x, y, z, v.light, v.color, 4, 0.25);
+      if (close) for (let i = 0; i < 3 * amount; i++) fx.particle({ x, y, z, vx: -c * rand(3, 12), vy: rand(0.5, 3), vz: -s * rand(3, 12), size: r * 1.6, grow: r * 4, life: rand(0.5, 1.1), color: [0.5, 0.4, 0.33], k: 0.3, drag: 3 });
+      return;
+    }
+    // kinetic guns: a tongue of flame, gas out of both sides of the brake, then smoke
+    const heavy = v.width > 1 || caliber > 1, r = Math.min(Math.max(v.width * 1.1, caliber * 0.55), radius * (heavy ? 0.06 : 0.035)), len = heavy ? r * 15 : r * 7.5, col = heavy && !caliber ? [0.55, 0.8, 1] : [1, 0.66, 0.28];
+    tongues.push({ x, y, z, c, s, size: len, wide: r * 1.5, life: heavy ? 0.24 : 0.085 + Math.min(0.06, caliber * 0.08), age: 0, color: col, jets: true });
+    if (heavy || caliber > 0.25) fx.flash(x + c * len * 0.3, y + r, z + s * len * 0.3, heavy ? Math.min(v.light * 1.6, radius * 3) : 7 + caliber * 16, col, heavy ? 11 : 4.5, heavy ? 0.4 : 0.12);
+    if (!close) return;
+    for (let i = (heavy ? 9 : 0.5 + caliber * 2.4) * amount + Math.random(); i >= 1; i--) {
+      const p = rand(5, 20) * (0.4 + r), a = angle + rand(-0.35, 0.35);
+      fx.particle({ x: x + c * r, y, z: z + s * r, vx: Math.cos(a) * p, vy: rand(0, 2.5) * (0.4 + r), vz: Math.sin(a) * p, size: r * 1.5, grow: r * 4.2, life: rand(0.4, 0.9) * (heavy ? 1.7 : 1), color: [0.55, 0.42, 0.32], k: 0.26, drag: 4 });
+    }
+    if (heavy || caliber > 0.3) for (let i = (heavy ? 22 : 3) * amount; i > 0; i--) {
+      const p = rand(25, 90) * Math.min(1, 0.15 + r), a = angle + rand(-0.22, 0.22);
+      fx.particle({ x, y, z, vx: Math.cos(a) * p, vy: rand(-7, 7), vz: Math.sin(a) * p, size: 0.03 + r * 0.09, life: rand(0.15, 0.45), color: [1, 0.72, 0.38], k: 4, kind: 1, drag: 3 });
+    }
+    if (heavy) {
+      ring(x, y, z, r, r * 11, 0.42, col, 1);
+      if (fx.focus.r < 420) fx.shake = Math.max(fx.shake, Math.min(0.75, r * 0.5));
+    }
+  }
+
   function explode(x, y, z, r, color, carry) {
     fx.glow(x, y, z, r, color, 1);
     if (r > 1.5) fx.flash(x, y, z, r * 9, [1.0, 0.55, 0.22], 12 + r, 0.55);
@@ -96,14 +136,14 @@ function createFx(renderer) {
     scatter(x, y, z, cls, radius, carry, hull);
   }
 
-  function breakUp(e, col, carry, hull) {
+  function breakUp(e, col, carry, hull, mark) {
     const small = e.cls === 0;
     if (hulks.length >= maxHulks || !renderer.meshes.has(e.model) || (small && Math.random() > 0.45)) return false;
     const spin = small ? 9 : e.cls === 1 ? 2.2 : e.cls === 2 ? 0.7 : 0.28;
     // a first hit tears it open
     explode(e.x, e.y, e.z, small ? 0.9 : Math.min(3, e.radius * 0.22), col, carry);
     hulks.push({
-      model: e.model, x: e.x, y: e.y, z: e.z, cls: e.cls, radius: e.radius, col, hull,
+      model: e.model, x: e.x, y: e.y, z: e.z, cls: e.cls, radius: e.radius, col, hull, mark,
       vx: carry[0] * (small ? 2.4 : 0.9) + rand(-2, 2), vy: small ? rand(-7, 3) : rand(-1.2, 0.4), vz: carry[1] * (small ? 2.4 : 0.9) + rand(-2, 2),
       yaw: e.heading, pitch: 0, roll: 0, wy: rand(-0.4, 0.4) * spin, wp: rand(-0.5, 0.5) * spin, wr: (Math.random() < 0.5 ? -1 : 1) * rand(0.5, 1) * spin,
       age: 0, life: small ? rand(0.45, 1.0) : e.cls === 1 ? rand(0.8, 1.4) : e.cls === 2 ? rand(1.6, 2.2) : rand(2.8, 3.6), next: 0.15,
@@ -123,8 +163,9 @@ function createFx(renderer) {
       h.x += h.vx * dt; h.y += h.vy * dt; h.z += h.vz * dt;
       h.yaw += h.wy * dt; h.pitch += h.wp * dt; h.roll += h.wr * dt;
       // engines out, hull glowing where it is torn
-      const mesh = renderer.meshes.get(fx.focus.r < 520 ? h.model : `${h.model}:far`) || renderer.meshes.get(h.model);
-      writeInstance(mesh, h.x, h.y, h.z, h.yaw, h.pitch, h.roll, 1, h.hull, 0.58, [1.0, 0.4, 0.1], 0);
+      const whole = renderer.meshes.get(h.model), mesh = renderer.meshes.get(fx.focus.r < 520 ? h.model : `${h.model}:far`) || whole;
+      writeInstance(whole.hull && fx.focus.r < 520 ? whole.medium : mesh, h.x, h.y, h.z, h.yaw, h.pitch, h.roll, 1, h.hull, 0.58, [1.0, 0.4, 0.1], 0, 0, h.mark);
+      if (whole.hull && fx.focus.r < 520) wreckGuns(whole, h);
       const c = Math.cos(h.yaw), s = Math.sin(h.yaw);
       const along = () => {
         const a = rand(-0.9, 0.9) * h.radius, b = rand(-0.35, 0.35) * h.radius;
@@ -160,6 +201,13 @@ function createFx(renderer) {
     for (const e of events) {
       if (e.t === 'fire') {
         if (!seen(e.x, e.z)) continue;
+        if (e.caliber !== undefined) {
+          // the simulation keeps ships level: put the flash where the banked hull has its muzzle
+          const s = sim.byId.get(e.ship);
+          if (s) e.y += (s.ry ?? s.y) - s.y - ((e.z - s.z) * Math.cos(s.heading) - (e.x - s.x) * Math.sin(s.heading)) * Math.sin(s.bank || 0);
+          blast(e, s ? s.def.radius : 10);
+          continue;
+        }
         const v = e.weapon.visual, kind = e.weapon.type;
         fx.particle({ x: e.x, y: e.y, z: e.z, size: v.width * (kind === 'bullet' ? 8 : 4.5), life: 0.07, color: kind === 'bullet' ? [1, 0.8, 0.45] : v.color, k: v.glow });
         if (kind === 'missile' || kind === 'bomb') fx.flash(e.x, e.y, e.z, v.light, v.color, 4, 0.25);
@@ -192,7 +240,8 @@ function createFx(renderer) {
         const col = look(e.p).engine;
         if (!seen(e.x, e.z)) continue;
         const carry = [Math.cos(e.heading) * e.speed * 0.5, Math.sin(e.heading) * e.speed * 0.5];
-        if (!breakUp(e, col, carry, look(e.p).hull)) blowUp(e.x, e.y, e.z, e.cls, e.radius, col, carry, look(e.p).hull, 0.7);
+        const own = renderer.meshes.get(e.model)?.hull && FLEET_FINISH[sim.players[e.p]?.sub], paint = own?.[1] || look(e.p).hull;
+        if (!breakUp(e, col, carry, paint, own?.[0] || 0)) blowUp(e.x, e.y, e.z, e.cls, e.radius, col, carry, paint, 0.7);
       } else if (e.t === 'placed' || e.t === 'ready') {
         ring(e.x, -2, e.z, 2, (e.radius || 8) * 3, 0.7, [0.3, 1.0, 0.6], 0.8);
       } else if (e.t === 'captured') {
@@ -288,6 +337,23 @@ function createFx(renderer) {
     }
     rings.length = n;
 
+    n = 0;
+    for (const m of tongues) {
+      m.age += dt;
+      if (m.age >= m.life) continue;
+      tongues[n++] = m;
+      const t = m.age / m.life, k = (1 - t) * (1 - t), l = m.size * (0.55 + 0.45 * Math.sqrt(t)), w = m.wide * (0.6 + 0.8 * t);
+      const { x, y, z, c, s, color } = m;
+      fx.line(x, y, z, x + c * l, y, z + s * l, w * 1.5, color, 2.4, k);
+      fx.line(x, y, z, x + c * l * 0.55, y, z + s * l * 0.55, w * 0.75, [1, 0.95, 0.86], 5, k);
+      fx.glow(x + c * w * 0.4, y, z + s * w * 0.4, w * 3.4, color, 2.2, k);
+      if (m.jets) for (const d of [-1, 1]) {
+        const jx = c * 0.35 - s * d, jz = s * 0.35 + c * d;
+        fx.line(x, y, z, x + jx * l * 0.34, y, z + jz * l * 0.34, w * 0.8, color, 2, k * 0.8);
+      }
+    }
+    tongues.length = n;
+
     updateHulks(dt);
 
     const rock = renderer.meshes.get('debris');
@@ -334,7 +400,7 @@ function createFx(renderer) {
     for (; nl < MAX_LIGHTS; nl++) lights[LIGHT_BASE + nl * 8 + 3] = 0;
   };
 
-  fx.clear = () => { particles.length = rings.length = debris.length = flashes.length = hulks.length = 0; fx.shake = 0; };
+  fx.clear = () => { particles.length = rings.length = debris.length = flashes.length = tongues.length = hulks.length = 0; fx.shake = 0; };
   return fx;
 }
 

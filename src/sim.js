@@ -168,7 +168,7 @@ function createSim(data, setup) {
         lastHit: -99, repairing: false, shieldFlash: 0, shieldDX: 0, shieldDZ: 0,
         cloak: false, cloakTime: 0, fired: -99, spotted: -99, group: false, frenzy: 0, weak: 0, marked: 0, jamAt: 0, ramCd: 0, stood: false, life: 0, temporary: !!temporary,
         burn: 0, burnTime: 0, burnBy: -1, slow: 0, slowTime: 0, shred: 0, stun: 0, pulse: rnd() * 6,
-        guns: def.guns.map((g) => ({ w: g.w, at: g.at, cd: 0.4 + rnd(), burst: 0, gap: 0, target: 0 })),
+        guns: def.guns.map((g) => ({ w: g.w, at: g.at, reach:g.reach, muzzles:g.muzzles, hot:g.muzzles?.map(()=>({time:-99,barrel:0,aim:0})), next:0, cd: 0.4 + rnd(), burst: 0, gap: 0, target: 0 })),
       };
       if (def.produces || def.kind === 'production') ship.queue = [];
       sim.ships.push(ship);
@@ -961,9 +961,46 @@ function createSim(data, setup) {
     return w.arc >= 3.14 || Math.abs(wrapAngle(datan2(dz, dx) - s.heading)) <= w.arc;
   }
 
+  // The guns of one battery fire in turn. A turret on one flank leaves targets beyond the other
+  // flank to its fellows, and a fixed gun among turrets only shoots ahead.
+  function nextMuzzle(s,gun,target){
+    const list=gun.muzzles, c=dcos(s.heading), sn=dsin(s.heading), turrets=list.some(m=>m.reach);
+    let j=gun.next;
+    for(let n=0;n<list.length;n++){
+      const i=(gun.next+n)%list.length, m=list[i];
+      const dx=target.x-mountX(s,m.p), dz=target.z-mountZ(s,m.p), ahead=dx*c+dz*sn, out=dz*c-dx*sn, d=dlen(dx,dz)||1;
+      if(Math.abs(m.p[2])>s.def.radius*.12 && out*Math.sign(m.p[2])<-.35*d)continue;
+      if(!m.reach && turrets && ahead<.9*d)continue;
+      j=i;
+      break;
+    }
+    gun.next=(j+1)%list.length;
+    const m=list[j], hot=gun.hot[j];
+    hot.time=sim.time;
+    gun.caliber=m.reach?m.reach/7.8:0;
+    if(!m.reach)return m.p;
+    const angle=datan2(target.z-mountZ(s,m.p),target.x-mountX(s,m.p))-s.heading;
+    gun.aim=hot.aim=angle;
+    hot.barrel=(hot.barrel+1)%m.sides.length;
+    const ca=dcos(angle), sa=dsin(angle), side=m.sides[hot.barrel];
+    return [m.p[0]+m.reach*ca-side*sa,m.p[1],m.p[2]+m.reach*sa+side*ca];
+  }
+  // A turret's relaxed muzzle lies along +X. Keep the rest socket immutable.
+  function aimMuzzle(s,gun,target){
+    if(gun.muzzles)return nextMuzzle(s,gun,target);
+    if(!gun.reach)return gun.at;
+    const pivot=[gun.at[0]-gun.reach,gun.at[1],gun.at[2]];
+    const angle=datan2(target.z-mountZ(s,pivot),target.x-mountX(s,pivot))-s.heading;
+    gun.aim=angle;
+    pivot[0]+=gun.reach*dcos(angle);
+    pivot[2]+=gun.reach*dsin(angle);
+    return pivot;
+  }
   function fireShot(s, gun, target) {
     const w = gun.w;
-    const x = mountX(s, gun.at), z = mountZ(s, gun.at), y = s.y + gun.at[1];
+    const at=aimMuzzle(s,gun,target);
+    const x = mountX(s, at), z = mountZ(s, at), y = s.y + at[1];
+    gun.lastShot=sim.time;
     if (w.recoil) {
       s.x -= dcos(s.heading)*w.recoil;
       s.z -= dsin(s.heading)*w.recoil;
@@ -982,9 +1019,9 @@ function createSim(data, setup) {
       vx: dcos(angle) * w.speed, vy, vz: dsin(angle) * w.speed,
       // bombs fall where they were aimed
       life: w.type === 'bomb' ? (flat + 2) / w.speed : (w.range / w.speed) * (homing ? 2.2 : 1.25),
-      target: target.id, age: 0, dead: false, passed: null, homing,
+      target: target.id, age: 0, dead: false, passed: null, homing, bore: gun.muzzles ? s.def.radius : 0,
     });
-    if (fxLeft > 0) { fxLeft--; sim.events.push({ t: 'fire', x, y, z, angle, weapon: w }); }
+    if (fxLeft > 0) { fxLeft--; sim.events.push({ t: 'fire', x, y, z, angle, weapon: w, caliber: gun.caliber, ship: s.id }); }
   }
 
   const missiles = [];
@@ -998,7 +1035,8 @@ function createSim(data, setup) {
     }
     if (!best) return false;
     best.dead = true;
-    sim.events.push({ t: 'intercept', x: mountX(s, gun.at), y: s.y + gun.at[1], z: mountZ(s, gun.at), tx: best.x, ty: best.y, tz: best.z, weapon: gun.w });
+    const at=aimMuzzle(s,gun,best);
+    sim.events.push({ t: 'intercept', x: mountX(s, at), y: s.y + at[1], z: mountZ(s, at), tx: best.x, ty: best.y, tz: best.z, weapon: gun.w });
     gun.cd = 0.5;
     return true;
   }
@@ -1008,7 +1046,7 @@ function createSim(data, setup) {
 
   function fireBeam(s, gun, t) {
     s.fired = sim.time;
-    sim.beams.push({ k: strength(s), w: gun.w, ship: s.id, p: s.p, side: s.side, target: t.id, at: gun.at, time: 0, tick: 0 });
+    sim.beams.push({ k: strength(s), w: gun.w, ship: s.id, p: s.p, side: s.side, target: t.id, at: aimMuzzle(s,gun,t), time: 0, tick: 0 });
   }
 
   function weapons(s) {

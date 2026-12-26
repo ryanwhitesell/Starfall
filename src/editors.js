@@ -100,7 +100,12 @@ const cleanSystems = (list) => Object.keys(SYSTEMS).filter((k) => Array.isArray(
 const ROLE_NAMES = { interceptor: 'Fighter', bomber: 'Bomber', gunship: 'Corvette', frigate: 'Frigate', capital: 'Capital ship' };
 
 function cleanDesign(d) {
+  const blueprint=typeof d?.blueprint==='string' && Object.hasOwn(CONCEPTS,d.blueprint)?d.blueprint:null;
   return {
+    ...(blueprint?{version:2,blueprint,drive:DRIVES.includes(d.drive)?d.drive:'stock',
+      finish:oneOf(d.finish,['auto',...(blueprint[0]==='H'?['line','militia','engineers','ops']:['vassal','artisans','zealot','silent'])]),
+      mirror:!!d.mirror,spacing:num(d.spacing,.7,1.3,1),engineScale:num(d.engineScale,.75,1.25,1),vector:num(d.vector,-20,20,0),
+      parts:Array.isArray(d.parts)?d.parts.slice(0,8).map(k=>typeof k==='string'?k:'empty'):[]}:{}),
     hull: oneOf(d?.hull, HULLS), wings: oneOf(d?.wings, WINGS), prow: oneOf(d?.prow, PROWS), fins: oneOf(d?.fins, FINS), paint: oneOf(d?.paint, Object.keys(PAINTS)),
     wings2: oneOf(d?.wings2, WINGS2), tower: oneOf(d?.tower, TOWERS), engineLayout: oneOf(d?.engineLayout, LAYOUTS),
     engines: Math.round(num(d?.engines, 1, 8, 2)), pods: Math.round(num(d?.pods, 0, 2, 0)),
@@ -131,6 +136,7 @@ function engineSpots(layout, n) {
 // geometry is drawn about 2 units in radius and scaled to the ship class
 function customModel(design, radius = 2) {
   const d = cleanDesign(design);
+  if(d.blueprint)return yardModel(d,radius);
   return (m) => {
     const L = d.length, W = d.width, H = d.height;
     // the whole ship: a thicker or thinner nose and tail, then stretched to its dimensions
@@ -198,10 +204,11 @@ function dimensions(design, radius) {
 
 // turn a design into the stats the simulation uses; better stats and guns cost more
 function makeShip(spec, weapons) {
-  const faction = Object.hasOwn(DATA.factions, spec.faction) ? spec.faction : 'concord';
-  const role = oneOf(spec.role, Object.keys(ROLE_NAMES));
+  const design=cleanDesign(spec.design), yard=design.blueprint && yardBase(design.blueprint);
+  const faction = yard?.faction || (Object.hasOwn(DATA.factions, spec.faction) ? spec.faction : 'concord');
+  const role = yard?.role || oneOf(spec.role, Object.keys(ROLE_NAMES));
   const roleIndex = Object.keys(ROLE_NAMES).indexOf(role);
-  const base = DATA.ships[DATA.factions[faction].units[roleIndex]];
+  const base = yard || DATA.ships[DATA.factions[faction].units[roleIndex]];
   const tune = Object.fromEntries(['armor', 'shield', 'speed', 'agility', 'sensors'].map((k) => [k, num(spec.tune?.[k], 0.7, 1.4, 1)]));
   const systems = cleanSystems(spec.systems);
   const hardpoints = Math.round(num(spec.hardpoints, 0, 2, 0));
@@ -209,10 +216,14 @@ function makeShip(spec, weapons) {
   // extra hardpoints sit out on the wings
   const mounts = [...base.weapons];
   for (let i = 0; i < hardpoints; i++) mounts.push({ weapon: base.weapons[0].weapon, at: [0.25 * base.radius, 0.1, (i ? -0.5 : 0.5) * base.radius] });
-  const size = cleanDesign(spec.design).size;
+  const size = design.size;
   const rounded = (v) => Math.round(v * 1000) / 1000;
   const tough = rounded(size ** 1.2), quick = rounded(size ** -0.25), dear = rounded(size ** 1.1);
-  const guns = mounts.map((m, i) => ({ weapon: Object.hasOwn(known, spec.guns?.[i]) ? spec.guns[i] : m.weapon, at: m.at.map((v) => v * size) }));
+  if(yard)design.parts=mounts.map((m,i)=>{
+    const id=spec.guns?.[i]??design.parts[i];
+    return partConflict(base,i,id)?(base.weapons[i]?.weapon||'empty'):id;
+  });
+  const guns = yard ? design.parts.map((weapon,i)=>mountData(design,i,weapon,Math.round(base.radius*size*100)/100)).filter(g=>g.weapon!=='empty') : mounts.map((m, i) => ({ weapon: Object.hasOwn(known, spec.guns?.[i]) ? spec.guns[i] : m.weapon, at: m.at.map((v) => v * size) }));
   // faction guns are stored without their faction suffix
   const points = guns.reduce((a, g) => a + weaponPoints(known[g.weapon] || DATA.weapons[`${g.weapon}_${faction}`]), 0);
   const standard = base.weapons.reduce((a, g) => a + weaponPoints(DATA.weapons[g.weapon] || DATA.weapons[`${g.weapon}_${faction}`]), 0);
@@ -226,7 +237,7 @@ function makeShip(spec, weapons) {
     hull: Math.round(base.hull * tune.armor * tough), armor: Math.round(base.armor * tune.armor), shield: Math.round(base.shield * tune.shield * tough),
     speed: Math.round(base.speed * tune.speed * quick * 10) / 10, turn: base.turn * tune.speed * tune.agility * quick, accel: base.accel * tune.speed * tune.agility * quick,
     sight: Math.round(base.sight * tune.sensors), systems, hardpoints,
-    cost, buildTime: Math.round(base.buildTime * k), weapons: guns, design: cleanDesign(spec.design), tune, power: k,
+    cost, buildTime: Math.round(base.buildTime * k), weapons: guns, design, tune, power: k,
   };
 }
 
@@ -236,7 +247,7 @@ function cleanCustom(custom) {
   for (const [id, w] of Object.entries(custom?.weapons || {}).slice(0, 40)) if (safeId(id, 'w')) out.weapons[id] = cleanWeapon(w);
   for (const [id, s] of Object.entries(custom?.ships || {}).slice(0, 24)) {
     if (!safeId(id, 's')) continue;
-    const ship = makeShip({ ...s, guns: s.weapons?.map((g) => g.weapon) }, out.weapons);
+    const ship = makeShip({ ...s, guns: s.design?.blueprint?s.design.parts:s.weapons?.map((g) => g.weapon) }, out.weapons);
     out.ships[id] = { ...ship, model: id };
   }
   return out;
@@ -520,15 +531,17 @@ screens.ships = {
     return `<h2>Ship builder</h2>
       <p class="dim">Hover over design options to preview them. Click to apply or press Escape to cancel. Right-drag to rotate and scroll to zoom.</p>
       ${text('name', 'Name', s.name)}
-      ${pick('faction', 'Faction', s.faction, Object.entries(DATA.factions).map(([id, f]) => [id, f.name]))}
+      <button data-go="conceptHangar">Concept hangar</button>
+      ${d.blueprint?yardControls(ship):`      ${pick('faction', 'Faction', s.faction, Object.entries(DATA.factions).map(([id, f]) => [id, f.name]))}
       ${pick('role', 'Class', s.role, Object.entries(ROLE_NAMES))}
+`}
       <h3>Shape</h3>
       <div class="row"><button id="random" ${designLocked ? 'disabled title="Unlock the shape first"' : 'title="A random design; Undo takes it back"'}>Random shape</button>
         <button id="undoRandom" ${designHistory.length ? '' : 'disabled'}>Undo random (${designHistory.length})</button>
         <button id="lock" class="${designLocked ? 'active' : ''}" ${designLocked || lockReady ? '' : 'disabled'} title="Stops Random replacing a shape you like">${designLocked ? 'Locked: unlock' : 'Lock this shape'}</button></div>
       <p class="dim" id="lockHint">${designLocked ? 'Locked: Random cannot replace this shape. You can still adjust it.' : lockReady ? '' : 'You can lock a shape once you have looked at it for 10 seconds.'}</p>
       <p class="dim">Use a padlock to keep a slider’s value during Random shape. You can still adjust it by hand.</p>
-      ${pick('d.hull', 'Hull', d.hull, HULLS.map((h) => [h, h]))}
+      ${d.blueprint?'':`      ${pick('d.hull', 'Hull', d.hull, HULLS.map((h) => [h, h]))}
       ${pick('d.paint', 'Hull paint', d.paint, Object.entries(PAINTS).map(([k, [label]]) => [k, label]))}
       ${GROUPS.map((group) => `<h3>${group}</h3>`
         + (PICKS[group] || []).map(([k, label, list]) => pick(`d.${k}`, label, d[k], (list || (k === 'prow' ? PROWS : FINS)).map((h) => [h, h]))).join('')
@@ -538,6 +551,7 @@ screens.ships = {
       <h3>Details</h3>
       ${slider('d.spikes', 'Spines', d.spikes, 0, 3, 1)}${slider('d.plates', 'Armour plating', d.plates, 0, 3, 1)}${slider('d.trim', 'Running lights', d.trim, 0, 1, 1)}
       ${slider('d.turrets', 'Turret fittings', d.turrets, 0, 3, 1)}${slider('d.detail', 'Surface detail', d.detail, 0, 3, 1)}
+`}
       <h3>Performance</h3>
       ${slider('t.armor', 'Armour', s.tune.armor, 0.7, 1.4, 0.05)}${slider('t.shield', 'Shields', s.tune.shield, 0.7, 1.4, 0.05)}${slider('t.speed', 'Speed', s.tune.speed, 0.7, 1.4, 0.05)}
       ${slider('t.agility', 'Agility', s.tune.agility ?? 1, 0.7, 1.4, 0.05)}${slider('t.sensors', 'Sensor range', s.tune.sensors ?? 1, 0.7, 1.4, 0.05)}
@@ -546,7 +560,7 @@ screens.ships = {
       <h3>Weapons</h3>
       ${sortSelect('mounts', 'Order weapons by')}
       ${slider('hardpoints', 'Extra gun mounts', s.hardpoints || 0, 0, 2, 1)}
-      ${ship.weapons.map((g, i) => pick(`g.${i}`, `Mount ${i + 1}`, g.weapon, guns)).join('')}
+      ${d.blueprint?yardWeapons(ship):ship.weapons.map((g, i) => pick(`g.${i}`, `Mount ${i + 1}`, g.weapon, guns)).join('')}
       <p><b>${ship.cost.alloy} Alloy${ship.cost.flux ? ` · ${ship.cost.flux} Flux` : ''}</b> · ${ship.buildTime}s · squad of ${ship.squad}<br><span class="dim">Hull ${ship.hull} · armour ${ship.armor} · shield ${ship.shield} · speed ${ship.speed}. Built at the ${DATA.structures[ship.builtAt].name}.</span></p>
       <div class="row"><button id="save">Save ship</button><button data-go="editors">Back</button></div>
       <h3>Your ships</h3>${library(Object.entries(lib.ships), shipId, 'ships')}${shareBox}
@@ -556,16 +570,19 @@ screens.ships = {
     const redraw = () => showScreen('ships');
     wireShipLocks(root);
     wireShipPickers(root);
+    if(shipSpec.design.blueprint)wireYard(root,redraw);
     if (!G.preview) showShip();
     let pending = 0;
     const reshow = () => { clearTimeout(pending); pending = setTimeout(showShip, 200); };
     wireFields(root, (key, value, type) => {
       const s = shipSpec;
       const [group, field] = key.includes('.') ? key.split('.') : ['', key];
-      if (group === 'd') s.design[field] = ['hull', 'wings', 'wings2', 'prow', 'fins', 'paint', 'tower', 'engineLayout'].includes(field) ? value : +value;
+      if (key==='d.mirror')s.design.mirror=!!value;
+      else if (group === 'd') s.design[field] = ['hull', 'wings', 'wings2', 'prow', 'fins', 'paint', 'tower', 'engineLayout','drive','finish'].includes(field) ? value : +value;
       else if (group === 's') s.systems = cleanSystems(value ? [...(s.systems || []), field] : (s.systems || []).filter((k) => k !== field));
       else if (field === 'hardpoints') s.hardpoints = +value;
       else if (group === 't') s.tune[field] = +value;
+      else if (group === 'g' && s.design.blueprint)changePart(s,+field,value);
       else if (group === 'g') s.guns[+field] = value;
       else s[field] = value;
       if (field === 'name') return;
@@ -583,14 +600,15 @@ screens.ships = {
       redraw();
     };
     const load = (ship) => {
+      yardUndo=[];
       shipSliderLocks.clear();
-      shipSpec = { name: ship.name, faction: ship.faction, role: ship.role, design: cleanDesign(ship.design), tune: { ...ship.tune }, guns: ship.weapons.map((g) => g.weapon), systems: cleanSystems(ship.systems), hardpoints: ship.hardpoints || 0 };
+      shipSpec = { name: ship.name, faction: ship.faction, role: ship.role, design: cleanDesign(ship.design), tune: { ...ship.tune }, guns: ship.design?.parts || ship.weapons.map((g) => g.weapon), systems: cleanSystems(ship.systems), hardpoints: ship.hardpoints || 0 };
     };
     root.querySelector('#random').onclick = () => {
       if (designLocked) return;
       designHistory.push(structuredClone(shipSpec.design));
       if (designHistory.length > 30) designHistory.shift();
-      const next = randomDesign();
+      const next = shipSpec.design.blueprint?rollBlueprint(shipSpec.design):randomDesign();
       // Random shape only replaces design fields. Tuning and mounts stay intact.
       for (const key of shipSliderLocks) {
         if (key.startsWith('d.')) next[key.slice(2)] = shipSpec.design[key.slice(2)];
@@ -620,7 +638,8 @@ screens.ships = {
       const lib = customContent();
       Object.assign(lib.weapons, cleanCustom({ weapons: data.weapons }).weapons);
       store.set('custom', lib);
-      load(makeShip({ ...data.ship, guns: data.ship.weapons?.map((g) => g.weapon) }, lib.weapons));
+      if(data.blueprint) return openBlueprint(data.blueprint);
+      load(makeShip({ ...data.ship, guns: data.ship.design?.parts || data.ship.weapons?.map((g) => g.weapon) }, lib.weapons));
       shipId = null;
       designHistory = []; designLocked = false;
       redraw(); reshow();
@@ -956,7 +975,7 @@ screens.editors = {
     <h2>Editors</h2>
     <div class="stack">
       <button data-go="weapons">Weapon creator</button>
-      <button data-go="ships">Ship builder</button>
+      <button data-go="conceptHangar">Concept hangar</button><button data-go="ships">Ship builder</button>
       <button data-go="maps">Map editor</button>
       <button data-go="galaxy">Galaxy editor</button>
       <button data-go="main">Back</button>

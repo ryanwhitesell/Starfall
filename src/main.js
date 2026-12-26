@@ -6,6 +6,8 @@ const mini = $('mini'), mc = mini.getContext('2d');
 
 G.renderer = await createRenderer(canvas, qualityName());
 G.fx = createFx(G.renderer);
+hullStore.start(G.renderer);
+installFleet();
 loadMeshes();
 
 let accumulator = 0, loading = false, resolutionScale = 1;
@@ -16,9 +18,19 @@ function loadCustomMeshes(custom) {
 }
 
 async function prepare(setup) {
+  // Discard saved designs that no longer belong to the active library.
+  for(const name of meshNames){
+    if(!name.startsWith('s_')||name==='s_view'||name==='s_hover'||setup.custom?.ships?.[name])continue;
+    for(const key of [...G.renderer.meshes.keys()].filter(k=>k===name||k.startsWith(name+':'))){
+      G.renderer.meshes.get(key)?.buffer.destroy();
+      G.renderer.meshes.delete(key);
+    }
+    meshNames.delete(name);
+    farNames.delete(name);
+  }
   G.setup = setup;
   G.sim = createSim(DATA, setup);
-  loadCustomMeshes(setup.custom);
+  if(setup.mode!=='range'||!setup.custom?.ships?.s_view)loadCustomMeshes(setup.custom);
   loadShipStyles(setup.players);
   G.fx.clear();
   dodges.clear();
@@ -26,7 +38,11 @@ async function prepare(setup) {
   accumulator = 0;
   resetHud();
   makeScenery();
+  // have the ships of this match ready before it opens
+  const fleet = [...new Set([...G.sim.players.flatMap((p) => p.roster || []), ...G.sim.ships.map((s) => s.type)])].filter(FLEET_HULLS.has);
+  const hulls = Promise.all(fleet.map((id) => hullStore.want(id, 1))).then(() => { fleet.forEach((id) => hullStore.want(id, 0)); });
   await G.renderer.setEnvironment(setup.planet && setup.planet !== 'map' ? setup.planet : setup.map.env, setup.orbit, setup.planetSeed ?? setup.seed);
+  await Promise.race([hulls, new Promise((r) => setTimeout(r, 4000))]);
 }
 
 // a battle that plays itself behind the menu
@@ -40,7 +56,7 @@ async function menuBattle() {
   const prepared = prepare({ mode: 'fleet', map: { ...map, env }, seed: (Math.random() * 1e6) | 0, cap: 100, fleetSize: 60, players: [a, b].map((f, i) => ({ faction: f, sub: Object.keys(DATA.factions[f].subs)[(Math.random() * 3) | 0], team: i, color: i, control: 'ai', name: '' })) });
   await prepared;
   // a match may have been started while the sky was being painted
-  if (loading || G.started) return;
+  if (loading || G.started || G.preview) return;
   Object.assign(cam, { x: 0, z: 0, dist: 150, wantDist: 150, yaw: -Math.PI / 2, pitch: 0.55 });
 }
 
@@ -166,6 +182,8 @@ function frame(now) {
   SOUND.update(real);
   const counts = buildScene(G.paused ? 1 : clamp(accumulator / DT, 0, 1), real, time);
   G.renderer.draw(counts);
+  if(G.preview && currentScreen==='ships' && liveSockets && G.sim.ships.length)
+    $('socketOverlay')?.paint(G.sim.ships[0]);
   if (G.started) {
     drawOverlay(ov, overlay);
     miniTimer -= real;

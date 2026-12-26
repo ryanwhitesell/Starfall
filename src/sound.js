@@ -5,7 +5,7 @@
 const VOLUME_DEFAULTS = { master: 0.8, effects: 0.8, music: 0.5 };
 const MAX_VOICES = 28;
 // shortest time between two sounds of one kind, in seconds
-const GAPS = { pulse: 0.055, plasma: 0.07, bullet: 0.045, beam: 0.25, missile: 0.14, bomb: 0.14, shield: 0.07, hull: 0.06, boom: 0.07, big: 0.2, alert: 7, intercept: 0.12, click: 0.04, final: 0.4 };
+const GAPS = { cannon: 0.12, pulse: 0.055, plasma: 0.07, bullet: 0.045, beam: 0.25, missile: 0.14, bomb: 0.14, shield: 0.07, hull: 0.06, boom: 0.07, big: 0.2, alert: 7, intercept: 0.12, click: 0.04, final: 0.4 };
 // Piano and solo violin. Each bar has four piano pitches followed by a
 // violin phrase in MIDI notes and beat lengths. Zero is a written rest.
 const TRACKS = [
@@ -118,7 +118,7 @@ function createSound() {
   // one enveloped source: an oscillator, or filtered noise
   function voice({ wave, from, to = from, dur, gain, delay = 0, attack = 0.004, filter, cutoff, cutoffTo = cutoff, q = 1, pan = 0, out = effects, send = false, rel = 0, vib = null, wet = 0 }) {
     if (voices >= MAX_VOICES && out === effects) return;
-    const ctx = sound.ctx, t = ctx.currentTime + delay;
+    const ctx = sound.ctx, t = Math.max(0,ctx.currentTime + delay);
     let source;
     if (wave === 'noise') {
       source = ctx.createBufferSource();
@@ -218,6 +218,13 @@ function createSound() {
       if (e.t === 'fire' || e.t === 'beam') {
         const w = e.weapon, kind = e.t === 'beam' ? 'beam' : w.type;
         const { g, pan } = place(e);
+        // spinal guns and siege barrels: a crack, then a slam you feel
+        if (g >= 0.04 && e.caliber !== undefined && kind !== 'plasma' && (w.visual.width > 1 || e.caliber > 1) && ready('cannon')) {
+          voice({ wave: 'noise', dur: 0.09, gain: 0.26 * g, filter: 'highpass', cutoff: 1100, pan });
+          voice({ wave: 'sine', from: 170, to: 26, dur: 0.75, gain: 0.5 * g, pan });
+          voice({ wave: 'noise', dur: 0.9, gain: 0.24 * g, filter: 'lowpass', cutoff: 900, cutoffTo: 60, pan });
+          continue;
+        }
         if (g < 0.04 || !ready(kind)) continue;
         if (kind === 'beam') {
           const big = w.visual.width > 1.5, dur = w.duration || 1.2;

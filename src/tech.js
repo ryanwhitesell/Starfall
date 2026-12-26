@@ -100,7 +100,7 @@ function effectiveDef(data, base, faction, levels, has, sub) {
   for (const system of base.systems || []) def.flags[system] = true;
   const guns = base.weapons.map((m) => {
     const w = data.weapons[`${m.weapon}_${faction}`] || data.weapons[m.weapon];
-    return { at: m.at, w: { ...w, vs: w.vs || [1, 1, 1, 1], effects: { ...(w.effects || {}) } } };
+    return { at: m.at, reach:m.reach, muzzles:m.muzzles, w: { ...w, vs: w.vs || [1, 1, 1, 1], effects: { ...(w.effects || {}) } } };
   });
 
   for (const tier of (data.upgrades[base.id] || []).slice(0, def.level)) {

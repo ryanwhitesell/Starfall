@@ -42,6 +42,11 @@ const branchPaint = {
   line:[.13,.15,.18],ops:[.035,.043,.06],militia:[.115,.125,.06],engineers:[.64,.69,.76],
   zealot:[.31,.015,.035],artisans:[.72,.65,.48],vassal:[.135,.045,.28],silent:[.018,.25,.25]
 };
+// the fleet hulls' own paint: which second and third colours go with it, then the main one
+const FLEET_FINISH = {
+  line:[1,[.061,.065,.072]],ops:[2,[.02,.021,.026]],militia:[3,[.074,.086,.043]],engineers:[4,[.40,.43,.48]],
+  zealot:[5,[.17,.012,.02]],artisans:[6,[.42,.36,.24]],vassal:[7,[.069,.036,.181]],silent:[8,[.01,.10,.11]]
+};
 const branchTrim = {line:[1,.4,.06],ops:[1,.41,.09],militia:[.9,.48,.05],engineers:[.04,.09,.24],
   zealot:[1,.15,.06],artisans:[1,.59,.09],vassal:[.04,.89,1],silent:[.12,1,.8]};
 const looks = new WeakMap();   // asked for once per ship per frame, so build each only once

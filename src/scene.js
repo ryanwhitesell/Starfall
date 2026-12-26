@@ -71,6 +71,14 @@ function groundAt(sx, sy) {
 const meshNames = new Set();
 function loadMeshes() {
   const r = G.renderer;
+  r.addMesh('yardRotor',buildModel(impeller,true).data);
+  r.addMesh('yardVector',buildModel(m=>{
+    m.nozzle(0,0,0,1.8,7);
+    for(const x of [1,4.5])m.torus(x,0,0,2,.34,0,14,'x');
+  },true).data);
+  r.addMesh('yardTurret',buildModel(m=>m.turret(0,-.1875,0,3.75,2),true).data);
+  loadTurrets();
+  r.addMesh('yardPiston',buildModel(m=>m.gun(0,0,0,9,1.7),true).data);
   for (const name of Object.keys(MODELS)) addShipMesh(name, MODELS[name], DATA.ships[name]?.radius || 4);
   for (const name of Object.keys(KITS)) {
     const near = buildModel(KITS[name], true), far = buildModel(KITS[name], false);
@@ -88,9 +96,21 @@ function loadMeshes() {
   }
 }
 function addShipMesh(name, fn, radius) {
+  if(fn.hull)return addHullMesh(name,fn);
+  if(fn.rig && name!=='s_view' && name!=='s_hover')fn=fn.rig();
+  if(fn.animate)fn=fn.animate();
   const near = buildModel(fn, true, radius), far = buildModel(fn, false, radius);
-  G.renderer.addMesh(name, near.data, { engines: near.engines });
+  G.renderer.addMesh(name, near.data, { engines: near.engines, mounts:fn.mounts,motion:fn.motion });
   G.renderer.addMesh(`${name}:far`, far.data, { engines: far.engines });
+  if(fn.medium){
+    const mid=buildModel(fn.medium,true,radius);
+    G.renderer.addMesh(name+':mid',mid.data,{engines:mid.engines,mounts:fn.mounts,motion:fn.motion});
+    G.renderer.meshes.get(name).medium=G.renderer.meshes.get(name+':mid');
+  }
+  else if(G.renderer.meshes.has(name+':mid')){
+    G.renderer.meshes.get(name+':mid').buffer.destroy();
+    G.renderer.meshes.delete(name+':mid');
+  }
   meshNames.add(name);
 }
 
@@ -198,6 +218,7 @@ function buildScene(alpha, dt, time) {
   const renderer = G.renderer, fx = G.fx, sim = G.sim, Q = renderer.quality;
   const meshes = renderer.meshes;
   for (const m of meshes.values()) m.count = 0;
+  gunsDrawn = 0;
   fx.begin();
   drawScenery(time);
 
@@ -237,16 +258,23 @@ function buildScene(alpha, dt, time) {
       const health = (s.hull + s.armor) / total;
       const thrust = def.speed && !s.cloak ? clamp(s.speed / def.speed, 0.12, 1) : 0.12;
       const style = preview || G.shipStyles?.[s.p]?.[s.type];
-      const branch = !preview && sim.players?.[s.p]?.sub;
+      const finish=preview?.finish||def.design?.finish;
+      const branch = branchPaint[finish]?finish:sim.players?.[s.p]?.sub;
       const livery = s.cloak || !branchPaint[branch] ? 0 : def.faction==='human' ? (branch==='militia'?2:1) : branch==='silent' && !style?.hull ? 4 : 3;
       const hull = s.cloak ? GHOST : style?.hull || (s.def.design && PAINTS[s.def.design.paint]?.[1]) || branchPaint[branch] || look.hull, accent = s.cloak ? GHOST : branchTrim[branch] || look.accent;
       const roll = bank + dodgeRoll(s.id, time);
-      const detailed = px > Q.lodPx;
+      const detailed = px > Q.lodPx, now = sim.time + (alpha - 1) * DT;
       const name = style?.mesh || def.model;
-      const mesh = meshes.get(detailed ? name : farName(name));
+      let mesh = meshes.get(detailed ? name : farName(name));
+      if(detailed && px<(mesh?.hull?Q.hullPx:55) && !G.preview && mesh?.medium)mesh=mesh.medium;
       const damage = health < 1 ? clamp(1 - health, 0, 1) : 0;
       const jump = s.jumpTick === undefined ? 0 : Math.max(0,1-(sim.tick-s.jumpTick+alpha)/14);
-      writeInstance(mesh, x, y, z, heading, 0, roll, def.scale || 1, hull, damage, accent, thrust, jump, livery, s.id);
+      if (mesh?.hull) {
+        const own = FLEET_FINISH[branch], paint = s.cloak ? GHOST : style?.hull || (def.design && PAINTS[def.design.paint]?.[1]) || own?.[1] || look.hull, mark = s.cloak ? 9 : own?.[0] || 0;
+        writeInstance(mesh, x, y, z, heading, 0, roll, 1, paint, damage, look.engine, thrust, jump, mark, s.id);
+        if (detailed) drawGuns(s, mesh, x, y, z, heading, roll, px, paint, damage, look.engine, mark, jump, now, G.paused ? 0 : dt * G.speed);
+        if (jump <= 0.35 && !s.cloak && px > 6 && !busy) drawCharge(s, x, y, z, heading, roll, now, dt);
+      } else writeInstance(mesh, x, y, z, heading, 0, roll, def.scale || 1, hull, damage, accent, thrust, jump, livery, s.id);
       if (jump > 0.35) continue;
       if (s.cloak && px > 3) fx.ring(x, y, z, def.radius * (1.1 + 0.15 * Math.sin(time * 4 + s.id)), [0.3, 0.8, 1.0], 0.5, 0.3);
       // a green pulse while a repair is under way
@@ -263,30 +291,80 @@ function buildScene(alpha, dt, time) {
         fx.line(x, top - arm, z, x, top + arm, z, Math.max(0.8, r * 0.09), g, 2.2, pulse);
       }
       // upgrade tiers bolt parts onto the hull
-      if (def.level && px > 8) {
+      if (def.level && px > 8 && mesh?.hull) {
+        // the fleet's hulls are finished shapes: a light above the bridge for each tier instead
+        const [tx, ty, tz] = mesh.tips[2], ch = Math.cos(heading), sh = Math.sin(heading), size = def.radius * 0.05 + 0.05;
+        for (let k = 0; k < def.level; k++) {
+          const up = ty + size * (1.2 + k * 1.7), side = tz * Math.cos(roll) + up * Math.sin(roll);
+          fx.glow(x + ch * tx - sh * side, y + up * Math.cos(roll) - tz * Math.sin(roll), z + sh * tx + ch * side, size, look.engine, 2.6);
+        }
+      } else if (def.level && px > 8) {
         for (let k = 1; k <= def.level; k++) {
           writeInstance(meshes.get(detailed ? KIT_NEAR[k] : KIT_FAR[k]), x, y, z, heading, 0, roll, def.radius / (def.fighter ? 2 : 2.6), hull, damage, accent, thrust);
         }
       }
       const c = Math.cos(heading), sn = Math.sin(heading);
-      if (s.cloak) {
-        // no engine trails to give it away
-      } else if (px > (busy ? 6 : 3.5)) {
-        const cb = Math.cos(roll), sb = Math.sin(roll);
+      const motion=mesh?.motion;
+      if(motion?.family==='H46'){
+        const {sx,sy,sz,f}=motion;
+        for(const bearing of [-23,4]){
+          const offset=bearing*sx,side=8*sy*Math.sin(roll);
+          const angle=time*Math.sign(bearing)*2.7;
+          writeInstance(meshes.get('yardRotor'),x+c*offset-sn*side,y+8*sy*Math.cos(roll),z+sn*offset+c*side,
+            heading+angle,-Math.sin(angle)*roll,Math.cos(angle)*roll,Math.min(sx,sz)*f,hull,damage,accent,thrust);
+        }
+      }
+      if(mesh?.mounts && !mesh.hull){
+        const cb=Math.cos(roll),sb=-Math.sin(roll);
+        for(let j=0;j<mesh.mounts.length;j++){
+          const {at,reach,piston,scale}=mesh.mounts[j];
+          if(!reach&&!piston)continue;
+          const gun=s.guns[j],aim=gun?.aim||0;
+          const recoil=piston?Math.max(0,1-(sim.time-(gun?.lastShot??-1))/.42)*3*scale:0;
+          const along=at[0]-(reach||0)-recoil, side=at[2]*cb-at[1]*sb, up=at[1]*cb+at[2]*sb;
+          writeInstance(meshes.get(piston?'yardPiston':'yardTurret'),x+c*along-sn*side,y+up,z+sn*along+c*side,
+            heading+aim,-Math.sin(aim)*roll,Math.cos(aim)*roll,piston?scale:reach/6,hull,damage,accent,thrust);
+        }
+      }
+      if(detailed && !mesh?.hull && !s.cloak && (def.design?.blueprint || CONCEPT_BY_UNIT[s.type])==='H29' && (!def.design || fitting(def.design.parts?.[0])==='spinal')){
+        const gun=s.guns[0],charge=gun?1-clamp(gun.cd/gun.w.cooldown,0,1):.5+.5*Math.sin(time*3);
+        const r=def.radius/52, h=y+11*r*(def.design?.height||1), u=r*(def.design?.length||1);
+        for(let j=0;j<10*charge;j++){
+          const offset=(j*6-16)*u;
+          fx.glow(x+c*offset,h,z+sn*offset,3*r,[.32,.8,1],1+charge,charge);
+        }
+      }
+      // Keep the solid gimbal visible while suppressing exhaust in cloak.
+      if (motion?.family==='H39' || (!s.cloak && px > (busy ? 6 : 3.5))) {
+        const cb = Math.cos(roll), sb = -Math.sin(roll);   // a positive roll lowers the +z side
         const engines = mesh?.engines || [];
         const count = detailed ? engines.length : Math.min(2, engines.length);
         const k = def.scale || 1;
         for (let i = 0; i < count; i++) {
-          const [ex, ey, ez, size] = engines[i];
+          let [ex, ey, ez, size, dx=-1, dz=0] = engines[i];
+          if(motion?.family==='H39'){
+            const turn=clamp(bank*.6,-.35,.35)+(G.preview ? .18*Math.sin(time*2+i) : 0);
+            const angle=Math.atan2(-dz,-dx)+turn;
+            dx=-Math.cos(angle);dz=-Math.sin(angle);
+            const arm=7*Math.min(motion.sx,motion.sz)+1.55*size;
+            ex+=arm*dx;ez+=arm*dz;
+            const side=ez*cb-ey*sb;
+            writeInstance(meshes.get('yardVector'),x+c*ex-sn*side,y+ey*cb+ez*sb,z+sn*ex+c*side,
+              heading+angle,-Math.sin(angle)*roll,Math.cos(angle)*roll,size/1.8,hull,damage,accent,thrust);
+            if(s.cloak)continue;
+          }
+          const tx=c*dx-sn*dz*cb,tz=sn*dx+c*dz*cb,ty=dz*sb;
           const side = (ez * cb - ey * sb) * k, up = (ey * cb + ez * sb) * k;
           const ax = x + c * ex * k - sn * side, ay = y + up, az = z + sn * ex * k + c * side;
-          const len = size * (def.fighter ? 19 : 10) * thrust * (0.92 + 0.08 * Math.sin(time * 53 + s.id)) * k;
-          if (detailed) fx.glow(ax, ay, az, size * 2.6 * k, look.engine, 0.6 + thrust * 0.8);
-          fx.line(ax, ay, az, ax - c * len, ay, az - sn * len, size * k, look.engine, 1.6, 0.3 + 0.6 * thrust);
+          // Forward-facing braking jets idle at cruise. Outboard jets pulse in turns.
+          const power = dx>.7 ? Math.max(.04,1-thrust) : Math.abs(dz)>.65 ? .1+Math.min(.9,Math.abs(bank)*2) : thrust;
+          const len = size * (def.fighter ? 19 : 10) * power * (0.92 + 0.08 * Math.sin(time * 53 + s.id)) * k;
+          if (detailed) fx.glow(ax, ay, az, size * 2.6 * k, look.engine, 0.6 + power * 0.8);
+          fx.line(ax, ay, az, ax + tx * len, ay + ty * len, az + tz * len, size * k, look.engine, 1.6, 0.3 + 0.6 * power);
           // a white-hot core down the middle of the plume
-          if (detailed && !busy && thrust > 0.2) fx.line(ax, ay, az, ax - c * len * 0.36, ay, az - sn * len * 0.36, size * k * 0.45, [0.85, 0.92, 1.0], 2.2, 0.75 * thrust);
+          if (detailed && !busy && power > 0.2) fx.line(ax, ay, az, ax + tx * len * 0.36, ay + ty * len * 0.36, az + tz * len * 0.36, size * k * 0.45, [0.85, 0.92, 1.0], 2.2, 0.75 * power);
         }
-      } else {
+      } else if (!s.cloak || px < 6) {
         // too small to read: a single light in the player's colour
         fx.glow(x - c * def.radius, y, z - sn * def.radius, Math.max(def.radius * 0.9, depth * 0.0028), look.engine, 1.3);
       }
@@ -294,7 +372,7 @@ function buildScene(alpha, dt, time) {
       if (detailed && !def.fighter && !s.cloak && px > 16 && mesh?.tips) {
         const beat = (time * 0.62 + s.id * 0.37) % 1;
         if (beat < 0.05 || (beat > 0.11 && beat < 0.16)) {
-          const cr = Math.cos(roll), sr = Math.sin(roll), size = def.radius * 0.06 + 0.35;
+          const cr = Math.cos(roll), sr = -Math.sin(roll), size = mesh.hull ? def.radius * 0.05 + 0.06 : def.radius * 0.06 + 0.35;
           for (const [tx, ty, tz] of mesh.tips) {
             const side = tz * cr - ty * sr, up = ty * cr + tz * sr;
             fx.glow(x + c * tx - sn * side, y + up, z + sn * tx + c * side, size, [1.0, 0.93, 0.85], 2.6);
@@ -340,35 +418,37 @@ function drawShots(alpha, dt, time) {
     const q = shots[i];
     if (Math.abs(q.x - focus.x) > focus.r || Math.abs(q.z - focus.z) > focus.r) continue;
     const v = q.w.visual, kind = q.w.type;
+    // the same shell from a smaller hull is a smaller shell
+    const width = q.bore ? Math.min(v.width, q.bore * (kind === 'bullet' ? 0.11 : 0.15)) : v.width;
     const x = q.px + (q.x - q.px) * alpha, y = q.py + (q.y - q.py) * alpha, z = q.pz + (q.z - q.pz) * alpha;
     if (kind === 'missile') {
       const k = Math.min(q.age, 0.22);
-      fx.line(x, y, z, x - q.vx * k, y - q.vy * k, z - q.vz * k, v.width, v.trail, 2.2, 0.8);
-      fx.glow(x, y, z, v.width * 4.5, v.color, v.glow);
-      if (!G.paused && !thin && Math.random() < dt * 30) fx.particle({ x, y, z, size: v.width, grow: v.width * 2, life: q.w.smoke ? 1.2 : 0.55, color: q.w.smoke ? [.48,.44,.4] : v.trail, k: 0.8 });
+      fx.line(x, y, z, x - q.vx * k, y - q.vy * k, z - q.vz * k, width, v.trail, 2.2, 0.8);
+      fx.glow(x, y, z, width * 4.5, v.color, v.glow);
+      if (!G.paused && !thin && Math.random() < dt * 30) fx.particle({ x, y, z, size: width * (q.w.smoke ? 1.8 : 1), grow: width * (q.w.smoke ? 4 : 2), life: q.w.smoke ? 1.2 : 0.55, color: q.w.smoke ? [.48,.42,.36] : v.trail, k: q.w.smoke ? 0.22 : 0.8 });
     } else if (kind === 'plasma') {
       const k = v.length / (q.w.speed || 1);
-      fx.orb(x, y, z, v.width * 2.2, v.color, v.glow * 0.8);
-      fx.line(x, y, z, x - q.vx * k * 2.5, y - q.vy * k * 2.5, z - q.vz * k * 2.5, v.width, v.color, 1.2, 0.5);
-      if (v.width > 1.5) {
-        fx.glow(x, y, z, v.width * 4.5, v.color, 0.7);
+      fx.orb(x, y, z, width * 2.2, v.color, v.glow * 0.8);
+      fx.line(x, y, z, x - q.vx * k * 2.5, y - q.vy * k * 2.5, z - q.vz * k * 2.5, width, v.color, 1.2, 0.5);
+      if (width > 1.5) {
+        fx.glow(x, y, z, width * 4.5, v.color, 0.7);
         if (!G.paused && Math.random() < dt * 20) fx.particle({ x, y, z, vx: rand(-6, 6), vy: rand(-6, 6), vz: rand(-6, 6), size: 0.5, life: 0.4, color: v.color, k: 2 });
       }
     } else if (kind === 'bomb') {
       if (q.w.damageType === 'plasma') {
-        fx.orb(x, y, z, v.width * 2.4, v.color, v.glow);
-        fx.glow(x, y, z, v.width * 5, v.color, 0.6);
+        fx.orb(x, y, z, width * 2.4, v.color, v.glow);
+        fx.glow(x, y, z, width * 5, v.color, 0.6);
       } else {
         const k = 0.02;
-        fx.line(x, y, z, x - q.vx * k, y - q.vy * k, z - q.vz * k, v.width * 0.7, [0.35, 0.32, 0.3], 1.3);
-        fx.glow(x - q.vx * k, y - q.vy * k, z - q.vz * k, v.width * 2, v.color, 1.8);
+        fx.line(x, y, z, x - q.vx * k, y - q.vy * k, z - q.vz * k, width * 0.7, [0.35, 0.32, 0.3], 1.3);
+        fx.glow(x - q.vx * k, y - q.vy * k, z - q.vz * k, width * 2, v.color, 1.8);
       }
     } else {
       // laser bolts are long clean lines; bullets are short hot tracers
       const k = v.length / (q.w.speed || 1);
-      fx.line(x, y, z, x - q.vx * k, y - q.vy * k, z - q.vz * k, v.width, v.color, v.glow);
-      if (kind === 'pulse' && !thin) fx.glow(x, y, z, v.width * 3, v.color, 0.9);
-      if (kind === 'bullet') fx.glow(x, y, z, v.width * 2, [1, 0.9, 0.7], 2);
+      fx.line(x, y, z, x - q.vx * k, y - q.vy * k, z - q.vz * k, width, v.color, v.glow);
+      if (kind === 'pulse' && !thin) fx.glow(x, y, z, width * 3, v.color, 0.9);
+      if (kind === 'bullet') fx.glow(x, y, z, width * 2, [1, 0.9, 0.7], 2);
     }
   }
 }
@@ -380,7 +460,7 @@ function drawBeams(dt, time) {
     if (!s || !t || s.rx === undefined || t.rx === undefined) continue;
     const v = b.w.visual;
     const c = Math.cos(s.heading), sn = Math.sin(s.heading);
-    const ax = s.rx + c * b.at[0] - sn * b.at[2], ay = s.ry + b.at[1], az = s.rz + sn * b.at[0] + c * b.at[2];
+    const ax = s.rx + c * b.at[0] - sn * b.at[2], ay = s.ry + b.at[1] - b.at[2] * Math.sin(s.bank || 0), az = s.rz + sn * b.at[0] + c * b.at[2];
     const env = Math.min(1, b.time * 7, (b.w.duration - b.time) * 4);
     const wob = 1 + Math.sin(time * 60) * 0.12;
     const sweep = b.w.sweep ? (b.time/b.w.duration-.5)*1.8*t.def.radius : 0;

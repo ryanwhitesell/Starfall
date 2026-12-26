@@ -389,7 +389,7 @@ struct VOut {
   @location(8) @interpolate(flat) markings: vec2f,
 }
 @vertex fn vs(v: VIn) -> VOut {
-  let model = mat4x4f(vec4f(v.m0.xyz,0.0), v.m1, v.m2, v.m3);
+  let model = mat4x4f(vec4f(v.m0.xyz,0.0), vec4f(v.m1.xyz,0.0), vec4f(v.m2.xyz,0.0), v.m3);
   var o: VOut;
   let w = model * vec4f(v.pos, 1.0);
   o.clip = F.viewProj * w;
@@ -424,6 +424,11 @@ struct VOut {
 
   if (mat == 1) { albedo = i.accent.rgb * 0.5; rough = 0.26; metal = 0.6; }
   if (mat == 3) { albedo = vec3f(0.028, 0.03, 0.038); metal = 0.9; rough = 0.36; }
+  // Fleet recognition bands, contrasting composite armor and recessed optics.
+  if (mat == 7) { albedo = vec3f(.79,.76,.66); rough = .63; metal = .18; }
+  if (mat == 8) { albedo = mix(i.hull.rgb,vec3f(.16,.145,.09),.42); rough = .47; }
+  if (mat == 10) { albedo = vec3f(.38,.105,.032); rough = .38; metal = .61; }
+  if (mat == 9) { albedo = vec3f(.024,.04,.064); emit = vec3f(.21,.55,1.)*1.8; }
   if (mat == 5) { albedo = vec3f(0.008, 0.018, 0.032); metal = 0.9; rough = 0.06; }
   if (mat == 2) {
     let flick = 0.85 + 0.15 * sin(F.eye.w * 37.0 + i.world.x * 3.0);
@@ -432,7 +437,7 @@ struct VOut {
   }
   if (mat == 4) { emit = i.accent.rgb * (1.9 + 0.5 * sin(F.eye.w * 3.0 + p.x)) * min(i.accent.a + 0.3, 1.0); albedo = vec3f(0.02); }
 
-  if (mat <= 1 && fine) {
+  if ((mat <= 1 || mat == 8 || mat == 10) && fine) {
     // hull plating: seams with a bevel, per-panel tone, windows and grime
     let g = uv * vec2f(0.34, 1.6);
     let row = floor(g.y);
@@ -533,6 +538,11 @@ struct VOut {
   // a hard rim in the owner's colour keeps dark silhouettes legible
   if (mat != 6) { col += (i.accent.rgb * 0.3 + vec3f(0.03, 0.055, 0.1)) * pow(1.0 - ndv, 3.0) * (0.45 + 0.55 * (1.0 - ndl)); }
 
+  // Compress sun glints on naval plating before adding engine and gun light.
+  if (fleet > 0.0 && fleet < 3.0) {
+    let peak = max(col.x,max(col.y,col.z));
+    col *= 1.0 / (1.0 + max(peak-.35,0.0)*.83);
+  }
   // weapons fire and explosions light the hulls
   let lights = select(select(8, 16, F.sunColor.w > 0.5), 32, F.sunColor.w > 1.5);
   for (var l = 0; l < lights; l++) {

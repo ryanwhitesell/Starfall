@@ -1,0 +1,7800 @@
+[
+  {
+    "id": "H01",
+    "name": "Breakwater",
+    "features": "Hammer prow, narrow bridge, twin pods",
+    "pad": [
+      25,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "ship": "hammerhead",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "H",
+      "row": 1,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#human case 1",
+    "radius": 9.8,
+    "unitsPerModelUnit": 0.18846153846153849,
+    "base": "hammerhead",
+    "role": "frigate",
+    "materials": "iron",
+    "engines": [
+      [
+        -8.857692307692309,
+        0,
+        -1.5642307692307695,
+        0.5993076923076924,
+        -1,
+        0
+      ],
+      [
+        -8.857692307692309,
+        0,
+        0,
+        0.5993076923076924,
+        -1,
+        0
+      ],
+      [
+        -8.857692307692309,
+        0,
+        1.5642307692307695,
+        0.5993076923076924,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          25,
+          7,
+          0
+        ],
+        "tip": [
+          31,
+          8,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          19,
+          7,
+          3
+        ],
+        "tip": [
+          23.08,
+          7.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          19,
+          7,
+          -3
+        ],
+        "tip": [
+          23.08,
+          7.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      364,
+      4732,
+      10872
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H02",
+    "name": "Kestrel",
+    "features": "Delta wings, raised bridge, double rails",
+    "pad": [
+      7,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "ship": "delta_sabre",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "H",
+      "row": 1,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#human case 2",
+    "radius": 2.1,
+    "unitsPerModelUnit": 0.04038461538461539,
+    "base": "delta_sabre",
+    "role": "interceptor",
+    "materials": "iron",
+    "engines": [
+      [
+        -1.8980769230769232,
+        0,
+        -0.3452884615384616,
+        0.09490384615384616,
+        -1,
+        0
+      ],
+      [
+        -1.8980769230769232,
+        0,
+        -0.11509615384615386,
+        0.09490384615384616,
+        -1,
+        0
+      ],
+      [
+        -1.8980769230769232,
+        0,
+        0.11509615384615386,
+        0.09490384615384616,
+        -1,
+        0
+      ],
+      [
+        -1.8980769230769232,
+        0,
+        0.3452884615384616,
+        0.09490384615384616,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "swarm",
+        "base": [
+          7,
+          9,
+          0
+        ],
+        "tip": [
+          7,
+          11,
+          0
+        ],
+        "type": "rack",
+        "size": 1
+      }
+    ],
+    "triangles": [
+      420,
+      5784,
+      9024
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H03",
+    "name": "Drumline",
+    "features": "Side tank, missiles, slender keel",
+    "pad": [
+      0,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "ship": "warhound",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "H",
+      "row": 1,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#human case 3",
+    "radius": 4.4,
+    "unitsPerModelUnit": 0.08461538461538462,
+    "base": "warhound",
+    "role": "gunship",
+    "materials": "iron",
+    "engines": [
+      [
+        -3.976923076923077,
+        0,
+        -0.24115384615384616,
+        0.2690769230769231,
+        -1,
+        0
+      ],
+      [
+        -3.976923076923077,
+        0,
+        0.24115384615384616,
+        0.2690769230769231,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "swarm",
+        "base": [
+          0,
+          10,
+          0
+        ],
+        "tip": [
+          0,
+          12,
+          0
+        ],
+        "type": "rack",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -6,
+          10,
+          3
+        ],
+        "tip": [
+          -1.92,
+          10.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      676,
+      4844,
+      9716
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H04",
+    "name": "Parallax",
+    "features": "Twin rails, deep slot, short bridge",
+    "pad": [
+      -24,
+      7,
+      0
+    ],
+    "drive": "stock",
+    "ship": "tuning_fork",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "H",
+      "row": 2,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#human case 4",
+    "radius": 9.8,
+    "unitsPerModelUnit": 0.18846153846153849,
+    "base": "tuning_fork",
+    "role": "frigate",
+    "materials": "iron",
+    "engines": [
+      [
+        -8.857692307692309,
+        0,
+        -1.5642307692307695,
+        0.5993076923076924,
+        -1,
+        0
+      ],
+      [
+        -8.857692307692309,
+        0,
+        0,
+        0.5993076923076924,
+        -1,
+        0
+      ],
+      [
+        -8.857692307692309,
+        0,
+        1.5642307692307695,
+        0.5993076923076924,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "swarm",
+        "base": [
+          -24,
+          8,
+          0
+        ],
+        "tip": [
+          -24,
+          10,
+          0
+        ],
+        "type": "rack",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -30,
+          8,
+          3
+        ],
+        "tip": [
+          -25.92,
+          8.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -30,
+          8,
+          -3
+        ],
+        "tip": [
+          -25.92,
+          8.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      380,
+      4864,
+      12244
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H05",
+    "name": "Hatchet",
+    "features": "Swept bow, spine, stern blocks",
+    "pad": [
+      4,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "H",
+      "row": 2,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#human case 5",
+    "radius": 4.4,
+    "unitsPerModelUnit": 0.08461538461538462,
+    "base": "sawback",
+    "role": "gunship",
+    "materials": "iron",
+    "engines": [
+      [
+        -3.976923076923077,
+        0,
+        -0.7234615384615386,
+        0.19884615384615387,
+        -1,
+        0
+      ],
+      [
+        -3.976923076923077,
+        0,
+        -0.24115384615384616,
+        0.19884615384615387,
+        -1,
+        0
+      ],
+      [
+        -3.976923076923077,
+        0,
+        0.24115384615384616,
+        0.19884615384615387,
+        -1,
+        0
+      ],
+      [
+        -3.976923076923077,
+        0,
+        0.7234615384615386,
+        0.19884615384615387,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_flak",
+        "base": [
+          4,
+          7,
+          0
+        ],
+        "tip": [
+          10,
+          8,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -2,
+          7,
+          3
+        ],
+        "tip": [
+          2.08,
+          7.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      380,
+      5536,
+      11204
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H06",
+    "name": "Gantry",
+    "features": "Open truss, four booms, needle bow",
+    "pad": [
+      -22,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "H",
+      "row": 2,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#human case 6",
+    "radius": 4.4,
+    "unitsPerModelUnit": 0.08461538461538462,
+    "base": "sawback",
+    "role": "gunship",
+    "materials": "iron",
+    "engines": [
+      [
+        -3.976923076923077,
+        0,
+        -0.24115384615384616,
+        0.2690769230769231,
+        -1,
+        0
+      ],
+      [
+        -3.976923076923077,
+        0,
+        0.24115384615384616,
+        0.2690769230769231,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_flak",
+        "base": [
+          -22,
+          7,
+          0
+        ],
+        "tip": [
+          -16,
+          8,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -28,
+          7,
+          3
+        ],
+        "tip": [
+          -23.92,
+          7.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      516,
+      3368,
+      7356
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H07",
+    "name": "Fusillade",
+    "features": "Broadside, three turrets, armored belt",
+    "pad": [
+      10,
+      7,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "H",
+      "row": 3,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#human case 7",
+    "radius": 9.8,
+    "unitsPerModelUnit": 0.18846153846153849,
+    "base": "hammerhead",
+    "role": "frigate",
+    "materials": "iron",
+    "engines": [
+      [
+        -8.857692307692309,
+        0,
+        -1.5642307692307695,
+        0.5993076923076924,
+        -1,
+        0
+      ],
+      [
+        -8.857692307692309,
+        0,
+        0,
+        0.5993076923076924,
+        -1,
+        0
+      ],
+      [
+        -8.857692307692309,
+        0,
+        1.5642307692307695,
+        0.5993076923076924,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          10,
+          13,
+          0
+        ],
+        "tip": [
+          16,
+          14,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          4,
+          13,
+          3
+        ],
+        "tip": [
+          8.08,
+          13.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          4,
+          13,
+          -3
+        ],
+        "tip": [
+          8.08,
+          13.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      692,
+      6132,
+      14084
+    ],
+    "status": "Needs revision",
+    "note": "Further separate the centerline batteries"
+  },
+  {
+    "id": "H08",
+    "name": "Landing",
+    "features": "Single deck, side hangars, island",
+    "pad": [
+      -24,
+      7,
+      12
+    ],
+    "drive": "stock",
+    "ship": "drop_carrier",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "H",
+      "row": 3,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#human case 8",
+    "radius": 12,
+    "unitsPerModelUnit": 0.23076923076923078,
+    "base": "drop_carrier",
+    "role": "special",
+    "materials": "iron",
+    "engines": [
+      [
+        -10.846153846153847,
+        0,
+        -1.9730769230769234,
+        0.5423076923076924,
+        -1,
+        0
+      ],
+      [
+        -10.846153846153847,
+        0,
+        -0.6576923076923078,
+        0.5423076923076924,
+        -1,
+        0
+      ],
+      [
+        -10.846153846153847,
+        0,
+        0.6576923076923078,
+        0.5423076923076924,
+        -1,
+        0
+      ],
+      [
+        -10.846153846153847,
+        0,
+        1.9730769230769234,
+        0.5423076923076924,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_flak",
+        "base": [
+          -24,
+          14,
+          12
+        ],
+        "tip": [
+          -18,
+          15,
+          12
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -30,
+          14,
+          15
+        ],
+        "tip": [
+          -25.92,
+          14.68,
+          15
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -30,
+          14,
+          9
+        ],
+        "tip": [
+          -25.92,
+          14.68,
+          9
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      396,
+      8074,
+      9582
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H09",
+    "name": "Monitor",
+    "features": "Domed mount, long barrel, blunt keel",
+    "pad": [
+      -12,
+      8,
+      0
+    ],
+    "drive": "stock",
+    "ship": "siege_barge",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "H",
+      "row": 3,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#human case 9",
+    "radius": 12,
+    "unitsPerModelUnit": 0.23076923076923078,
+    "base": "siege_barge",
+    "role": "special",
+    "materials": "iron",
+    "engines": [
+      [
+        -10.846153846153847,
+        0,
+        -0.6576923076923078,
+        0.7338461538461539,
+        -1,
+        0
+      ],
+      [
+        -10.846153846153847,
+        0,
+        0.6576923076923078,
+        0.7338461538461539,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "nuclear",
+        "base": [
+          -12,
+          17,
+          0
+        ],
+        "tip": [
+          -5,
+          17,
+          0
+        ],
+        "type": "rack",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -18,
+          17,
+          3
+        ],
+        "tip": [
+          -13.92,
+          17.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -18,
+          17,
+          -3
+        ],
+        "tip": [
+          -13.92,
+          17.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      428,
+      3948,
+      11120
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H10",
+    "name": "Bastille",
+    "features": "Tiered towers, six pods, twin foreblocks",
+    "pad": [
+      14,
+      8,
+      0
+    ],
+    "drive": "stock",
+    "ship": "citadel",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "H",
+      "row": 4,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#human case 10",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "citadel",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -25.307692307692307,
+        0,
+        -4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        0,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_siege",
+        "base": [
+          14,
+          16,
+          0
+        ],
+        "tip": [
+          46,
+          17,
+          0
+        ],
+        "type": "spinal",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          8,
+          16,
+          3
+        ],
+        "tip": [
+          8,
+          17.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          8,
+          16,
+          -3
+        ],
+        "tip": [
+          12.08,
+          16.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          2,
+          16,
+          5
+        ],
+        "tip": [
+          6.08,
+          16.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      592,
+      6860,
+      16892
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H11",
+    "name": "Causeway",
+    "features": "Two flight decks, trench, island",
+    "pad": [
+      -26,
+      7,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "H",
+      "row": 4,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#human case 11",
+    "radius": 12,
+    "unitsPerModelUnit": 0.23076923076923078,
+    "base": "drop_carrier",
+    "role": "special",
+    "materials": "iron",
+    "engines": [
+      [
+        -10.846153846153847,
+        0,
+        -1.9730769230769234,
+        0.5423076923076924,
+        -1,
+        0
+      ],
+      [
+        -10.846153846153847,
+        0,
+        -0.6576923076923078,
+        0.5423076923076924,
+        -1,
+        0
+      ],
+      [
+        -10.846153846153847,
+        0,
+        0.6576923076923078,
+        0.5423076923076924,
+        -1,
+        0
+      ],
+      [
+        -10.846153846153847,
+        0,
+        1.9730769230769234,
+        0.5423076923076924,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_flak",
+        "base": [
+          -26,
+          12,
+          0
+        ],
+        "tip": [
+          -20,
+          13,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -32,
+          12,
+          3
+        ],
+        "tip": [
+          -27.92,
+          12.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -32,
+          12,
+          -3
+        ],
+        "tip": [
+          -27.92,
+          12.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      352,
+      10066,
+      10466
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H12",
+    "name": "Divide",
+    "features": "Wedge, shoulder pods, split prow",
+    "pad": [
+      -4,
+      9,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "H",
+      "row": 4,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#human case 12",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "warden_keel",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -25.307692307692307,
+        0,
+        -1.5346153846153845,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        1.5346153846153845,
+        1.7123076923076923,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          -4,
+          10,
+          0
+        ],
+        "tip": [
+          2,
+          11,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          -10,
+          10,
+          3
+        ],
+        "tip": [
+          -10,
+          11.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -10,
+          10,
+          -3
+        ],
+        "tip": [
+          -5.92,
+          10.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -16,
+          10,
+          5
+        ],
+        "tip": [
+          -11.92,
+          10.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      524,
+      4272,
+      12984
+    ],
+    "status": "Needs revision",
+    "note": "Sharpen the recess behind the split rails"
+  },
+  {
+    "id": "H13",
+    "name": "Mallet",
+    "features": "Hammer nose, four batteries, waist",
+    "pad": [
+      32,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "ship": "flak_barge",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "D",
+      "row": 1,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#human case 13",
+    "radius": 12,
+    "unitsPerModelUnit": 0.23076923076923078,
+    "base": "flak_barge",
+    "role": "special",
+    "materials": "iron",
+    "engines": [
+      [
+        -10.846153846153847,
+        0,
+        -1.9153846153846157,
+        0.7338461538461539,
+        -1,
+        0
+      ],
+      [
+        -10.846153846153847,
+        0,
+        0,
+        0.7338461538461539,
+        -1,
+        0
+      ],
+      [
+        -10.846153846153847,
+        0,
+        1.9153846153846157,
+        0.7338461538461539,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_flak",
+        "base": [
+          32,
+          7,
+          0
+        ],
+        "tip": [
+          38,
+          8,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          26,
+          7,
+          3
+        ],
+        "tip": [
+          30.08,
+          7.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          26,
+          7,
+          -3
+        ],
+        "tip": [
+          30.08,
+          7.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      476,
+      5180,
+      12080
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H14",
+    "name": "Talon",
+    "features": "Delta, twin pods, inset guns",
+    "pad": [
+      5,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "ship": "anvil",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "D",
+      "row": 1,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#human case 14",
+    "radius": 2.9,
+    "unitsPerModelUnit": 0.055769230769230765,
+    "base": "anvil",
+    "role": "bomber",
+    "materials": "iron",
+    "engines": [
+      [
+        -2.621153846153846,
+        0,
+        -0.725,
+        0.17734615384615385,
+        -1,
+        0
+      ],
+      [
+        -2.621153846153846,
+        0,
+        0.725,
+        0.17734615384615385,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_bomb",
+        "base": [
+          5,
+          9,
+          0
+        ],
+        "tip": [
+          5,
+          11,
+          0
+        ],
+        "type": "rack",
+        "size": 1
+      }
+    ],
+    "triangles": [
+      484,
+      3992,
+      10032
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H15",
+    "name": "Salvo",
+    "features": "Silo banks, tapered nose, dorsal spine",
+    "pad": [
+      -6,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "ship": "gravedigger",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "D",
+      "row": 1,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#human case 15",
+    "radius": 2.9,
+    "unitsPerModelUnit": 0.055769230769230765,
+    "base": "gravedigger",
+    "role": "bomber",
+    "materials": "iron",
+    "engines": [
+      [
+        -2.621153846153846,
+        0,
+        -0.1589423076923077,
+        0.17734615384615385,
+        -1,
+        0
+      ],
+      [
+        -2.621153846153846,
+        0,
+        0.1589423076923077,
+        0.17734615384615385,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_siege",
+        "base": [
+          -6,
+          10,
+          0
+        ],
+        "tip": [
+          46,
+          11,
+          0
+        ],
+        "type": "spinal",
+        "size": 1
+      }
+    ],
+    "triangles": [
+      828,
+      6500,
+      14532
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H16",
+    "name": "Caliper",
+    "features": "Narrow paired beams, square tips, engine collar",
+    "pad": [
+      -24,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "D",
+      "row": 2,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#human case 16",
+    "radius": 4.4,
+    "unitsPerModelUnit": 0.08461538461538462,
+    "base": "sawback",
+    "role": "gunship",
+    "materials": "iron",
+    "engines": [
+      [
+        -3.976923076923077,
+        0,
+        -1.1,
+        0.2690769230769231,
+        -1,
+        0
+      ],
+      [
+        -3.976923076923077,
+        0,
+        1.1,
+        0.2690769230769231,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_flak",
+        "base": [
+          -24,
+          7,
+          0
+        ],
+        "tip": [
+          -18,
+          8,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -30,
+          7,
+          3
+        ],
+        "tip": [
+          -25.92,
+          7.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      412,
+      3836,
+      12200
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H17",
+    "name": "Derrick",
+    "features": "Crane, lattice, cargo bins",
+    "pad": [
+      -24,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "D",
+      "row": 2,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#human case 17",
+    "radius": 4.4,
+    "unitsPerModelUnit": 0.08461538461538462,
+    "base": "sawback",
+    "role": "gunship",
+    "materials": "iron",
+    "engines": [
+      [
+        -3.976923076923077,
+        0,
+        -0.7234615384615386,
+        0.19884615384615387,
+        -1,
+        0
+      ],
+      [
+        -3.976923076923077,
+        0,
+        -0.24115384615384616,
+        0.19884615384615387,
+        -1,
+        0
+      ],
+      [
+        -3.976923076923077,
+        0,
+        0.24115384615384616,
+        0.19884615384615387,
+        -1,
+        0
+      ],
+      [
+        -3.976923076923077,
+        0,
+        0.7234615384615386,
+        0.19884615384615387,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_flak",
+        "base": [
+          -24,
+          11,
+          0
+        ],
+        "tip": [
+          -18,
+          12,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -30,
+          11,
+          3
+        ],
+        "tip": [
+          -25.92,
+          11.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      672,
+      5564,
+      8288
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H18",
+    "name": "Spectre",
+    "features": "Faceted wedge, swept fins, needle",
+    "pad": [
+      1,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "ship": "nightjar",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "D",
+      "row": 2,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#human case 18",
+    "radius": 4.4,
+    "unitsPerModelUnit": 0.08461538461538462,
+    "base": "nightjar",
+    "role": "gunship",
+    "materials": "iron",
+    "engines": [
+      [
+        -3.976923076923077,
+        0,
+        -0.24115384615384616,
+        0.2690769230769231,
+        -1,
+        0
+      ],
+      [
+        -3.976923076923077,
+        0,
+        0.24115384615384616,
+        0.2690769230769231,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_hook",
+        "base": [
+          1,
+          10,
+          0
+        ],
+        "tip": [
+          7,
+          11,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -5,
+          10,
+          3
+        ],
+        "tip": [
+          -0.9199999999999999,
+          10.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      388,
+      3788,
+      6996
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H19",
+    "name": "Rampart",
+    "features": "Turret rows, slab belt, keel",
+    "pad": [
+      8,
+      7,
+      0
+    ],
+    "drive": "stock",
+    "ship": "sawback",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "D",
+      "row": 3,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#human case 19",
+    "radius": 4.4,
+    "unitsPerModelUnit": 0.08461538461538462,
+    "base": "sawback",
+    "role": "gunship",
+    "materials": "iron",
+    "engines": [
+      [
+        -3.976923076923077,
+        0,
+        -0.7023076923076924,
+        0.2690769230769231,
+        -1,
+        0
+      ],
+      [
+        -3.976923076923077,
+        0,
+        0,
+        0.2690769230769231,
+        -1,
+        0
+      ],
+      [
+        -3.976923076923077,
+        0,
+        0.7023076923076924,
+        0.2690769230769231,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_flak",
+        "base": [
+          8,
+          10,
+          0
+        ],
+        "tip": [
+          14,
+          11,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          2,
+          10,
+          3
+        ],
+        "tip": [
+          6.08,
+          10.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      732,
+      6028,
+      13980
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H20",
+    "name": "Lifeline",
+    "features": "Four arms, orange clamps, repair badge",
+    "pad": [
+      2,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "ship": "field_tender",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "D",
+      "row": 3,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#human case 20",
+    "radius": 12,
+    "unitsPerModelUnit": 0.23076923076923078,
+    "base": "field_tender",
+    "role": "special",
+    "materials": "iron",
+    "engines": [
+      [
+        -10.846153846153847,
+        0,
+        -1.9730769230769234,
+        0.5423076923076924,
+        -1,
+        0
+      ],
+      [
+        -10.846153846153847,
+        0,
+        -0.6576923076923078,
+        0.5423076923076924,
+        -1,
+        0
+      ],
+      [
+        -10.846153846153847,
+        0,
+        0.6576923076923078,
+        0.5423076923076924,
+        -1,
+        0
+      ],
+      [
+        -10.846153846153847,
+        0,
+        1.9730769230769234,
+        0.5423076923076924,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_point",
+        "base": [
+          2,
+          11,
+          0
+        ],
+        "tip": [
+          8,
+          12,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -4,
+          11,
+          3
+        ],
+        "tip": [
+          0.08000000000000007,
+          11.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -4,
+          11,
+          -3
+        ],
+        "tip": [
+          0.08000000000000007,
+          11.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      452,
+      5072,
+      10464
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H21",
+    "name": "Thunderhead",
+    "features": "Coil barrel, cradle, flared armor",
+    "pad": [
+      -20,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "ship": "longbow",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "D",
+      "row": 3,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#human case 21",
+    "radius": 9.8,
+    "unitsPerModelUnit": 0.18846153846153849,
+    "base": "longbow",
+    "role": "frigate",
+    "materials": "iron",
+    "engines": [
+      [
+        -8.857692307692309,
+        0,
+        -0.5371153846153847,
+        0.5993076923076924,
+        -1,
+        0
+      ],
+      [
+        -8.857692307692309,
+        0,
+        0.5371153846153847,
+        0.5993076923076924,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "driver",
+        "base": [
+          -20,
+          7,
+          0
+        ],
+        "tip": [
+          46,
+          8,
+          0
+        ],
+        "type": "spinal",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -26,
+          7,
+          3
+        ],
+        "tip": [
+          -21.92,
+          7.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -26,
+          7,
+          -3
+        ],
+        "tip": [
+          -21.92,
+          7.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      852,
+      7164,
+      13660
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H22",
+    "name": "Castle",
+    "features": "Stepped plates, broad turrets, blunt nose",
+    "pad": [
+      9,
+      8,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "D",
+      "row": 4,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#human case 22",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "warden_keel",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -25.307692307692307,
+        0,
+        -4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        0,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          9,
+          16,
+          0
+        ],
+        "tip": [
+          15,
+          17,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          3,
+          16,
+          3
+        ],
+        "tip": [
+          3,
+          17.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          3,
+          16,
+          -3
+        ],
+        "tip": [
+          7.08,
+          16.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -3,
+          16,
+          5
+        ],
+        "tip": [
+          1.08,
+          16.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      608,
+      5940,
+      13892
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H23",
+    "name": "Runway",
+    "features": "Twin strips, deep trench, tower",
+    "pad": [
+      -28,
+      7,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "D",
+      "row": 4,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#human case 23",
+    "radius": 12,
+    "unitsPerModelUnit": 0.23076923076923078,
+    "base": "drop_carrier",
+    "role": "special",
+    "materials": "iron",
+    "engines": [
+      [
+        -10.846153846153847,
+        0,
+        -1.9730769230769234,
+        0.5423076923076924,
+        -1,
+        0
+      ],
+      [
+        -10.846153846153847,
+        0,
+        -0.6576923076923078,
+        0.5423076923076924,
+        -1,
+        0
+      ],
+      [
+        -10.846153846153847,
+        0,
+        0.6576923076923078,
+        0.5423076923076924,
+        -1,
+        0
+      ],
+      [
+        -10.846153846153847,
+        0,
+        1.9730769230769234,
+        0.5423076923076924,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_flak",
+        "base": [
+          -28,
+          12,
+          0
+        ],
+        "tip": [
+          -22,
+          13,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -34,
+          12,
+          3
+        ],
+        "tip": [
+          -29.92,
+          12.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -34,
+          12,
+          -3
+        ],
+        "tip": [
+          -29.92,
+          12.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      352,
+      10066,
+      10466
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H24",
+    "name": "Cleaver",
+    "features": "Shoulders, split tip, central socket",
+    "pad": [
+      0,
+      8,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "D",
+      "row": 4,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#human case 24",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "warden_keel",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -25.307692307692307,
+        0,
+        -1.5346153846153845,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        1.5346153846153845,
+        1.7123076923076923,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          0,
+          12,
+          0
+        ],
+        "tip": [
+          6,
+          13,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          -6,
+          12,
+          3
+        ],
+        "tip": [
+          -6,
+          13.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -6,
+          12,
+          -3
+        ],
+        "tip": [
+          -1.92,
+          12.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -12,
+          12,
+          5
+        ],
+        "tip": [
+          -7.92,
+          12.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      604,
+      4432,
+      15496
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H25",
+    "name": "Iron Gate",
+    "features": "Rear pods, ribbed neck, box bow",
+    "pad": [
+      -6,
+      7,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "E",
+      "row": 1,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#human case 25",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "warden_keel",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -25.307692307692307,
+        0,
+        -4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        0,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          -6,
+          8,
+          0
+        ],
+        "tip": [
+          0,
+          9,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          -12,
+          8,
+          3
+        ],
+        "tip": [
+          -12,
+          9.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -12,
+          8,
+          -3
+        ],
+        "tip": [
+          -7.92,
+          8.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -18,
+          8,
+          5
+        ],
+        "tip": [
+          -13.92,
+          8.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      364,
+      4872,
+      10060
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H26",
+    "name": "Bifrost",
+    "features": "Twin drivers, blue coils, broad stern",
+    "pad": [
+      -24,
+      7,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "E",
+      "row": 1,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#human case 26",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "warden_keel",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -25.307692307692307,
+        0,
+        -7,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        7,
+        1.7123076923076923,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          -24,
+          8,
+          0
+        ],
+        "tip": [
+          -18,
+          9,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          -30,
+          8,
+          3
+        ],
+        "tip": [
+          -30,
+          9.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -30,
+          8,
+          -3
+        ],
+        "tip": [
+          -25.92,
+          8.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -36,
+          8,
+          5
+        ],
+        "tip": [
+          -31.92,
+          8.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      412,
+      4048,
+      14904
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H27",
+    "name": "Bulwark",
+    "features": "Wide armored prow, lattice neck, three drives",
+    "pad": [
+      30,
+      7,
+      0
+    ],
+    "drive": "stock",
+    "ship": "sovereign",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "E",
+      "row": 1,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#human case 27",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "sovereign",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -25.307692307692307,
+        0,
+        -4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        0,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "heavy_driver",
+        "base": [
+          30,
+          11,
+          0
+        ],
+        "tip": [
+          46,
+          12,
+          0
+        ],
+        "type": "spinal",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          24,
+          11,
+          3
+        ],
+        "tip": [
+          24,
+          12.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          24,
+          11,
+          -3
+        ],
+        "tip": [
+          28.08,
+          11.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          18,
+          11,
+          5
+        ],
+        "tip": [
+          22.08,
+          11.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      792,
+      6252,
+      15396
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H28",
+    "name": "Arsenal",
+    "features": "Silo rows, octagonal belt, stepped fortress",
+    "pad": [
+      -18,
+      9,
+      0
+    ],
+    "drive": "stock",
+    "ship": "brickwork",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "E",
+      "row": 2,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#human case 28",
+    "radius": 9.8,
+    "unitsPerModelUnit": 0.18846153846153849,
+    "base": "brickwork",
+    "role": "frigate",
+    "materials": "iron",
+    "engines": [
+      [
+        -8.857692307692309,
+        0,
+        -1.5642307692307695,
+        0.5993076923076924,
+        -1,
+        0
+      ],
+      [
+        -8.857692307692309,
+        0,
+        0,
+        0.5993076923076924,
+        -1,
+        0
+      ],
+      [
+        -8.857692307692309,
+        0,
+        1.5642307692307695,
+        0.5993076923076924,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_siege",
+        "base": [
+          -18,
+          12,
+          0
+        ],
+        "tip": [
+          46,
+          13,
+          0
+        ],
+        "type": "spinal",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -24,
+          12,
+          3
+        ],
+        "tip": [
+          -19.92,
+          12.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -24,
+          12,
+          -3
+        ],
+        "tip": [
+          -19.92,
+          12.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      708,
+      7356,
+      20560
+    ],
+    "status": "Needs revision",
+    "note": "More space between missile rows and raised keel"
+  },
+  {
+    "id": "H29",
+    "name": "Accelerator",
+    "features": "Open coils, armored cheeks, core trench",
+    "pad": [
+      -29,
+      8,
+      0
+    ],
+    "drive": "stock",
+    "ship": "orbital_hammer",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "E",
+      "row": 2,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#human case 29",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "orbital_hammer",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -25.307692307692307,
+        0,
+        -4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        0,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "heavy_driver",
+        "base": [
+          -29,
+          9,
+          0
+        ],
+        "tip": [
+          46,
+          10,
+          0
+        ],
+        "type": "spinal",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          -35,
+          9,
+          3
+        ],
+        "tip": [
+          -35,
+          10.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -35,
+          9,
+          -3
+        ],
+        "tip": [
+          -30.92,
+          9.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -40,
+          9,
+          5
+        ],
+        "tip": [
+          -35.92,
+          9.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      1092,
+      9008,
+      19980
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H30",
+    "name": "Offset",
+    "features": "Projecting cannon, cutaway deck, side towers",
+    "pad": [
+      -22,
+      7,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "E",
+      "row": 2,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#human case 30",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "orbital_hammer",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -25.307692307692307,
+        0,
+        -1.5346153846153845,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        1.5346153846153845,
+        1.7123076923076923,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "heavy_driver",
+        "base": [
+          -22,
+          12,
+          0
+        ],
+        "tip": [
+          46,
+          13,
+          0
+        ],
+        "type": "spinal",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          -28,
+          12,
+          3
+        ],
+        "tip": [
+          -28,
+          13.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -28,
+          12,
+          -3
+        ],
+        "tip": [
+          -23.92,
+          12.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -34,
+          12,
+          5
+        ],
+        "tip": [
+          -29.92,
+          12.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      336,
+      5984,
+      15336
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H31",
+    "name": "Dockyard",
+    "features": "Eight bays, spine, chamfered prow",
+    "pad": [
+      9,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "ship": "warden_keel",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "E",
+      "row": 3,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#human case 31",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "warden_keel",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -25.307692307692307,
+        0,
+        -4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        0,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          9,
+          10,
+          0
+        ],
+        "tip": [
+          15,
+          11,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          3,
+          10,
+          3
+        ],
+        "tip": [
+          3,
+          11.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          3,
+          10,
+          -3
+        ],
+        "tip": [
+          7.08,
+          10.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -3,
+          10,
+          5
+        ],
+        "tip": [
+          1.08,
+          10.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      908,
+      5704,
+      9416
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H32",
+    "name": "Bridge",
+    "features": "Twin hulls, open rectangle, cross members",
+    "pad": [
+      -25,
+      6,
+      14
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "E",
+      "row": 3,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#human case 32",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "warden_keel",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -25.307692307692307,
+        0,
+        -7,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        7,
+        1.7123076923076923,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          -25,
+          7,
+          14
+        ],
+        "tip": [
+          -19,
+          8,
+          14
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          -31,
+          7,
+          17
+        ],
+        "tip": [
+          -31,
+          8.36,
+          17
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -31,
+          7,
+          11
+        ],
+        "tip": [
+          -26.92,
+          7.68,
+          11
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -37,
+          7,
+          19
+        ],
+        "tip": [
+          -32.92,
+          7.68,
+          19
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      332,
+      3808,
+      11856
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H33",
+    "name": "Outpost",
+    "features": "Six pods, narrow nose, broad stern",
+    "pad": [
+      7,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "E",
+      "row": 3,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#human case 33",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "warden_keel",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -25.307692307692307,
+        0,
+        -4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        0,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          7,
+          10,
+          0
+        ],
+        "tip": [
+          13,
+          11,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          1,
+          10,
+          3
+        ],
+        "tip": [
+          1,
+          11.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          1,
+          10,
+          -3
+        ],
+        "tip": [
+          5.08,
+          10.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -5,
+          10,
+          5
+        ],
+        "tip": [
+          -0.9199999999999999,
+          10.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      1004,
+      6076,
+      12024
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H34",
+    "name": "Bastion",
+    "features": "Paired jaws, city blocks, narrow waist",
+    "pad": [
+      -9,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "E",
+      "row": 4,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#human case 34",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "warden_keel",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -25.307692307692307,
+        0,
+        -4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        0,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          -9,
+          7,
+          0
+        ],
+        "tip": [
+          -3,
+          8,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          -15,
+          7,
+          3
+        ],
+        "tip": [
+          -15,
+          8.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -15,
+          7,
+          -3
+        ],
+        "tip": [
+          -10.92,
+          7.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -21,
+          7,
+          5
+        ],
+        "tip": [
+          -16.92,
+          7.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      480,
+      5108,
+      13660
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H35",
+    "name": "Triad",
+    "features": "Three driver apertures, heavy bow, terraces",
+    "pad": [
+      -12,
+      8,
+      0
+    ],
+    "drive": "stock",
+    "ship": "trident_mass",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "E",
+      "row": 4,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#human case 35",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "trident_mass",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -25.307692307692307,
+        0,
+        -4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        0,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "swarm",
+        "base": [
+          -12,
+          12,
+          0
+        ],
+        "tip": [
+          -12,
+          14,
+          0
+        ],
+        "type": "rack",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          -18,
+          12,
+          3
+        ],
+        "tip": [
+          -18,
+          13.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -18,
+          12,
+          -3
+        ],
+        "tip": [
+          -13.92,
+          12.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -24,
+          12,
+          5
+        ],
+        "tip": [
+          -19.92,
+          12.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      992,
+      6316,
+      20796
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H36",
+    "name": "Regent",
+    "features": "Rail prongs, central beak, flared armor",
+    "pad": [
+      -6,
+      7,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "E",
+      "row": 4,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#human case 36",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "warden_keel",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -25.307692307692307,
+        0,
+        -4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        0,
+        1.7123076923076923,
+        -1,
+        0
+      ],
+      [
+        -25.307692307692307,
+        0,
+        4.469230769230769,
+        1.7123076923076923,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          -6,
+          11,
+          0
+        ],
+        "tip": [
+          0,
+          12,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          -12,
+          11,
+          3
+        ],
+        "tip": [
+          -12,
+          12.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -12,
+          11,
+          -3
+        ],
+        "tip": [
+          -7.92,
+          11.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -18,
+          11,
+          5
+        ],
+        "tip": [
+          -13.92,
+          11.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      744,
+      5844,
+      15852
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H37",
+    "name": "Fusion bell",
+    "features": "Remote cylinder, long neck, hammerhead",
+    "pad": [
+      26,
+      6,
+      0
+    ],
+    "drive": "H37",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "F",
+      "row": 1,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#human case 37",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "warden_keel",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -27.46153846153846,
+        0,
+        0,
+        3.769230769230769,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          26,
+          7,
+          0
+        ],
+        "tip": [
+          32,
+          8,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          20,
+          7,
+          3
+        ],
+        "tip": [
+          20,
+          8.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          20,
+          7,
+          -3
+        ],
+        "tip": [
+          24.08,
+          7.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          14,
+          7,
+          5
+        ],
+        "tip": [
+          18.08,
+          7.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      428,
+      2660,
+      5044
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H38",
+    "name": "Splayed nacelles",
+    "features": "V pylons, angled pods, narrow keel",
+    "pad": [
+      9,
+      5,
+      0
+    ],
+    "drive": "H38",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "F",
+      "row": 1,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#human case 38",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "warden_keel",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -24.769230769230766,
+        0,
+        -12.653846153846153,
+        1.8307692307692307,
+        -0.9455185755993168,
+        -0.32556815445715664
+      ],
+      [
+        -24.769230769230766,
+        0,
+        12.653846153846153,
+        1.8307692307692307,
+        -0.9455185755993168,
+        0.32556815445715664
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          9,
+          9,
+          0
+        ],
+        "tip": [
+          15,
+          10,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          3,
+          9,
+          3
+        ],
+        "tip": [
+          3,
+          10.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          3,
+          9,
+          -3
+        ],
+        "tip": [
+          7.08,
+          9.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -3,
+          9,
+          5
+        ],
+        "tip": [
+          1.08,
+          9.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      332,
+      3396,
+      6980
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H39",
+    "name": "Corner vectors",
+    "features": "Four pivots, broad deck, projecting prow",
+    "pad": [
+      8,
+      5,
+      0
+    ],
+    "drive": "H39",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "F",
+      "row": 1,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#human case 39",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "warden_keel",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -21,
+        0.5384615384615384,
+        -12.384615384615383,
+        0.9692307692307692,
+        -0.8660254037844387,
+        -0.49999999999999994
+      ],
+      [
+        -21,
+        0.5384615384615384,
+        12.384615384615383,
+        0.9692307692307692,
+        -0.8660254037844387,
+        0.49999999999999994
+      ],
+      [
+        17.76923076923077,
+        0.5384615384615384,
+        -12.384615384615383,
+        0.9692307692307692,
+        0.8660254037844387,
+        -0.49999999999999994
+      ],
+      [
+        17.76923076923077,
+        0.5384615384615384,
+        12.384615384615383,
+        0.9692307692307692,
+        0.8660254037844387,
+        0.49999999999999994
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          8,
+          11,
+          0
+        ],
+        "tip": [
+          14,
+          12,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          2,
+          11,
+          3
+        ],
+        "tip": [
+          2,
+          12.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          2,
+          11,
+          -3
+        ],
+        "tip": [
+          6.08,
+          11.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -4,
+          11,
+          5
+        ],
+        "tip": [
+          0.08000000000000007,
+          11.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      772,
+      6068,
+      9812
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H40",
+    "name": "Induction ring",
+    "features": "Copper annulus, open center, offset bridge",
+    "pad": [
+      14,
+      6,
+      0
+    ],
+    "drive": "H40",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "F",
+      "row": 2,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#human case 40",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "warden_keel",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -22.615384615384613,
+        0,
+        -4.846153846153846,
+        0.9692307692307692,
+        -0.9781476007338057,
+        -0.20791169081775931
+      ],
+      [
+        -22.615384615384613,
+        0,
+        4.846153846153846,
+        0.9692307692307692,
+        -0.9781476007338057,
+        0.20791169081775931
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          14,
+          11,
+          0
+        ],
+        "tip": [
+          20,
+          12,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          8,
+          11,
+          3
+        ],
+        "tip": [
+          8,
+          12.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          8,
+          11,
+          -3
+        ],
+        "tip": [
+          12.08,
+          11.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          2,
+          11,
+          5
+        ],
+        "tip": [
+          6.08,
+          11.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      740,
+      5124,
+      9320
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H41",
+    "name": "Ribbon drive",
+    "features": "Dark delta, continuous slit, swept edge",
+    "pad": [
+      0,
+      4,
+      0
+    ],
+    "drive": "H41",
+    "ship": "stingray",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "F",
+      "row": 2,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#human case 41",
+    "radius": 2.9,
+    "unitsPerModelUnit": 0.055769230769230765,
+    "base": "stingray",
+    "role": "bomber",
+    "materials": "iron",
+    "engines": [
+      [
+        -2.5096153846153846,
+        0,
+        -0.8365384615384615,
+        0.055769230769230765,
+        -1,
+        0
+      ],
+      [
+        -2.5096153846153846,
+        0,
+        -0.5576923076923077,
+        0.055769230769230765,
+        -1,
+        0
+      ],
+      [
+        -2.5096153846153846,
+        0,
+        -0.27884615384615385,
+        0.055769230769230765,
+        -1,
+        0
+      ],
+      [
+        -2.5096153846153846,
+        0,
+        0,
+        0.055769230769230765,
+        -1,
+        0
+      ],
+      [
+        -2.5096153846153846,
+        0,
+        0.27884615384615385,
+        0.055769230769230765,
+        -1,
+        0
+      ],
+      [
+        -2.5096153846153846,
+        0,
+        0.5576923076923077,
+        0.055769230769230765,
+        -1,
+        0
+      ],
+      [
+        -2.5096153846153846,
+        0,
+        0.8365384615384615,
+        0.055769230769230765,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "swarm",
+        "base": [
+          0,
+          5,
+          0
+        ],
+        "tip": [
+          0,
+          7,
+          0
+        ],
+        "type": "rack",
+        "size": 1
+      }
+    ],
+    "triangles": [
+      200,
+      1080,
+      3632
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H42",
+    "name": "Inboard brakes",
+    "features": "Twin arms, inside jets, front crossbar",
+    "pad": [
+      30,
+      6,
+      0
+    ],
+    "drive": "H42",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "F",
+      "row": 2,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#human case 42",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "trident_mass",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -8.615384615384615,
+        2.692307692307692,
+        -4.458461538461538,
+        1.0769230769230769,
+        0.9205048534524403,
+        0.3907311284892742
+      ],
+      [
+        -8.615384615384615,
+        2.692307692307692,
+        4.458461538461538,
+        1.0769230769230769,
+        0.9205048534524403,
+        -0.3907311284892742
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "swarm",
+        "base": [
+          30,
+          9,
+          0
+        ],
+        "tip": [
+          30,
+          11,
+          0
+        ],
+        "type": "rack",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          24,
+          9,
+          3
+        ],
+        "tip": [
+          24,
+          10.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          24,
+          9,
+          -3
+        ],
+        "tip": [
+          28.08,
+          9.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          18,
+          9,
+          5
+        ],
+        "tip": [
+          22.08,
+          9.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      328,
+      3412,
+      10544
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H43",
+    "name": "Side verniers",
+    "features": "Flank jets, long slab, blunt tail",
+    "pad": [
+      10,
+      6,
+      0
+    ],
+    "drive": "H43",
+    "ship": "minelayer",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "F",
+      "row": 3,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#human case 43",
+    "radius": 12,
+    "unitsPerModelUnit": 0.23076923076923078,
+    "base": "minelayer",
+    "role": "special",
+    "materials": "iron",
+    "engines": [
+      [
+        -6.230769230769231,
+        0.23076923076923078,
+        -4.615384615384616,
+        0.33461538461538465,
+        0.6819983600624985,
+        -0.7313537016191707
+      ],
+      [
+        -1.6153846153846154,
+        0.23076923076923078,
+        -4.615384615384616,
+        0.33461538461538465,
+        0.6819983600624985,
+        -0.7313537016191707
+      ],
+      [
+        3,
+        0.23076923076923078,
+        -4.615384615384616,
+        0.33461538461538465,
+        0.6819983600624985,
+        -0.7313537016191707
+      ],
+      [
+        7.615384615384616,
+        0.23076923076923078,
+        -4.615384615384616,
+        0.33461538461538465,
+        0.6819983600624985,
+        -0.7313537016191707
+      ],
+      [
+        -6.230769230769231,
+        0.23076923076923078,
+        4.615384615384616,
+        0.33461538461538465,
+        0.6819983600624985,
+        0.7313537016191707
+      ],
+      [
+        -1.6153846153846154,
+        0.23076923076923078,
+        4.615384615384616,
+        0.33461538461538465,
+        0.6819983600624985,
+        0.7313537016191707
+      ],
+      [
+        3,
+        0.23076923076923078,
+        4.615384615384616,
+        0.33461538461538465,
+        0.6819983600624985,
+        0.7313537016191707
+      ],
+      [
+        7.615384615384616,
+        0.23076923076923078,
+        4.615384615384616,
+        0.33461538461538465,
+        0.6819983600624985,
+        0.7313537016191707
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_point",
+        "base": [
+          10,
+          10,
+          0
+        ],
+        "tip": [
+          16,
+          11,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          4,
+          10,
+          3
+        ],
+        "tip": [
+          8.08,
+          10.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          4,
+          10,
+          -3
+        ],
+        "tip": [
+          8.08,
+          10.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      380,
+      8504,
+      11592
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H44",
+    "name": "Offset booster",
+    "features": "Exposed tank, side cannon, armored spine",
+    "pad": [
+      1,
+      6,
+      0
+    ],
+    "drive": "H44",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "F",
+      "row": 3,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#human case 44",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "trident_mass",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -25.307692307692307,
+        0,
+        -6.461538461538462,
+        2.692307692307692,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "swarm",
+        "base": [
+          1,
+          7,
+          0
+        ],
+        "tip": [
+          1,
+          9,
+          0
+        ],
+        "type": "rack",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          -5,
+          7,
+          3
+        ],
+        "tip": [
+          -5,
+          8.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -5,
+          7,
+          -3
+        ],
+        "tip": [
+          -0.9199999999999999,
+          7.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          -11,
+          7,
+          5
+        ],
+        "tip": [
+          -6.92,
+          7.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      560,
+      5142,
+      9818
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H45",
+    "name": "Pulse plate",
+    "features": "Curved pusher, pistons, axial emitter",
+    "pad": [
+      18,
+      6,
+      0
+    ],
+    "drive": "H45",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "F",
+      "row": 3,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#human case 45",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "warden_keel",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -16.69230769230769,
+        0,
+        0,
+        1.6153846153846154,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          18,
+          7,
+          0
+        ],
+        "tip": [
+          24,
+          8,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          12,
+          7,
+          3
+        ],
+        "tip": [
+          12,
+          8.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          12,
+          7,
+          -3
+        ],
+        "tip": [
+          16.08,
+          7.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          6,
+          7,
+          5
+        ],
+        "tip": [
+          10.08,
+          7.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      316,
+      2140,
+      7068
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H46",
+    "name": "Gravity impellers",
+    "features": "Twin wells, radial vanes, thick belt",
+    "pad": [
+      26,
+      6,
+      0
+    ],
+    "drive": "H46",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "F",
+      "row": 4,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#human case 46",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "warden_keel",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -22.076923076923077,
+        0,
+        -4.3076923076923075,
+        1.2923076923076922,
+        -1,
+        0
+      ],
+      [
+        -22.076923076923077,
+        0,
+        4.3076923076923075,
+        1.2923076923076922,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          26,
+          11,
+          0
+        ],
+        "tip": [
+          32,
+          12,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          20,
+          11,
+          3
+        ],
+        "tip": [
+          20,
+          12.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          20,
+          11,
+          -3
+        ],
+        "tip": [
+          24.08,
+          11.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          14,
+          11,
+          5
+        ],
+        "tip": [
+          18.08,
+          11.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      784,
+      4776,
+      7456
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H47",
+    "name": "Bow drives",
+    "features": "Forward outriggers, long trails, slim core",
+    "pad": [
+      14,
+      6,
+      0
+    ],
+    "drive": "H47",
+    "ship": "dart",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "F",
+      "row": 4,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#human case 47",
+    "radius": 2.1,
+    "unitsPerModelUnit": 0.04038461538461539,
+    "base": "dart",
+    "role": "interceptor",
+    "materials": "iron",
+    "engines": [
+      [
+        0.525,
+        0,
+        -1.0096153846153846,
+        0.08884615384615385,
+        -0.9961946980917455,
+        -0.08715574274765817
+      ],
+      [
+        0.525,
+        0,
+        1.0096153846153846,
+        0.08884615384615385,
+        -0.9961946980917455,
+        0.08715574274765817
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_gun",
+        "base": [
+          14,
+          11,
+          0
+        ],
+        "tip": [
+          20,
+          12,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      }
+    ],
+    "triangles": [
+      380,
+      2928,
+      9168
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "H48",
+    "name": "Plasma trench",
+    "features": "Forked tail, glowing channel, chisel nose",
+    "pad": [
+      25,
+      6,
+      0
+    ],
+    "drive": "H48",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "F",
+      "row": 4,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#human case 48",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "warden_keel",
+    "role": "capital",
+    "materials": "iron",
+    "engines": [
+      [
+        -22.615384615384613,
+        3.230769230769231,
+        0,
+        1.2384615384615383,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_cannon",
+        "base": [
+          25,
+          10,
+          0
+        ],
+        "tip": [
+          31,
+          11,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "swarm",
+        "base": [
+          19,
+          10,
+          3
+        ],
+        "tip": [
+          19,
+          11.36,
+          3
+        ],
+        "type": "rack",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          19,
+          10,
+          -3
+        ],
+        "tip": [
+          23.08,
+          10.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "r_point",
+        "base": [
+          13,
+          10,
+          5
+        ],
+        "tip": [
+          17.08,
+          10.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      936,
+      3936,
+      10172
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A01",
+    "name": "Swift",
+    "features": "Needle bow, swept fins, satellite blades",
+    "pad": [
+      8,
+      5,
+      0
+    ],
+    "drive": "stock",
+    "ship": "stingtail",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "A",
+      "row": 1,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#organic case 1",
+    "radius": 2.1,
+    "unitsPerModelUnit": 0.04038461538461539,
+    "base": "stingtail",
+    "role": "interceptor",
+    "materials": "acore",
+    "engines": [
+      [
+        -1.776923076923077,
+        0,
+        0,
+        0.1453846153846154,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "shards",
+        "base": [
+          8,
+          10,
+          0
+        ],
+        "tip": [
+          14,
+          11,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      }
+    ],
+    "triangles": [
+      912,
+      2884,
+      12324
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A02",
+    "name": "Manta",
+    "features": "Broad sail, scalloped wings, eye",
+    "pad": [
+      7,
+      7,
+      0
+    ],
+    "drive": "stock",
+    "ship": "glider",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "A",
+      "row": 1,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#organic case 2",
+    "radius": 2.1,
+    "unitsPerModelUnit": 0.04038461538461539,
+    "base": "glider",
+    "role": "interceptor",
+    "materials": "acore",
+    "engines": [
+      [
+        -1.776923076923077,
+        0,
+        0,
+        0.1453846153846154,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "guided",
+        "base": [
+          7,
+          13,
+          0
+        ],
+        "tip": [
+          13,
+          14,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      }
+    ],
+    "triangles": [
+      1092,
+      3380,
+      14708
+    ],
+    "status": "Needs revision",
+    "note": "Fill wing membranes"
+  },
+  {
+    "id": "A03",
+    "name": "Moon",
+    "features": "Crescent, narrow keel, floating vanes",
+    "pad": [
+      2,
+      5,
+      0
+    ],
+    "drive": "stock",
+    "ship": "talon",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "A",
+      "row": 1,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#organic case 3",
+    "radius": 4.4,
+    "unitsPerModelUnit": 0.08461538461538462,
+    "base": "talon",
+    "role": "gunship",
+    "materials": "acore",
+    "engines": [
+      [
+        -3.723076923076923,
+        0,
+        0,
+        0.3046153846153846,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "d_caster",
+        "base": [
+          2,
+          11,
+          0
+        ],
+        "tip": [
+          8,
+          12,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -4,
+          11,
+          3
+        ],
+        "tip": [
+          0.08000000000000007,
+          11.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      812,
+      3368,
+      10920
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A04",
+    "name": "Halo",
+    "features": "Broken arc, filament, needle",
+    "pad": [
+      1,
+      5,
+      0
+    ],
+    "drive": "stock",
+    "ship": "broken_ring",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "A",
+      "row": 2,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#organic case 4",
+    "radius": 9.8,
+    "unitsPerModelUnit": 0.18846153846153849,
+    "base": "broken_ring",
+    "role": "frigate",
+    "materials": "acore",
+    "engines": [
+      [
+        -8.292307692307693,
+        0,
+        0,
+        0.6784615384615386,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "guided",
+        "base": [
+          1,
+          11,
+          0
+        ],
+        "tip": [
+          7,
+          12,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -5,
+          11,
+          3
+        ],
+        "tip": [
+          -0.9199999999999999,
+          11.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -5,
+          11,
+          -3
+        ],
+        "tip": [
+          -0.9199999999999999,
+          11.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      1232,
+      4016,
+      17232
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A05",
+    "name": "Nautilus",
+    "features": "Spiral shell, luminous seams, beak",
+    "pad": [
+      14,
+      7,
+      0
+    ],
+    "drive": "stock",
+    "ship": "bloat_ray",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "A",
+      "row": 2,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#organic case 5",
+    "radius": 2.9,
+    "unitsPerModelUnit": 0.055769230769230765,
+    "base": "bloat_ray",
+    "role": "bomber",
+    "materials": "acore",
+    "engines": [
+      [
+        -2.4538461538461536,
+        0,
+        0,
+        0.20076923076923076,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "orb",
+        "base": [
+          14,
+          11,
+          0
+        ],
+        "tip": [
+          14,
+          13,
+          0
+        ],
+        "type": "rack",
+        "size": 1
+      }
+    ],
+    "triangles": [
+      1384,
+      5292,
+      16620
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A06",
+    "name": "Petal",
+    "features": "Two paired sails, pinched body, swept tips",
+    "pad": [
+      4,
+      5,
+      0
+    ],
+    "drive": "stock",
+    "ship": "trisk",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "A",
+      "row": 2,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#organic case 6",
+    "radius": 2.1,
+    "unitsPerModelUnit": 0.04038461538461539,
+    "base": "trisk",
+    "role": "interceptor",
+    "materials": "acore",
+    "engines": [
+      [
+        -1.776923076923077,
+        0,
+        0,
+        0.1453846153846154,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "d_bolt",
+        "base": [
+          4,
+          11,
+          0
+        ],
+        "tip": [
+          10,
+          12,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      }
+    ],
+    "triangles": [
+      1092,
+      3380,
+      14708
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A07",
+    "name": "Scarab",
+    "features": "Layered carapace, claws, glass bow",
+    "pad": [
+      8,
+      8,
+      0
+    ],
+    "drive": "stock",
+    "ship": "wasp_queen",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "A",
+      "row": 3,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#organic case 7",
+    "radius": 4.4,
+    "unitsPerModelUnit": 0.08461538461538462,
+    "base": "wasp_queen",
+    "role": "gunship",
+    "materials": "acore",
+    "engines": [
+      [
+        -3.723076923076923,
+        0,
+        0,
+        0.3046153846153846,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "shards",
+        "base": [
+          8,
+          15,
+          0
+        ],
+        "tip": [
+          14,
+          16,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          2,
+          15,
+          3
+        ],
+        "tip": [
+          6.08,
+          15.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      1712,
+      4736,
+      23616
+    ],
+    "status": "Needs revision",
+    "note": "Expose forward claws"
+  },
+  {
+    "id": "A08",
+    "name": "Furnace",
+    "features": "Caged sphere, curved jaws, energy tethers",
+    "pad": [
+      -24,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "ship": "sun_lance",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "A",
+      "row": 3,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#organic case 8",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "sun_lance",
+    "role": "capital",
+    "materials": "acore",
+    "engines": [
+      [
+        -23.69230769230769,
+        0,
+        0,
+        1.9384615384615385,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "glass",
+        "base": [
+          -24,
+          11,
+          0
+        ],
+        "tip": [
+          46,
+          12,
+          0
+        ],
+        "type": "spinal",
+        "size": 1
+      },
+      {
+        "weapon": "sweep",
+        "base": [
+          -30,
+          11,
+          3
+        ],
+        "tip": [
+          -25.92,
+          11.68,
+          3
+        ],
+        "type": "emitter",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -30,
+          11,
+          -3
+        ],
+        "tip": [
+          -25.92,
+          11.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -36,
+          11,
+          5
+        ],
+        "tip": [
+          -31.92,
+          11.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      1060,
+      5816,
+      11480
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A09",
+    "name": "Medusa",
+    "features": "Canopy, tendrils, satellites",
+    "pad": [
+      12,
+      8,
+      0
+    ],
+    "drive": "stock",
+    "ship": "mender_bloom",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "A",
+      "row": 3,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#organic case 9",
+    "radius": 12,
+    "unitsPerModelUnit": 0.23076923076923078,
+    "base": "mender_bloom",
+    "role": "special",
+    "materials": "acore",
+    "engines": [
+      [
+        -10.153846153846155,
+        0,
+        0,
+        0.8307692307692308,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "guided",
+        "base": [
+          12,
+          12,
+          0
+        ],
+        "tip": [
+          18,
+          13,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          6,
+          12,
+          3
+        ],
+        "tip": [
+          10.08,
+          12.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          6,
+          12,
+          -3
+        ],
+        "tip": [
+          10.08,
+          12.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      1272,
+      4984,
+      17256
+    ],
+    "status": "Needs revision",
+    "note": "Make canopy less angular"
+  },
+  {
+    "id": "A10",
+    "name": "Terraces",
+    "features": "Stacked decks, spires, lanterns",
+    "pad": [
+      16,
+      9,
+      0
+    ],
+    "drive": "stock",
+    "ship": "tide_sovereign",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "A",
+      "row": 4,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#organic case 10",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "tide_sovereign",
+    "role": "capital",
+    "materials": "acore",
+    "engines": [
+      [
+        -23.69230769230769,
+        0,
+        0,
+        1.9384615384615385,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "glass",
+        "base": [
+          16,
+          17,
+          0
+        ],
+        "tip": [
+          46,
+          18,
+          0
+        ],
+        "type": "spinal",
+        "size": 1
+      },
+      {
+        "weapon": "sweep",
+        "base": [
+          10,
+          17,
+          3
+        ],
+        "tip": [
+          14.08,
+          17.68,
+          3
+        ],
+        "type": "emitter",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          10,
+          17,
+          -3
+        ],
+        "tip": [
+          14.08,
+          17.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          4,
+          17,
+          5
+        ],
+        "tip": [
+          8.08,
+          17.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      1940,
+      8664,
+      23768
+    ],
+    "status": "Needs revision",
+    "note": "Increase terrace relief"
+  },
+  {
+    "id": "A11",
+    "name": "Reliquary",
+    "features": "Oval sanctuary, pearl, towers",
+    "pad": [
+      -34,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "ship": "spire_anchor",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "A",
+      "row": 4,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#organic case 11",
+    "radius": 12,
+    "unitsPerModelUnit": 0.23076923076923078,
+    "base": "spire_anchor",
+    "role": "special",
+    "materials": "acore",
+    "engines": [
+      [
+        -10.153846153846155,
+        0,
+        0,
+        0.8307692307692308,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "sweep",
+        "base": [
+          -34,
+          11,
+          0
+        ],
+        "tip": [
+          -28,
+          12,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -40,
+          11,
+          3
+        ],
+        "tip": [
+          -35.92,
+          11.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -40,
+          11,
+          -3
+        ],
+        "tip": [
+          -35.92,
+          11.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      840,
+      5880,
+      7768
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A12",
+    "name": "Crown",
+    "features": "Raised horns, ribbed shell, towers",
+    "pad": [
+      11,
+      8,
+      0
+    ],
+    "drive": "stock",
+    "ship": "orchid",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "A",
+      "row": 4,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#organic case 12",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "orchid",
+    "role": "capital",
+    "materials": "acore",
+    "engines": [
+      [
+        -23.69230769230769,
+        0,
+        0,
+        1.9384615384615385,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "sweep",
+        "base": [
+          11,
+          14,
+          0
+        ],
+        "tip": [
+          17,
+          15,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      },
+      {
+        "weapon": "sweep",
+        "base": [
+          5,
+          14,
+          3
+        ],
+        "tip": [
+          9.08,
+          14.68,
+          3
+        ],
+        "type": "emitter",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          5,
+          14,
+          -3
+        ],
+        "tip": [
+          9.08,
+          14.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -1,
+          14,
+          5
+        ],
+        "tip": [
+          3.08,
+          14.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      1396,
+      5776,
+      18992
+    ],
+    "status": "Needs revision",
+    "note": "Add forward hooked crest"
+  },
+  {
+    "id": "A13",
+    "name": "Stiletto",
+    "features": "Twin tips, filaments, empty throat",
+    "pad": [
+      -22,
+      5,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "B",
+      "row": 1,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#organic case 13",
+    "radius": 2.1,
+    "unitsPerModelUnit": 0.04038461538461539,
+    "base": "glider",
+    "role": "interceptor",
+    "materials": "thorn",
+    "engines": [
+      [
+        -1.776923076923077,
+        0,
+        0,
+        0.1453846153846154,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "guided",
+        "base": [
+          -22,
+          13,
+          0
+        ],
+        "tip": [
+          -16,
+          14,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      }
+    ],
+    "triangles": [
+      812,
+      2892,
+      10412
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A14",
+    "name": "Canopy",
+    "features": "Single sweeping arch, lower blade, braces",
+    "pad": [
+      -23,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "B",
+      "row": 1,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#organic case 14",
+    "radius": 2.1,
+    "unitsPerModelUnit": 0.04038461538461539,
+    "base": "glider",
+    "role": "interceptor",
+    "materials": "thorn",
+    "engines": [
+      [
+        -1.776923076923077,
+        0,
+        0,
+        0.1453846153846154,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "guided",
+        "base": [
+          -23,
+          15,
+          0
+        ],
+        "tip": [
+          -17,
+          16,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      }
+    ],
+    "triangles": [
+      672,
+      2760,
+      8776
+    ],
+    "status": "Needs revision",
+    "note": "Thinner asymmetric arch"
+  },
+  {
+    "id": "A15",
+    "name": "Trident",
+    "features": "Three blades, open webs, sharp nose",
+    "pad": [
+      -12,
+      4,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "B",
+      "row": 1,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#organic case 15",
+    "radius": 2.1,
+    "unitsPerModelUnit": 0.04038461538461539,
+    "base": "glider",
+    "role": "interceptor",
+    "materials": "thorn",
+    "engines": [
+      [
+        -1.776923076923077,
+        0,
+        0,
+        0.1453846153846154,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "guided",
+        "base": [
+          -12,
+          12,
+          0
+        ],
+        "tip": [
+          -6,
+          13,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      }
+    ],
+    "triangles": [
+      672,
+      2760,
+      8776
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A16",
+    "name": "Briar",
+    "features": "Nested spines, bronze dome, vents",
+    "pad": [
+      -19,
+      8,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "B",
+      "row": 2,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#organic case 16",
+    "radius": 4.4,
+    "unitsPerModelUnit": 0.08461538461538462,
+    "base": "talon",
+    "role": "gunship",
+    "materials": "thorn",
+    "engines": [
+      [
+        -3.723076923076923,
+        0,
+        0,
+        0.3046153846153846,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "d_caster",
+        "base": [
+          -19,
+          13,
+          0
+        ],
+        "tip": [
+          -13,
+          14,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -25,
+          13,
+          3
+        ],
+        "tip": [
+          -20.92,
+          13.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      1532,
+      4664,
+      19704
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A17",
+    "name": "Harpoon",
+    "features": "Long spear, dorsal fins, tail spike",
+    "pad": [
+      -6,
+      5,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "B",
+      "row": 2,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#organic case 17",
+    "radius": 4.4,
+    "unitsPerModelUnit": 0.08461538461538462,
+    "base": "talon",
+    "role": "gunship",
+    "materials": "thorn",
+    "engines": [
+      [
+        -3.723076923076923,
+        0,
+        0,
+        0.3046153846153846,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "d_caster",
+        "base": [
+          -6,
+          12,
+          0
+        ],
+        "tip": [
+          0,
+          13,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -12,
+          12,
+          3
+        ],
+        "tip": [
+          -7.92,
+          12.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      732,
+      3064,
+      10584
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A18",
+    "name": "Sickle",
+    "features": "Overhanging arch, cable stays, beak",
+    "pad": [
+      -22,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "B",
+      "row": 2,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#organic case 18",
+    "radius": 4.4,
+    "unitsPerModelUnit": 0.08461538461538462,
+    "base": "talon",
+    "role": "gunship",
+    "materials": "thorn",
+    "engines": [
+      [
+        -3.723076923076923,
+        0,
+        0,
+        0.3046153846153846,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "d_caster",
+        "base": [
+          -22,
+          17,
+          0
+        ],
+        "tip": [
+          -16,
+          18,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -28,
+          17,
+          3
+        ],
+        "tip": [
+          -23.92,
+          17.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      912,
+      3492,
+      11764
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A19",
+    "name": "Scales",
+    "features": "Overlapping leaves, wires, hidden core",
+    "pad": [
+      -10,
+      8,
+      0
+    ],
+    "drive": "stock",
+    "ship": "shroud",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "B",
+      "row": 3,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#organic case 19",
+    "radius": 2.9,
+    "unitsPerModelUnit": 0.055769230769230765,
+    "base": "shroud",
+    "role": "bomber",
+    "materials": "thorn",
+    "engines": [
+      [
+        -2.4538461538461536,
+        0,
+        0,
+        0.20076923076923076,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "guided",
+        "base": [
+          -10,
+          14,
+          0
+        ],
+        "tip": [
+          -4,
+          15,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      }
+    ],
+    "triangles": [
+      2332,
+      6012,
+      28572
+    ],
+    "status": "Needs revision",
+    "note": "More offset between leaf ends"
+  },
+  {
+    "id": "A20",
+    "name": "Array",
+    "features": "Four prongs, skeletal stays, ribbed roots",
+    "pad": [
+      -32,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "B",
+      "row": 3,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#organic case 20",
+    "radius": 9.8,
+    "unitsPerModelUnit": 0.18846153846153849,
+    "base": "split_crown",
+    "role": "frigate",
+    "materials": "thorn",
+    "engines": [
+      [
+        -8.292307692307693,
+        0,
+        0,
+        0.6784615384615386,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "sweep",
+        "base": [
+          -32,
+          12,
+          0
+        ],
+        "tip": [
+          -26,
+          13,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -38,
+          12,
+          3
+        ],
+        "tip": [
+          -33.92,
+          12.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -38,
+          12,
+          -3
+        ],
+        "tip": [
+          -33.92,
+          12.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      812,
+      3396,
+      10916
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A21",
+    "name": "Reaper",
+    "features": "Tall crescent, internal teeth, forked wings",
+    "pad": [
+      -30,
+      7,
+      0
+    ],
+    "drive": "stock",
+    "ship": "alien_maw",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "B",
+      "row": 3,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#organic case 21",
+    "radius": 2.9,
+    "unitsPerModelUnit": 0.055769230769230765,
+    "base": "alien_maw",
+    "role": "bomber",
+    "materials": "thorn",
+    "engines": [
+      [
+        -2.4538461538461536,
+        0,
+        0,
+        0.20076923076923076,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "d_bomb",
+        "base": [
+          -30,
+          12,
+          0
+        ],
+        "tip": [
+          -30,
+          14,
+          0
+        ],
+        "type": "rack",
+        "size": 1
+      }
+    ],
+    "triangles": [
+      1532,
+      4520,
+      19560
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A22",
+    "name": "Vault",
+    "features": "Long arcs, central spindle, internal ribs",
+    "pad": [
+      -17,
+      5,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "B",
+      "row": 4,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#organic case 22",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "tide_sovereign",
+    "role": "capital",
+    "materials": "thorn",
+    "engines": [
+      [
+        -23.69230769230769,
+        0,
+        0,
+        1.9384615384615385,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "glass",
+        "base": [
+          -17,
+          14,
+          0
+        ],
+        "tip": [
+          46,
+          15,
+          0
+        ],
+        "type": "spinal",
+        "size": 1
+      },
+      {
+        "weapon": "sweep",
+        "base": [
+          -23,
+          14,
+          3
+        ],
+        "tip": [
+          -18.92,
+          14.68,
+          3
+        ],
+        "type": "emitter",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -23,
+          14,
+          -3
+        ],
+        "tip": [
+          -18.92,
+          14.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -29,
+          14,
+          5
+        ],
+        "tip": [
+          -24.92,
+          14.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      816,
+      3820,
+      11340
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A23",
+    "name": "Silver ark",
+    "features": "Reverse sail, looping cables, lower lance",
+    "pad": [
+      22,
+      10,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "B",
+      "row": 4,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#organic case 23",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "tide_sovereign",
+    "role": "capital",
+    "materials": "thorn",
+    "engines": [
+      [
+        -24.23076923076923,
+        0,
+        0,
+        1.9384615384615385,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "glass",
+        "base": [
+          22,
+          14,
+          0
+        ],
+        "tip": [
+          46,
+          15,
+          0
+        ],
+        "type": "spinal",
+        "size": 1
+      },
+      {
+        "weapon": "sweep",
+        "base": [
+          16,
+          14,
+          3
+        ],
+        "tip": [
+          20.08,
+          14.68,
+          3
+        ],
+        "type": "emitter",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          16,
+          14,
+          -3
+        ],
+        "tip": [
+          20.08,
+          14.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          10,
+          14,
+          5
+        ],
+        "tip": [
+          14.08,
+          14.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      1400,
+      5372,
+      17404
+    ],
+    "status": "Needs revision",
+    "note": "Curl cables back toward hub"
+  },
+  {
+    "id": "A24",
+    "name": "Thicket",
+    "features": "Dense serrations, twin horns, dark core",
+    "pad": [
+      -19,
+      8,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "B",
+      "row": 4,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#organic case 24",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "orchid",
+    "role": "capital",
+    "materials": "thorn",
+    "engines": [
+      [
+        -23.69230769230769,
+        0,
+        0,
+        1.9384615384615385,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "sweep",
+        "base": [
+          -19,
+          12,
+          0
+        ],
+        "tip": [
+          -13,
+          13,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      },
+      {
+        "weapon": "sweep",
+        "base": [
+          -25,
+          12,
+          3
+        ],
+        "tip": [
+          -20.92,
+          12.68,
+          3
+        ],
+        "type": "emitter",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -25,
+          12,
+          -3
+        ],
+        "tip": [
+          -20.92,
+          12.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -31,
+          12,
+          5
+        ],
+        "tip": [
+          -26.92,
+          12.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      1692,
+      5488,
+      22032
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A25",
+    "name": "Pincer",
+    "features": "Two slim tips, angular vanes, split tail",
+    "pad": [
+      0,
+      4,
+      0
+    ],
+    "drive": "stock",
+    "ship": "needlefish",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "C",
+      "row": 1,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#organic case 25",
+    "radius": 2.1,
+    "unitsPerModelUnit": 0.04038461538461539,
+    "base": "needlefish",
+    "role": "interceptor",
+    "materials": "thorn",
+    "engines": [
+      [
+        -1.776923076923077,
+        0,
+        0,
+        0.1453846153846154,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "shards",
+        "base": [
+          0,
+          11,
+          0
+        ],
+        "tip": [
+          6,
+          12,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      }
+    ],
+    "triangles": [
+      892,
+      3144,
+      12168
+    ],
+    "status": "Needs revision",
+    "note": "Open central cutouts"
+  },
+  {
+    "id": "A26",
+    "name": "Eclipse",
+    "features": "Heavy crescent, hooked points, spine",
+    "pad": [
+      -6,
+      5,
+      0
+    ],
+    "drive": "stock",
+    "ship": "sabre_ray",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "C",
+      "row": 1,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#organic case 26",
+    "radius": 9.8,
+    "unitsPerModelUnit": 0.18846153846153849,
+    "base": "sabre_ray",
+    "role": "frigate",
+    "materials": "thorn",
+    "engines": [
+      [
+        -8.292307692307693,
+        0,
+        0,
+        0.6784615384615386,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "c_lance",
+        "base": [
+          -6,
+          11,
+          0
+        ],
+        "tip": [
+          0,
+          12,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -12,
+          11,
+          3
+        ],
+        "tip": [
+          -7.92,
+          11.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -12,
+          11,
+          -3
+        ],
+        "tip": [
+          -7.92,
+          11.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      912,
+      3824,
+      12848
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A27",
+    "name": "Shears",
+    "features": "Open center, parallel scythes, rear web",
+    "pad": [
+      -31,
+      5,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "C",
+      "row": 1,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#organic case 27",
+    "radius": 2.1,
+    "unitsPerModelUnit": 0.04038461538461539,
+    "base": "glider",
+    "role": "interceptor",
+    "materials": "thorn",
+    "engines": [
+      [
+        -1.776923076923077,
+        0,
+        0,
+        0.1453846153846154,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "guided",
+        "base": [
+          -31,
+          12,
+          0
+        ],
+        "tip": [
+          -25,
+          13,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      }
+    ],
+    "triangles": [
+      812,
+      2892,
+      10412
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A28",
+    "name": "Leaf",
+    "features": "Closed armor, segmented edges, lance",
+    "pad": [
+      7,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "ship": "bellflower",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "C",
+      "row": 2,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#organic case 28",
+    "radius": 9.8,
+    "unitsPerModelUnit": 0.18846153846153849,
+    "base": "bellflower",
+    "role": "frigate",
+    "materials": "thorn",
+    "engines": [
+      [
+        -8.292307692307693,
+        0,
+        0,
+        0.6784615384615386,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "orb",
+        "base": [
+          7,
+          13,
+          0
+        ],
+        "tip": [
+          7,
+          15,
+          0
+        ],
+        "type": "rack",
+        "size": 1
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          1,
+          13,
+          3
+        ],
+        "tip": [
+          5.08,
+          13.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          1,
+          13,
+          -3
+        ],
+        "tip": [
+          5.08,
+          13.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      2172,
+      6304,
+      27360
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A29",
+    "name": "Raptor",
+    "features": "Four swept fins, long centerline, open ribs",
+    "pad": [
+      0,
+      5,
+      0
+    ],
+    "drive": "stock",
+    "ship": "phase_leaper",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "C",
+      "row": 2,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#organic case 29",
+    "radius": 12,
+    "unitsPerModelUnit": 0.23076923076923078,
+    "base": "phase_leaper",
+    "role": "special",
+    "materials": "thorn",
+    "engines": [
+      [
+        -10.153846153846155,
+        0,
+        0,
+        0.8307692307692308,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "shards",
+        "base": [
+          0,
+          13,
+          0
+        ],
+        "tip": [
+          6,
+          14,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -6,
+          13,
+          3
+        ],
+        "tip": [
+          -1.92,
+          13.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -6,
+          13,
+          -3
+        ],
+        "tip": [
+          -1.92,
+          13.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      892,
+      3648,
+      12672
+    ],
+    "status": "Needs revision",
+    "note": "Narrow keel"
+  },
+  {
+    "id": "A30",
+    "name": "Prism",
+    "features": "Suspended nose, diamond truss, inward arcs",
+    "pad": [
+      -24,
+      5,
+      0
+    ],
+    "drive": "stock",
+    "ship": "gravity_snare",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "C",
+      "row": 2,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#organic case 30",
+    "radius": 12,
+    "unitsPerModelUnit": 0.23076923076923078,
+    "base": "gravity_snare",
+    "role": "special",
+    "materials": "thorn",
+    "engines": [
+      [
+        -10.153846153846155,
+        0,
+        0,
+        0.8307692307692308,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "orb",
+        "base": [
+          -24,
+          12,
+          0
+        ],
+        "tip": [
+          -24,
+          14,
+          0
+        ],
+        "type": "rack",
+        "size": 1
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -30,
+          12,
+          3
+        ],
+        "tip": [
+          -25.92,
+          12.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -30,
+          12,
+          -3
+        ],
+        "tip": [
+          -25.92,
+          12.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      644,
+      3512,
+      9528
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A31",
+    "name": "Carapace",
+    "features": "Nested hooks, layered shell, pointed mandibles",
+    "pad": [
+      1,
+      8,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "C",
+      "row": 3,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#organic case 31",
+    "radius": 9.8,
+    "unitsPerModelUnit": 0.18846153846153849,
+    "base": "split_crown",
+    "role": "frigate",
+    "materials": "thorn",
+    "engines": [
+      [
+        -8.292307692307693,
+        0,
+        0,
+        0.6784615384615386,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "sweep",
+        "base": [
+          1,
+          17,
+          0
+        ],
+        "tip": [
+          7,
+          18,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -5,
+          17,
+          3
+        ],
+        "tip": [
+          -0.9199999999999999,
+          17.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -5,
+          17,
+          -3
+        ],
+        "tip": [
+          -0.9199999999999999,
+          17.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      2492,
+      6836,
+      30900
+    ],
+    "status": "Needs revision",
+    "note": "Increase spacing between lower hooks"
+  },
+  {
+    "id": "A32",
+    "name": "Prongs",
+    "features": "Three long spines, green vents, braces",
+    "pad": [
+      -8,
+      5,
+      0
+    ],
+    "drive": "stock",
+    "ship": "split_crown",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "C",
+      "row": 3,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#organic case 32",
+    "radius": 9.8,
+    "unitsPerModelUnit": 0.18846153846153849,
+    "base": "split_crown",
+    "role": "frigate",
+    "materials": "thorn",
+    "engines": [
+      [
+        -8.292307692307693,
+        0,
+        0,
+        0.6784615384615386,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "sweep",
+        "base": [
+          -8,
+          11,
+          0
+        ],
+        "tip": [
+          -2,
+          12,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -14,
+          11,
+          3
+        ],
+        "tip": [
+          -9.92,
+          11.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -14,
+          11,
+          -3
+        ],
+        "tip": [
+          -9.92,
+          11.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      960,
+      3712,
+      11232
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A33",
+    "name": "Harvester",
+    "features": "Broad sweeping wings, inner ribs, needle",
+    "pad": [
+      -4,
+      6,
+      0
+    ],
+    "drive": "stock",
+    "ship": "hookbill",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "C",
+      "row": 3,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#organic case 33",
+    "radius": 4.4,
+    "unitsPerModelUnit": 0.08461538461538462,
+    "base": "hookbill",
+    "role": "gunship",
+    "materials": "thorn",
+    "engines": [
+      [
+        -3.723076923076923,
+        0,
+        0,
+        0.3046153846153846,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "r_hook",
+        "base": [
+          -4,
+          11,
+          0
+        ],
+        "tip": [
+          2,
+          12,
+          0
+        ],
+        "type": "turret",
+        "size": 1
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -10,
+          11,
+          3
+        ],
+        "tip": [
+          -5.92,
+          11.68,
+          3
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      1952,
+      5412,
+      21956
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A34",
+    "name": "Lattice",
+    "features": "Oval cage, zigzag ribs, inner dart",
+    "pad": [
+      -14,
+      5,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "C",
+      "row": 4,
+      "column": 1
+    },
+    "recipe": "src/shipyard.js#organic case 34",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "tide_sovereign",
+    "role": "capital",
+    "materials": "thorn",
+    "engines": [
+      [
+        -23.69230769230769,
+        0,
+        0,
+        1.9384615384615385,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "glass",
+        "base": [
+          -14,
+          11,
+          0
+        ],
+        "tip": [
+          46,
+          12,
+          0
+        ],
+        "type": "spinal",
+        "size": 1
+      },
+      {
+        "weapon": "sweep",
+        "base": [
+          -20,
+          11,
+          3
+        ],
+        "tip": [
+          -15.92,
+          11.68,
+          3
+        ],
+        "type": "emitter",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -20,
+          11,
+          -3
+        ],
+        "tip": [
+          -15.92,
+          11.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -26,
+          11,
+          5
+        ],
+        "tip": [
+          -21.92,
+          11.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      832,
+      3676,
+      9692
+    ],
+    "status": "Reviewed"
+  },
+  {
+    "id": "A35",
+    "name": "Ascendant",
+    "features": "Twin high arches, thick keel, braided tail",
+    "pad": [
+      2,
+      7,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "C",
+      "row": 4,
+      "column": 2
+    },
+    "recipe": "src/shipyard.js#organic case 35",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "tide_sovereign",
+    "role": "capital",
+    "materials": "thorn",
+    "engines": [
+      [
+        -23.69230769230769,
+        0,
+        0,
+        1.9384615384615385,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "glass",
+        "base": [
+          2,
+          15,
+          0
+        ],
+        "tip": [
+          46,
+          16,
+          0
+        ],
+        "type": "spinal",
+        "size": 1
+      },
+      {
+        "weapon": "sweep",
+        "base": [
+          -4,
+          15,
+          3
+        ],
+        "tip": [
+          0.08000000000000007,
+          15.68,
+          3
+        ],
+        "type": "emitter",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -4,
+          15,
+          -3
+        ],
+        "tip": [
+          0.08000000000000007,
+          15.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -10,
+          15,
+          5
+        ],
+        "tip": [
+          -5.92,
+          15.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      1920,
+      6284,
+      24332
+    ],
+    "status": "Needs revision",
+    "note": "Loop outer cables around aft nacelle"
+  },
+  {
+    "id": "A36",
+    "name": "Thorn",
+    "features": "Bronze crest, seven spears, black core",
+    "pad": [
+      -12,
+      8,
+      0
+    ],
+    "drive": "stock",
+    "reference": {
+      "source": "concepts/Fleet.html",
+      "sheet": "C",
+      "row": 4,
+      "column": 3
+    },
+    "recipe": "src/shipyard.js#organic case 36",
+    "radius": 28,
+    "unitsPerModelUnit": 0.5384615384615384,
+    "base": "orchid",
+    "role": "capital",
+    "materials": "thorn",
+    "engines": [
+      [
+        -23.69230769230769,
+        0,
+        0,
+        1.9384615384615385,
+        -1,
+        0
+      ]
+    ],
+    "mounts": [
+      {
+        "weapon": "sweep",
+        "base": [
+          -12,
+          13,
+          0
+        ],
+        "tip": [
+          -6,
+          14,
+          0
+        ],
+        "type": "emitter",
+        "size": 1
+      },
+      {
+        "weapon": "sweep",
+        "base": [
+          -18,
+          13,
+          3
+        ],
+        "tip": [
+          -13.92,
+          13.68,
+          3
+        ],
+        "type": "emitter",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -18,
+          13,
+          -3
+        ],
+        "tip": [
+          -13.92,
+          13.68,
+          -3
+        ],
+        "type": "turret",
+        "size": 0.68
+      },
+      {
+        "weapon": "d_point",
+        "base": [
+          -24,
+          13,
+          5
+        ],
+        "tip": [
+          -19.92,
+          13.68,
+          5
+        ],
+        "type": "turret",
+        "size": 0.68
+      }
+    ],
+    "triangles": [
+      1832,
+      6804,
+      23348
+    ],
+    "status": "Reviewed"
+  }
+]

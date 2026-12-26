@@ -535,3 +535,15 @@ test('construction zones match spatial placement rules for friendly, allied and 
   assert.equal(sim.buildZones(0,'extractor').fields.length,2);
   assert.equal(sim.buildZones(0,'siphon').fields.length,1);
 });
+
+test('cosmetic engine swaps are whitelisted and shared without modifying combat',()=>{
+  const r=roomWith(2,'fleet'),[a,b]=r.members;
+  r.message(b,{t:'pick',faction:'human',sub:'line'});
+  r.message(b,{t:'style',id:'dart',style:{drive:'H38',parts:['nuclear'],damage:9999}});
+  r.message(b,{t:'style',id:'anvil',style:{drive:'untrusted'}});
+  r.start({map:DATA.maps.duel});
+  const setup=a.ws.messages.at(-1).setup;
+  assert.deepEqual(setup,b.ws.messages.at(-1).setup);
+  assert.deepEqual(setup.players[1].styles.dart,{drive:'H38',paint:'faction',seed:0});
+  assert.equal(setup.players[1].styles.anvil.drive,undefined);
+});

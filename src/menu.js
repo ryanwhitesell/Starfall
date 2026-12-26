@@ -270,7 +270,7 @@ const TIER_NAMES = ['None', 'Tier I', 'Tier II', 'Tier III'];
 function fleetChoices(slot) {
   // a guest's own designs are not part of the host's match
   const custom = slot.control === 'net' || lobby?.me ? {} : cleanCustom(customContent()).ships;
-  const own = Object.keys(custom).filter((id) => custom[id].faction === slot.faction).sort();
+  const own = Object.keys(custom).filter((id) => custom[id].faction === slot.faction && !(lobby && custom[id].design?.blueprint)).sort();
   const ids = [...rosterOf(DATA, slot.faction, subKey(DATA, slot.faction, slot.sub)), ...own];
   return ids.map((id) => ({ id, def: custom[id] || DATA.ships[id] }));
 }
@@ -365,6 +365,7 @@ function makeSetup(d, online = false) {
   // The server distributes the source map. Both network peers scale it on receipt.
   const map = online ? source : scaleBattleMap(source,d.mapScale);
   const custom = cleanCustom(customContent());
+  if(online)for(const [id,s] of Object.entries(custom.ships))if(s.design?.blueprint)delete custom.ships[id];
   d.mapName = map.name;
   return configureMatch({
     mode: d.mode === 'fleet' ? 'fleet' : 'war', map: { ...map, starts: map.starts.map((_, i) => map.starts[d.slots[i].place ?? i]) }, cap: d.cap, fleetSize: d.cap,

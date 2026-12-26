@@ -6,8 +6,9 @@ import pathlib
 
 here = pathlib.Path(__file__).parent
 # concatenation order matters
-FILES = ['dmath.js', 'state.js', 'tech.js', 'ai.js', 'sim.js', 'powers.js', 'meshes.js', 'fleet-models.js', 'structures.js', 'shaders.js', 'render.js', 'fx.js', 'sound.js',
-         'scene.js', 'hud.js', 'input.js', 'menu.js', 'admin.js', 'ship-pickers.js', 'protocol.js', 'fleet-presets.js', 'appearance.js', 'net.js', 'editors.js', 'tutorial.js', 'main.js']
+FILES = ['dmath.js', 'state.js', 'tech.js', 'ai.js', 'sim.js', 'powers.js', 'meshes.js', 'fleet-models.js', 'sockets.js', 'blueprints.js', 'shipyard.js', 'structures.js',
+         'fleet/kit.js', 'fleet/human.js', 'fleet/alien.js', 'fleet/hull.js', 'fleet/store.js', 'shaders.js', 'fleet/shader.js', 'render.js', 'fx.js', 'sound.js', 'fleet/guns.js',
+         'scene.js', 'hud.js', 'input.js', 'menu.js', 'admin.js', 'ship-pickers.js', 'protocol.js', 'fleet-presets.js', 'appearance.js', 'net.js', 'editors.js', 'yard-ui.js', 'tutorial.js', 'main.js']
 
 data = {p.stem: json.loads(p.read_text(encoding='utf8')) for p in sorted((here / 'data').glob('*.json'))}
 
@@ -36,8 +37,8 @@ js += f"const BUILD = '{hashlib.sha256((code + js).encode()).hexdigest()[:12]}';
 out = here / 'dist'
 out.mkdir(exist_ok=True)
 # Use the same data, version and validators on the match server.
-server = js + '\n'.join((here / 'src' / f).read_text(encoding='utf8') for f in ['tech.js', 'protocol.js'])
-(out / 'rules.cjs').write_text(server + '\nmodule.exports={DATA,BUILD,PROTOCOL,PAINTS,matchOptions,scaleBattleMap,configureMatch,cleanCommand,cleanName,cleanText,subKey,rosterOf};', encoding='utf8')
+server = js + '\n'.join((here / 'src' / f).read_text(encoding='utf8') for f in ['sockets.js', 'blueprints.js', 'tech.js', 'protocol.js'])
+(out / 'rules.cjs').write_text(server + '\nmodule.exports={DATA,BUILD,PROTOCOL,PAINTS,DRIVES,CONCEPT_BY_UNIT,matchOptions,scaleBattleMap,configureMatch,cleanCommand,cleanName,cleanText,subKey,rosterOf};', encoding='utf8')
 js += code
 # everything runs inside one async function; startup errors are shown on screen
 wrapped = ("(async()=>{\n" + js + "\n})().catch(e=>{console.error(e);document.getElementById('loading').hidden=true;"
