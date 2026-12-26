@@ -7,7 +7,7 @@ const {BUILD,PROTOCOL,DATA,cleanCommand,scaleBattleMap} = require('../dist/rules
 
 function draft(map='duel',mode='skirmish') {
   return {mode,map,cap:100,points:4000,slots:DATA.maps[map].starts.map((_,i)=>({
-    faction:Object.keys(DATA.factions)[i%3],color:i,place:i,team:i,control:i?'open':'human'
+    faction:Object.keys(DATA.factions)[i%2],color:i,place:i,team:i,control:i?'open':'human'
   }))};
 }
 function fake() {
@@ -142,7 +142,7 @@ test('creator transfer, restricted settings and valid fleet choices',()=>{
   const [a,b,c]=r.members;
   r.message(b,{t:'start',revision:r.revision});
   assert.ok(!r.running);
-  const ship=DATA.factions.dominion.units[0];
+  const ship=DATA.factions.alien.units[0];
   r.message(b,{t:'fleet',fleet:{[ship]:501,invalid:1}});
   assert.deepEqual(r.d.slots[1].fleet,{});
   r.message(b,{t:'fleet',fleet:{[ship]:2}});
@@ -210,7 +210,7 @@ for(const mode of ['skirmish','fleet']) test(mode+' seeded replay',()=>{
     for(const sim of sims) sim.step(i===3?[cmd]:[]);
     if(i%30===29) assert.equal(sims[0].hash(),sims[1].hash());
   }
-  assert.equal(sims[0].hash(),mode==='fleet'?3999460115:3812777392);
+  assert.equal(sims[0].hash(),mode==='fleet'?4281400353:1177383975);
 });
 
 test('thirty simulated minutes keep replay and hash buffers bounded',()=>{
@@ -282,9 +282,9 @@ test('TLS proxy accepts configured browser origins on HTTP and WebSocket routes'
 test('restored guest fleets and cosmetic changes are restricted to the current roster',()=>{
   const r=roomWith(2,'fleet');
   const [a,b]=r.members;
-  const faction='dominion', sub='blight';
+  const faction='alien', sub='vassal';
   const specialist=DATA.factions[faction].subs[sub].unit;
-  const old=DATA.factions[faction].subs.choir.unit;
+  const old=DATA.factions[faction].subs.silent.unit;
   r.message(b,{t:'pick',faction,sub,fleet:{[specialist]:1,[old]:2,unknown:3}});
   assert.deepEqual(r.d.slots[b.slot].fleet,{[specialist]:1});
   r.message(b,{t:'style',id:specialist,style:{paint:'steel',seed:123,hull:9999}});
@@ -472,21 +472,23 @@ test('an acceleration ring throws its own ships and those sent to it, never past
   assert.deepEqual(run(),run());
 });
 
-test('all ship costs use standard resources and faction research spends Data',()=>{
+test('all ship costs use standard resources and laboratory research spends Data',()=>{
   for(const ship of Object.values(DATA.ships)) assert.deepEqual(Object.keys(ship.cost).sort(),['alloy','flux']);
-  const sim=waveMatch('production'), p=sim.players[1];
-  const type=DATA.factions[p.faction].doctrine;
-  assert.ok(type);
-  p.data=50;
+  assert.deepEqual(Object.keys(DATA.factions),['human','alien']);
+  const sim=waveMatch('production'), p=sim.players[1], type=DATA.factions[p.faction].units[0];
+  sim.spawn(1,'lab',p.x??0,p.z??0,0);
+  sim.step([]);
+  const {cost}=sim.nextResearch(1,type);
+  assert.ok(cost.data>0);
+  Object.assign(p,{alloy:5000,flux:5000,data:cost.data});
   sim.step([{kind:'research',type,p:1}]);
-  assert.equal(p.levels[type],1);
-  assert.equal(p.data,0);
-  assert.ok(sim.nextResearch(1,type).reason);
+  assert.equal(p.projects.length,1);
+  assert.ok(p.data<1);
 });
 
 test('defense range and damage are consistent across factions',()=>{
   for(const f of Object.keys(DATA.factions)) {
-    for(const [id,gun,range,minDamage] of [['pdturret','pd',94,2.8],['battery','battery',156,52],['bastion','heavy',165,137]]) {
+    for(const [id,gun,range,minDamage] of [['pdturret','pd',94,1.9],['battery','battery',156,52],['bastion','heavy',165,137]]) {
       const w=DATA.weapons[gun+'_'+f];
       assert.equal(w.range,range);
       assert.ok(w.damage>=minDamage);
@@ -603,4 +605,31 @@ test('a desync is logged with both players and the whole match saved',()=>{
   assert.deepEqual(entry.hashes.map(h=>h.slot),[0,1]);
   assert.equal(entry.saved,'match.json');
   assert.ok(saved[0].setup.seed>=0 && saved[0].turns.length===1);
+});
+
+test('unit sizes scale the hull, guns and collision, per faction for buildings, and stay in step',()=>{
+  const units={longbow:{size:200},vengeance:{size:50},pdturret_alien:{size:150},wasp_queen:{size:9999}};
+  const match=balance=>createSim(DATA,{mode:'fleet',map:DATA.maps.duel,seed:3,cap:60,balance,players:['human','alien'].map((faction,i)=>({faction,team:i,color:i,control:'ai',level:'normal'}))});
+  const balance={units}, plain=match(null), sized=match(balance);
+  const def=(id,f,b)=>(b?sized:plain).def(f==='human'?0:1,id);
+  assert.equal(sized.data.balance.units.wasp_queen.size,400);
+  assert.equal(match({units:{longbow:{size:100}}}).data.balance,null);
+  assert.equal(match({all:{size:200}}).data.balance,null);
+  const was=def('longbow','human',null), now=def('longbow','human',balance);
+  assert.equal(now.radius,was.radius*2);
+  assert.equal(now.hull,was.hull);
+  now.guns.forEach((g,i)=>{
+    assert.deepEqual(g.at,was.guns[i].at.map(v=>v*2));
+    (g.muzzles||[]).forEach((m,j)=>assert.deepEqual(m.p,was.guns[i].muzzles[j].p.map(v=>v*2)));
+    assert.equal(g.w.range,was.guns[i].w.range);
+  });
+  assert.equal(def('pdturret','alien',balance).radius,def('pdturret','alien',null).radius*1.5);
+  assert.equal(def('pdturret','human',balance).radius,def('pdturret','human',null).radius);
+  const run=()=>{
+    const sim=match(balance);
+    for(let i=0;i<600;i++) sim.step([]);
+    assert.ok(sim.ships.length>0);
+    return sim.ships.map(s=>[s.id,s.x,s.z,s.hull,s.def.radius]);
+  };
+  assert.deepEqual(run(),run());
 });

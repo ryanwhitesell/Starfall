@@ -14,17 +14,16 @@ A browser-based space RTS. Visit the game site in a WebGPU-capable browser. Solo
 - **Fleet battle:** no building; every side spends a points budget (1,000 to 20,000, with a handicap per player) on squads of ships, within the unit cap. A squad costs about a fifth of its Alloy and Flux price. A side that chooses nothing gets a standard mix. Also playable online: any player can switch the game type, and each player picks their own ships in the lobby.
 - **Online multiplayer:** up to 8 players with chat, private invitations and public lobbies.
 - **Galaxy conquest:** win battles to take a galaxy system by system.
-- **Editors:** weapon creator, ship builder, map editor, galaxy editor.
+- **Editors:** weapon creator, ship builder, ship and building sizes, map editor, galaxy editor.
 
 ### Factions
 
-| Faction | Weapons | Data doctrines |
-|---|---|---|
-| Lumen Concord | Lasers | None |
-| Hollow Dominion | Plasma | Damage and hull |
-| Rustfang Corsairs | Autocannon and bombs | Speed and damage |
-| Human Navy | Mass drivers, autocannons, missiles | None |
-| Alien Conclave | Guided plasma, crystal shards, beams | None |
+| Faction | Weapons |
+|---|---|
+| Human Navy | Mass drivers, autocannons, missiles |
+| Alien Conclave | Guided plasma, crystal shards, beams |
+
+The original three factions (Lumen Concord, Hollow Dominion and Rustfang Corsairs) are retired. Their ships, buildings, weapons and rules are kept, still playable, on the [`closet/original-factions`](https://github.com/ryanwhitesell/Starfall/tree/closet/original-factions) branch.
 
 **Human Navy** ships trade shields for armour and deal 20% more damage below 65% hull. The Drop Carrier automatically boards a nearby unshielded enemy ship or completed building at 35% hull or less. Command Nexuses are immune. Captures require free unit capacity for ships and have a 45-second cooldown per carrier. Flak Barges, Sawbacks, Brickworks and Citadels can intercept missiles. The Vengeance is a heavy cruiser between the frigates and the capital ships: it needs no drydock upgrade, and its four fixed siege cannons fire one at a time, alternating between its two arms, so keep its bow on the target. Nightjars, the Vesper frigate and the Umbra capital ship are cloaked whenever they have not fired or been hit for a few seconds. Drop Carriers and Warden Keels keep a wing of eight Darts and replace the ones they lose.
 
@@ -50,17 +49,10 @@ Some branches also build their own version of the main buildings: the Line Navy 
 | The Artisans | Shield and hull bonuses | Sanctuary | Mender Bloom |
 | Vassal Swarm | Cheaper ships with weaker shields | Swarm surge | Gravity Snare |
 | Silent Blades | Faster camouflage | Ambush | Phase Leaper |
-| Aegis Order | Stronger shields | Bulwark: dome that stops incoming fire | Warden, recharges nearby shields |
-| Verdant Fleet | Slow self-repair | Bloom: area repair | Mender, repairs nearby ships |
-| Starwatch | Longer range and sensors | Farsight: reveals enemies, they take more damage | Lancer, long-range sniper |
-| The Choir | Grouped ships hit harder | Dissonance: halves enemy damage | Cantor, slows enemies |
-| Blight Forge | Weapons corrode | Plague Cloud | Rotwing, leaves poison clouds |
-| Null Court | More damage to shields | Silence: stops enemy guns | Eraser, cloaked disruptor |
-| Redjaw Clan | More damage to buildings | Blood Frenzy: faster fire | Ripper, rams |
-| Ghost Tide | Ships cloak while waiting | Vanish: cloaks a group | Wraith, cloaked torpedoes |
-| Scrap Barons | Salvages wrecks | Jury-Rig: wrecks fight for you | Magpie, steals ships |
 
-The Warden, Cantor, Magpie, Mender and Lancer need the Capital Drydock; the other four come from the Shipyard. A cloaked ship is only seen from close by, or under Farsight.
+Specialist ships come from the Capital Drydock. A cloaked ship is only seen from close by.
+
+**Point Defence** towers carry two miniguns that spin up on fighters and bombers. Their upgrades add a faster spin, missile interception and armour-piercing rounds.
 
 **Warping in large ships.** Frigates, capital ships and other large ships do not leave the shipyard. When one is finished, press `0` (or its Warp in button) and click the map or minimap where it should drop out of light speed. It arrives 2.5 seconds later, visible to everyone, and cannot arrive close to an enemy base. Computer players still launch theirs from the shipyard.
 
@@ -73,6 +65,12 @@ The Warden, Cantor, Magpie, Mender and Lancer need the Capital Drydock; the othe
 Open **Settings → Open designer**. The first tab shows, for each faction and sub-faction, what every building, ship and technology needs and what it leads to. The second tab charts unit stats and lets you change them as percentages, for everything, one faction or one unit.
 
 Use **Download balance.json** to save your changes. Load the file under **Settings → Balance file**. In online games the host's file applies to everyone. The tutorial always uses standard values.
+
+### Ship and building sizes
+
+Open **Editors → Ship and building sizes** to see everything side by side at its true size and change each one from 25% to 300%. Buildings have a size for each faction. Sizes are saved in the browser and used in every new match you start. In online games the host's sizes apply. A larger ship keeps its hull, guns and range, but is easier to hit and needs more room. **Copy sizes and notes** gives the list as text.
+
+The **Grid size** slider, there and in the toolbar above the command windows, sets the distance between the battlefield's grid lines.
 
 ## Online multiplayer
 

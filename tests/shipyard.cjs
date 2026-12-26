@@ -95,7 +95,7 @@ test('point defence can intercept modular missiles',()=>{
 });
 
 test('legacy generator designs keep their shape, weapons, price and ID',()=>{
-  const legacy=makeShip({name:'Wayfarer',role:'frigate',faction:'concord',design:{width:1.4,engineLayout:'twin'},guns:['r_gun']},{});
+  const legacy=makeShip({name:'Wayfarer',role:'frigate',faction:'human',design:{width:1.4,engineLayout:'twin'},guns:['r_gun']},{});
   const saved=cleanCustom({ships:{s_old:{...legacy,model:'s_old'}}});
   assert.equal(saved.ships.s_old.design.blueprint,undefined);
   assert.equal(saved.ships.s_old.design.width,1.4);

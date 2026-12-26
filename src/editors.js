@@ -205,7 +205,7 @@ function dimensions(design, radius) {
 // turn a design into the stats the simulation uses; better stats and guns cost more
 function makeShip(spec, weapons) {
   const design=cleanDesign(spec.design), yard=design.blueprint && yardBase(design.blueprint);
-  const faction = yard?.faction || (Object.hasOwn(DATA.factions, spec.faction) ? spec.faction : 'concord');
+  const faction = yard?.faction || (Object.hasOwn(DATA.factions, spec.faction) ? spec.faction : 'human');
   const role = yard?.role || oneOf(spec.role, Object.keys(ROLE_NAMES));
   const roleIndex = Object.keys(ROLE_NAMES).indexOf(role);
   const base = yard || DATA.ships[DATA.factions[faction].units[roleIndex]];
@@ -301,9 +301,9 @@ function wireFields(root, apply) {
 }
 
 // ---------------------------------------------------------------- live previews
-async function openPreview(custom, env = 'void', faction = 'concord') {
+async function openPreview(custom, env = 'void', faction = 'human') {
   const map = { ...DATA.maps.duel, env, nodes: [], starts: [{ x: 0, z: 0 }, { x: 60, z: 0 }] };
-  const players = [0, 1].map((i) => ({ faction: 'concord', team: i, color: i, control: 'none', name: '' }));
+  const players = [0, 1].map((i) => ({ faction: 'human', team: i, color: i, control: 'none', name: '' }));
   players[0].faction = faction;
   players[0].color = DATA.factions[faction].color;
   G.preview = true;
@@ -354,14 +354,14 @@ function closePreview() {
 // ---------------------------------------------------------------- weapon creator
 let weaponDraft = null, weaponId = null, rangeInfo = null;
 
-const targetDummy = (name, size, radius, cls) => ({ ...DATA.ships.resolve, name, size, fighter: false, squad: 1, radius, weapons: [], speed: 0, turn: 0, accel: 0, hull: 1e6, armor: 0, shield: 0, shieldRegen: 0, sight: 0, model: cls, custom: false });
+const targetDummy = (name, size, radius, cls) => ({ ...DATA.ships.longbow, name, size, fighter: false, squad: 1, radius, weapons: [], speed: 0, turn: 0, accel: 0, hull: 1e6, armor: 0, shield: 0, shieldRegen: 0, sight: 0, model: cls, custom: false });
 function firingRange() {
   const w = { ...weaponDraft };
   const custom = {
     weapons: { w_test: w },
     ships: {
-      s_gun: { ...DATA.ships.sentinel, squad: 1, speed: 0, turn: 3, sight: 250, radius: 4.4, weapons: [{ weapon: 'w_test', at: [2.5, 0.8, 0] }], model: 'sentinel' },
-      s_big: targetDummy('Target hulk', 'large', 10, 'marauder'), s_mid: targetDummy('Target barge', 'medium', 4.4, 'brawler'),
+      s_gun: { ...DATA.ships.sawback, squad: 1, speed: 0, turn: 3, sight: 250, radius: 4.4, weapons: [{ weapon: 'w_test', at: [2.5, 0.8, 0] }], model: 'sawback' },
+      s_big: targetDummy('Target hulk', 'large', 10, 'hammerhead'), s_mid: targetDummy('Target barge', 'medium', 4.4, 'talon'),
     },
   };
   openPreview(custom).then(() => {
@@ -487,7 +487,7 @@ function wireShipLocks(root) {
   }
 }
 const LOCK_AFTER = 10000;
-const freshShip = () => ({ name: 'New ship', faction: 'concord', role: 'interceptor', design: cleanDesign({ detail: 1 }), tune: { armor: 1, shield: 1, speed: 1, agility: 1, sensors: 1 }, guns: [], systems: [], hardpoints: 0 });
+const freshShip = () => ({ name: 'New ship', faction: 'human', role: 'interceptor', design: cleanDesign({ detail: 1 }), tune: { armor: 1, shield: 1, speed: 1, agility: 1, sensors: 1 }, guns: [], systems: [], hardpoints: 0 });
 // a random shape, for inspiration
 function randomDesign(random = Math.random, originalCatalog = false) {
   // Previously saved lobby seeds select by index. Keep their original pool sizes.
@@ -505,7 +505,7 @@ function showShip() {
   const lib = customContent();
   const ship = makeShip(shipSpec, lib.weapons);
   const custom = { weapons: lib.weapons, ships: { s_view: { ...ship, squad: 1, speed: 0, turn: 0, weapons: fireTest ? ship.weapons : [], model: 's_view', ...(fireTest && { sight: 260 }) } } };
-  if (fireTest) custom.ships.s_big = targetDummy('Target hulk', 'large', 10, 'marauder');
+  if (fireTest) custom.ships.s_big = targetDummy('Target hulk', 'large', 10, 'hammerhead');
   const known = { ...DATA.weapons, ...lib.weapons };
   fireGap = Math.max(ship.radius * 2 + 24, Math.min(110, ...ship.weapons.map((g) => (known[g.weapon] || DATA.weapons[`${g.weapon}_${ship.faction}`]).range * 0.75)));
   openPreview(custom, 'azure', ship.faction).then(() => {
@@ -849,12 +849,12 @@ function cleanGalaxy(g) {
 function defaultGalaxy() {
   const at = (name, x, y, owner, level, map, env) => ({ name, x, y, owner, level, map, env });
   return cleanGalaxy({
-    id: 'default', name: 'The Shattered Reach', faction: 'concord',
+    id: 'default', name: 'The Shattered Reach', faction: 'human',
     systems: [
-      at('Haven', 0.1, 0.55, 'player', 'easy', 'duel', 'azure'), at('Cinder Gate', 0.3, 0.3, 'corsairs', 'easy', 'duel', 'ember'),
-      at('Mirrorfall', 0.3, 0.78, 'corsairs', 'easy', 'rings', 'ringed'), at('Anvil', 0.52, 0.52, 'corsairs', 'normal', 'duel', 'void'),
-      at('Pale Choir', 0.72, 0.28, 'dominion', 'normal', 'rings', 'void'), at('Scour', 0.72, 0.76, 'dominion', 'normal', 'duel', 'ember'),
-      at('Hollow Throne', 0.9, 0.5, 'dominion', 'hard', 'rings', 'ringed'),
+      at('Haven', 0.1, 0.55, 'player', 'easy', 'duel', 'azure'), at('Cinder Gate', 0.3, 0.3, 'alien', 'easy', 'duel', 'ember'),
+      at('Mirrorfall', 0.3, 0.78, 'alien', 'easy', 'rings', 'ringed'), at('Anvil', 0.52, 0.52, 'alien', 'normal', 'duel', 'void'),
+      at('Pale Hive', 0.72, 0.28, 'alien', 'normal', 'rings', 'void'), at('Scour', 0.72, 0.76, 'alien', 'normal', 'duel', 'ember'),
+      at('Conclave Heart', 0.9, 0.5, 'alien', 'hard', 'rings', 'ringed'),
     ],
     lanes: [[0, 1], [0, 2], [1, 3], [2, 3], [3, 4], [3, 5], [4, 6], [5, 6], [1, 4], [2, 5]],
   });
@@ -901,14 +901,14 @@ function invade(g, index) {
   const s = g.systems[index];
   const maps = allMaps(), map = { ...(maps[s.map] || maps.duel), env: s.env };
   const mine = DATA.factions[g.faction];
-  const enemy = s.owner === 'neutral' ? 'corsairs' : s.owner;
+  const enemy = s.owner === 'neutral' ? 'alien' : s.owner;
   // ground you already hold next door gives a head start
   const support = g.lanes.filter(([a, b]) => (a === index && g.systems[b].owner === 'player') || (b === index && g.systems[a].owner === 'player')).length;
   const players = map.starts.map((_, i) => (i === 0
     ? { faction: g.faction, sub: g.sub, team: 0, color: mine.color, level: 'normal', control: 'human', name: 'You' }
-    : i === 1 ? { faction: enemy, sub: Object.keys(DATA.factions[enemy].subs)[index % 3], team: 1, color: DATA.factions[enemy].color === mine.color ? 4 : DATA.factions[enemy].color, level: s.level, control: 'ai', name: s.name }
+    : i === 1 ? { faction: enemy, sub: Object.keys(DATA.factions[enemy].subs)[index % 4], team: 1, color: DATA.factions[enemy].color === mine.color ? 4 : DATA.factions[enemy].color, level: s.level, control: 'ai', name: s.name }
       : { faction: enemy, team: i, color: i, level: 'normal', control: 'closed', name: '' }));
-  const setup = { mode: 'war', map, cap: 100, seed: (Math.random() * 1e9) | 0, custom: customContent(), balance: cleanBalance(store.get('balance', null)), players, support };
+  const setup = { mode: 'war', map, cap: 100, seed: (Math.random() * 1e9) | 0, custom: customContent(), balance: matchBalance(), players, support };
   G.onResult = (won) => {
     if (!won) return;
     g.systems[index].owner = 'player';
@@ -1036,6 +1036,7 @@ screens.editors = {
     <div class="stack">
       <button data-go="weapons">Weapon creator</button>
       <button data-go="conceptHangar">Concept hangar</button><button data-go="ships">Ship builder</button>
+      <button data-go="sizes">Ship and building sizes</button>
       <button data-go="maps">Map editor</button>
       <button data-go="galaxy">Galaxy editor</button>
       <button data-go="main">Back</button>

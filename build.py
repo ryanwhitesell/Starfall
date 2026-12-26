@@ -8,7 +8,7 @@ here = pathlib.Path(__file__).parent
 # concatenation order matters
 FILES = ['crashlog.js', 'dmath.js', 'state.js', 'tech.js', 'ai.js', 'sim.js', 'powers.js', 'meshes.js', 'fleet-models.js', 'sockets.js', 'blueprints.js', 'shipyard.js',
          'fleet/kit.js', 'fleet/human.js', 'fleet/alien.js', 'fleet/stations.js', 'fleet/hull.js', 'fleet/store.js', 'shaders.js', 'fleet/shader.js', 'render.js', 'fx.js', 'sound.js', 'fleet/guns.js',
-         'scene.js', 'hud.js', 'input.js', 'menu.js', 'admin.js', 'ship-pickers.js', 'protocol.js', 'fleet-presets.js', 'appearance.js', 'net.js', 'editors.js', 'edit-tools.js', 'yard-ui.js', 'tutorial.js', 'main.js']
+         'scene.js', 'hud.js', 'input.js', 'menu.js', 'admin.js', 'ship-pickers.js', 'protocol.js', 'fleet-presets.js', 'appearance.js', 'net.js', 'editors.js', 'edit-tools.js', 'sizes.js', 'yard-ui.js', 'tutorial.js', 'main.js']
 
 data = {p.stem: json.loads(p.read_text(encoding='utf8')) for p in sorted((here / 'data').glob('*.json'))}
 
@@ -26,7 +26,7 @@ for unit_id, unit in units.items():
 for faction_id, faction in data['factions'].items():
     assert all(u in data['ships'] for u in faction['units']), f'{faction_id}: unknown unit'
     assert len(faction['subs']) in (3,4) and all(x['unit'] in data['ships'] for x in faction['subs'].values()), f'{faction_id}: sub-factions'
-    assert not faction['doctrine'] or faction['doctrine'] in data['upgrades'], f'{faction_id}: no doctrine'
+
 for map_id, m in data['maps'].items():
     assert len(m['starts']) >= 2, f'{map_id}: needs at least two starts'
 

@@ -59,7 +59,7 @@ function createSim(data, setup) {
   const rules = cleanRules(setup.rules);
   const tier = setup.mode === 'fleet' ? (Number.isFinite(setup.tier) ? Math.max(0, Math.min(3, Math.floor(setup.tier))) : 0) : rules.tier;
   const BASE = baseDefs(content);
-  const maxRadius = Math.max(...Object.values(BASE).map(d => d.radius || 0));
+  const maxRadius = Math.max(...Object.values(BASE).flatMap(d => setup.players.map(p => (d.radius || 0) * sizeOf(content.balance, d.id, p.faction))));
   const war = setup.mode !== 'fleet';
   const map = setup.map;
   const cap = setup.cap || 100;
@@ -171,7 +171,7 @@ function createSim(data, setup) {
         order: { kind: 'idle', x: sx, z: sz, target: 0 },
         target: 0, scan: rnd() * 0.4, breakTime: 0, breakDir: rnd() < 0.5 ? -1 : 1,
         lastHit: -99, repairing: false, shieldFlash: 0, shieldDX: 0, shieldDZ: 0,
-        cloak: false, cloakTime: 0, fired: -99, spotted: -99, group: false, frenzy: 0, weak: 0, marked: 0, jamAt: 0, ramCd: 0, stood: false, life: 0, temporary: !!temporary,
+        cloak: false, cloakTime: 0, fired: -99, spotted: -99, frenzy: 0, jamAt: 0, ramCd: 0, stood: false, life: 0, temporary: !!temporary,
         burn: 0, burnTime: 0, burnBy: -1, slow: 0, slowTime: 0, shred: 0, stun: 0, pulse: rnd() * 6,
         guns: def.guns.map((g) => mountGun(g, 0.4 + rnd())),
       };
@@ -360,7 +360,7 @@ function createSim(data, setup) {
     if (ship.node) ship.node.owner = 0;
     if (!def.structure && !ship.temporary) { pl.units--; pl.lost++; }
     if (ship.queue) for (const q of ship.queue) pl.queued -= q.n;
-    sim.events.push({ t: 'death', x: ship.x, y: ship.y, z: ship.z, radius: def.radius, p: ship.p, cls: def.cls, heading: ship.heading, speed: ship.speed, kind: def.kind, model: def.structure ? `${def.model}_${P[ship.p].faction}` : def.model });
+    sim.events.push({ t: 'death', x: ship.x, y: ship.y, z: ship.z, radius: def.radius, p: ship.p, cls: def.cls, scale: def.scale || 1, heading: ship.heading, speed: ship.speed, kind: def.kind, model: def.structure ? `${def.model}_${P[ship.p].faction}` : def.model });
     const value = def.cost ? def.cost.alloy / def.squad : 200;
     if (by >= 0 && P[by].side !== ship.side) {
       const killer = P[by];
@@ -517,7 +517,6 @@ function createSim(data, setup) {
   const labs = (p) => sim.ships.filter((s) => s.alive && s.p === p && s.type === 'lab' && s.progress >= 1);
   sim.slots = (p) => labs(p).reduce((n, s) => n + (s.def.flags.slot2 ? 2 : 1), 0);
   sim.tierCost = (type, level) => {
-    if (type.startsWith('doctrine_')) return { data: DOCTRINE_COST[level], time: 0 };
     const t = TIERS[level], k = [1, 1.2, 1.5, 0.8][BASE[type].cls] * (BASE[type].role === 'capital' ? 1.4 : 1);
     return { alloy: Math.round(t.alloy * k), data: Math.round(t.data * k), time: t.time };
   };
@@ -526,7 +525,6 @@ function createSim(data, setup) {
     const pl = P[p], level = pl.levels[type] || 0;
     if (level >= 3) return { level, reason: 'Complete' };
     const cost = sim.tierCost(type, level);
-    if (type.startsWith('doctrine_')) return { level, cost, reason: affords(p, cost) ? '' : 'Not enough resources' };
     const busy = pl.projects.some((q) => q.type === type);
     const slots = sim.slots(p);
     const reason = busy ? 'In progress' : !slots ? 'Needs a Laboratory' : pl.projects.length >= slots ? 'Laboratories busy' : !affords(p, cost) ? 'Not enough resources' : '';
@@ -534,7 +532,6 @@ function createSim(data, setup) {
   };
   function research(p, type) {
     if (!content.upgrades[type]) return;
-    if (type.startsWith('doctrine_') && type !== `doctrine_${P[p].faction}`) return;
     const next = sim.nextResearch(p, type);
     if (next.reason) return;
     pay(p, next.cost, -1);
@@ -1091,7 +1088,7 @@ function createSim(data, setup) {
   }
 
   // how hard this ship hits right now
-  const strength = (s) => (s.def.faction==='human' && !s.def.structure && s.hull<s.def.hull*.65 ? 1.2 : 1) * (s.group ? 1.1 : 1) * (s.weak > 0 ? 0.5 : 1);
+  const strength = (s) => (s.def.faction==='human' && !s.def.structure && s.hull<s.def.hull*.65 ? 1.2 : 1);
 
   function fireBeam(s, gun, t) {
     s.fired = sim.time;
@@ -1345,11 +1342,6 @@ function createSim(data, setup) {
         if (o.side===f.side && o.progress>=1 && dlen(o.x-f.x,o.z-f.z)<=f.radius)
           o.hull=Math.min(o.def.hull,o.hull+24*DT*4);
       });
-      if (f.kind !== 'mark' || (sim.tick & 3)) continue;
-      near(f.x, f.z, f.radius + maxRadius, (o) => {
-        if (o.side === f.side || dlen(o.x - f.x, o.z - f.z) > f.radius + o.def.radius) return;
-        o.marked = 0.3; o.cloak = false; o.spotted = sim.time;
-      }, 1 << f.side);
     }
     if (sim.fields.length) sim.fields = sim.fields.filter((f) => f.time > 0);
 
@@ -1431,14 +1423,6 @@ function createSim(data, setup) {
     if (s.marked > 0) s.cloak = false;
   }
 
-  // are there enough friends close by to sing together?
-  function packed(s) {
-    const list = cells[cellAt(s.z) * GW + cellAt(s.x)];
-    let n = 0;
-    for (let i = 0; i < list.length && n < 6; i++) if (list[i].p === s.p && !list[i].def.structure) n++;
-    return n >= 6;
-  }
-
   function ram(s) {
     s.ramCd -= DT;
     if (s.ramCd > 0 || !s.target) return;
@@ -1449,29 +1433,25 @@ function createSim(data, setup) {
     damage(t, s.def.ram * strength(s), RAM, s.x, s.z, t.x, t.y, t.z, s.p, true);
   }
 
-  // Gravity lifts and salvage crews recover nearby wrecks.
+  // Gravity lifts recover nearby wrecks.
   function salvage() {
     for (const w of sim.wrecks) {
       if (w.alloy <= 0) continue;
-      let taker = -1, lift;
+      let taker = -1, lift = null;
       near(w.x, w.z, 54, (o) => {
         if (taker>=0 || !o.alive || o.def.structure || o.stun>0) return;
-        const tractor=o.type==='spire_anchor' || o.type==='gravity_snare';
-        if ((tractor || P[o.p].sub==='barons') && dlen(o.x-w.x,o.z-w.z)<(tractor?54:30)) {
-          taker=o.p;
-          if (tractor) lift=o;
-        }
+        if ((o.type==='spire_anchor' || o.type==='gravity_snare') && dlen(o.x-w.x,o.z-w.z)<54) { taker=o.p; lift=o; }
       });
       if (taker < 0) continue;
-      const take = Math.min(w.alloy, lift ? 3 : content.factions.corsairs.subs.barons.salvage ?? 0.9);
-      if (lift) sim.events.push({t:'lift',x:w.x,z:w.z,tx:lift.x,ty:lift.y,tz:lift.z});
+      const take = Math.min(w.alloy, 3);
+      sim.events.push({t:'lift',x:w.x,z:w.z,tx:lift.x,ty:lift.y,tz:lift.z});
       w.alloy -= take;
       P[taker].alloy += take;
     }
   }
 
   const kit = { near, addSquad };
-  const scavengers = P.some((q) => q.sub === 'barons' || q.faction==='alien');
+  const scavengers = P.some((q) => q.faction==='alien');
 
   // ---------------------------------------------------------------- opponents
   let fleetTimer = 3;
@@ -1587,7 +1567,6 @@ function createSim(data, setup) {
       if (order.kind === 'attack') s.target = order.target;
       else if (s.scan <= 0 && s.guns.length) {
         s.scan = 0.45;
-        if (P[s.p].sub === 'choir') s.group = !s.def.structure && packed(s);
         const current = s.target ? get(s.target) : null;
         if (!current || hidden(s, current) || Math.abs(current.x - s.x) + Math.abs(current.z - s.z) > s.def.sight * 1.6) {
           const t = findTarget(s, s.def.sight, s.guns[0].w);
@@ -1606,7 +1585,6 @@ function createSim(data, setup) {
         if (s.def.ram) ram(s);
       }
       if (s.frenzy > 0) s.frenzy -= DT;
-      if (s.weak > 0) s.weak -= DT;
       if (s.marked > 0) s.marked -= DT;
       if (s.def.flags.mend && s.hull < s.def.hull) s.hull = Math.min(s.def.hull, s.hull + s.def.hull * 0.003 * DT);
       if (s.life > 0 && (s.life -= DT) <= 0) kill(s, -1);

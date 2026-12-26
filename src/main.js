@@ -47,23 +47,24 @@ async function prepare(setup) {
   makeScenery();
   // have the ships of this match ready before it opens; an editor only shows what it puts there itself
   const range = setup.mode === 'range';
-  const fleet = [...new Set([...(range ? [] : G.sim.players.flatMap((p) => p.roster || [])), ...G.sim.ships.map((s) => s.type)])].filter(FLEET_HULLS.has);
-  const hulls = Promise.all(fleet.map((id) => hullStore.want(id, 1))).then(() => { fleet.forEach((id) => hullStore.want(id, 0)); });
+  const fleet = [...new Set([...(range || setup.backdrop ? [] : G.sim.players.flatMap((p) => p.roster || [])), ...G.sim.ships.map((s) => s.type)])].filter(FLEET_HULLS.has);
+  const hulls = Promise.all(fleet.map((id) => hullStore.want(id, 1))).then(() => { if (!setup.backdrop) fleet.forEach((id) => hullStore.want(id, 0)); });
   await G.renderer.setEnvironment(setup.planet && setup.planet !== 'map' ? setup.planet : setup.map.env, setup.orbit, setup.planetSeed ?? setup.seed);
   const yards = setup.mode === 'fleet' || range ? null : wantStations(setup.players);
   await yards;
-  await Promise.race([hulls, new Promise((r) => setTimeout(r, 4000))]);
+  // the battle behind the menu fills in as it loads: the menu does not wait for it
+  if (!setup.backdrop) await Promise.race([hulls, new Promise((r) => setTimeout(r, 4000))]);
 }
 
 // a battle that plays itself behind the menu
 async function menuBattle() {
+  // without a graphics card every triangle is drawn by the processor: a skirmish is enough
+  const software = G.renderer.gpu.includes('swiftshader');
   const map = DATA.maps.duel;
-  const factions = Object.keys(DATA.factions);
-  const a = factions[(Math.random() * 3) | 0];
-  const b = factions.filter((f) => f !== a)[(Math.random() * 2) | 0];
+  const sides = Object.keys(DATA.factions).sort(() => Math.random() - 0.5);
   const env = ['azure', 'ringed', 'ember', 'void'][(Math.random() * 4) | 0];
   G.me = 0;
-  const prepared = prepare({ mode: 'fleet', map: { ...map, env }, seed: (Math.random() * 1e6) | 0, cap: 100, fleetSize: 60, players: [a, b].map((f, i) => ({ faction: f, sub: Object.keys(DATA.factions[f].subs)[(Math.random() * 3) | 0], team: i, color: i, control: 'ai', name: '' })) });
+  const prepared = prepare({ mode: 'fleet', backdrop: true, map: { ...map, env }, seed: (Math.random() * 1e6) | 0, cap: 100, fleetSize: G.renderer.quality.level && !software ? 60 : 16, players: sides.map((f, i) => ({ faction: f, sub: Object.keys(DATA.factions[f].subs)[(Math.random() * 4) | 0], team: i, color: i, control: 'ai', name: '' })) });
   await prepared;
   // a match may have been started while the sky was being painted
   if (loading || G.started || G.preview) return;
@@ -186,7 +187,7 @@ function frame(now) {
   if (steps) simMs += ((performance.now() - t0) / steps - simMs) * 0.05;
 
   if (G.started) panKeys(real);
-  else if (G.preview) { panKeys(real); updateRange(real); cam.yaw += real * (currentScreen === 'ships' && editorCam.spin ? 0.3 : 0); }
+  else if (G.preview) { panKeys(real); updateRange(real); updateSizes(); cam.yaw += real * (currentScreen === 'ships' && editorCam.spin ? 0.3 : 0); }
   else {
     cam.yaw += real * 0.02;
     if (G.sim.winner !== -1 || G.sim.time > 90) { menuBattle(); return; }

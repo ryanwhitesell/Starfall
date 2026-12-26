@@ -106,7 +106,7 @@ const stationFaction=of=>DATA.factions[of]?of:of==='keep'?'human':'alien';
 function previewStation(canvas,key) {
   const i=key.lastIndexOf('_'), of=key.slice(i+1), kind=key.slice(0,i), faction=stationFaction(of);
   const [finish,hull]=stationPaint({faction,sub:Object.keys(DATA.factions[faction].subs)[0]},DATA.factions[faction].hull);
-  const parts=[key,...[kind+'_head_'+of,...(faction===of?[]:[kind+'ring_'+of])].filter(FLEET_HULLS.has)], points=FLEET_HULLS.extent(key).concat(parts[1]?FLEET_HULLS.extent(parts[1]):[]);
+  const parts=[key,...[kind+'_head_'+of,kind+'_still_'+of,...(faction===of?[]:[kind+'ring_'+of])].filter(FLEET_HULLS.has)], points=FLEET_HULLS.extent(key).concat(parts[1]?FLEET_HULLS.extent(parts[1]):[]);
   let extent=0;
   for(let j=0;j<points.length;j+=3)extent=Math.max(extent,Math.abs(.94*points[j]+.34*points[j+2])/235,Math.abs(-.22*points[j]-.76*points[j+1]+.61*points[j+2])/133);
   const far=hullStore.get(key,2), ticket=canvas.portrait=++portraits;

@@ -3,14 +3,7 @@
 // Part of the simulation: no DOM, no rendering.
 // ============================================================================
 const TIERS = [{ alloy: 150, data: 30, time: 20 }, { alloy: 300, data: 80, time: 35 }, { alloy: 500, data: 150, time: 50 }];
-const DOCTRINE_COST = [50, 110, 180];
 const FORGE_DAMAGE = [1, 1.07, 1.14, 1.22];
-// faction-wide effects of each doctrine tier
-const DOCTRINE = {
-  concord: { shield: [1, 1.08, 1.16, 1.25], damage: [1, 1, 1.05, 1.1] },
-  dominion: { damage: [1, 1.06, 1.12, 1.18], hull: [1, 1, 1.05, 1.1] },
-  corsairs: { speed: [1, 1.06, 1.12, 1.18], damage: [1, 1, 1.05, 1.1] },
-};
 
 // every buildable thing with the fields the rules expect
 function baseDefs(data) {
@@ -57,15 +50,16 @@ function pointsFleet(ids, defs, points, cap = Infinity, sub) {
 const BALANCE_STATS = ['hull', 'armor', 'shield', 'damage', 'range', 'speed', 'cost', 'buildTime'];
 function cleanBalance(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const block = (b) => {
+  const block = (b, unit) => {
     const out = {};
+    if (unit && b && Number.isFinite(b.size) && b.size !== 100) out.size = Math.max(25, Math.min(400, b.size));
     for (const k of BALANCE_STATS) if (b && Number.isFinite(b[k]) && b[k] !== 100) out[k] = Math.max(10, Math.min(1000, b[k]));
     return out;
   };
   const group = (g) => {
     const out = {};
     for (const [id, b] of Object.entries(g || {}).slice(0, 200)) {
-      const clean = block(b);
+      const clean = block(b, true);
       if (/^[a-z0-9_]{1,24}$/i.test(id) && id !== '__proto__' && Object.keys(clean).length) out[id] = clean;
     }
     return out;
@@ -80,7 +74,21 @@ function balanceFactor(balance, faction, id, stat) {
   }
   return m;
 }
+// how big a unit is drawn and counts as, set in the size editor: by unit, or for a building by unit and faction
+const sizeOf = (balance, id, faction) => [id, `${id}_${faction}`].reduce((m, k) => m * (balance && Object.hasOwn(balance.units, k) && balance.units[k].size || 100) / 100, 1);
+function applySize(def, k) {
+  if (k === 1) return;
+  const grow = (p) => p.map((v) => v * k);
+  def.scale = k;
+  def.radius *= k;
+  for (const g of def.guns) {
+    g.at = grow(g.at);
+    if (g.reach) g.reach *= k;
+    if (g.muzzles) g.muzzles = g.muzzles.map((m) => ({ ...m, p: grow(m.p), ...(m.reach ? { reach: m.reach * k } : {}), ...(m.sides ? { sides: grow(m.sides) } : {}) }));
+  }
+}
 function applyBalance(def, balance, faction) {
+  applySize(def, sizeOf(balance, def.id, faction));
   const f = (stat) => balanceFactor(balance, faction, def.id, stat);
   for (const k of ['hull', 'armor', 'shield', 'speed', 'buildTime']) def[k] *= f(k);
   for (const g of def.guns) g.w.damage *= f('damage'), g.w.range *= f('range');
@@ -117,8 +125,7 @@ function effectiveDef(data, base, faction, levels, has, sub) {
   }
 
   const forge = has.forge ? levels.forge || 0 : 0, bay = has.bay ? levels.bay || 0 : 0;
-  const doctrine = DOCTRINE[faction] || {}, rank = levels[`doctrine_${faction}`] || 0;
-  const damage = FORGE_DAMAGE[forge] * (doctrine.damage ? doctrine.damage[rank] : 1);
+  const damage = FORGE_DAMAGE[forge];
   for (const g of guns) {
     g.w.damage *= damage;
     if (def.flags.pierce) g.w.effects.pierce = true;
@@ -128,18 +135,8 @@ function effectiveDef(data, base, faction, levels, has, sub) {
     if (bay >= 1) def.hull *= 1.1, def.armor *= 1.1;
     if (bay >= 2) def.shield *= 1.12;
     if (bay >= 3) def.flags.repair = true;
-    if (doctrine.hull) def.hull *= doctrine.hull[rank];
-    if (doctrine.shield) def.shield *= doctrine.shield[rank];
-    if (doctrine.speed) def.speed *= doctrine.speed[rank];
   }
   // what the sub-faction always does
-  if (sub === 'redjaw') for (const g of guns) g.w.vs = g.w.vs.map((v, i) => (i === 3 ? v * 1.25 : v));
-  if (sub === 'blight') for (const g of guns) g.w.effects.burn = Math.max(g.w.effects.burn || 0, 2.5);
-  if (sub === 'nullcourt') for (const g of guns) g.w.effects.drain = 1.25;
-  if (sub === 'starwatch') {
-    for (const g of guns) g.w.range *= 1.06;
-    def.sight *= 1.25;
-  }
   if (!def.structure) {
     if (base.faction === 'alien' && def.size === 'small') def.stealth = true;
     if (sub === 'line') {
@@ -157,9 +154,6 @@ function effectiveDef(data, base, faction, levels, has, sub) {
       if (sub === 'militia') def.hull *= 0.85;
       else def.shield *= 0.75;
     }
-    if (sub === 'aegis') def.shield *= 1.15;
-    if (sub === 'verdant') def.flags.mend = true;
-    if (sub === 'ghost') def.flags.lurk = true;
     // evens out sub-factions whose passive is worth more than another's
     const tough = (sub && data.factions[faction].subs[sub][data.fleet ? 'fleetDurability' : 'durability']) || 1;
     def.hull *= tough; def.armor *= tough; def.shield *= tough;

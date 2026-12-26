@@ -25,16 +25,18 @@ const turnTo = (from, to, most) => from + clamp(wrapAngle(to - from), -most, mos
 
 let gunsDrawn = 0;
 function drawGuns(s, mesh, x, y, z, heading, roll, px, hull, damage, accent, finish, jump, now, dt) {
-  const meshes = G.renderer.meshes, sim = G.sim, g = gunState(s, mesh), unitPx = px / s.def.radius;
+  const meshes = G.renderer.meshes, sim = G.sim, g = gunState(s, mesh), S = s.def.scale || 1, unitPx = px / s.def.radius * S;
   const c = Math.cos(heading), sn = Math.sin(heading), cb = Math.cos(roll), sb = -Math.sin(roll);
   const enemy = sim.byId.get(s.target) || (s.order.kind === 'attack' ? sim.byId.get(s.order.target) : null);
   const wide = s.def.radius * 0.12;
   const put = (m, lx, ly, lz, yaw, pitch, turn, k, power) => {
+    lx *= S; ly *= S; lz *= S; k *= S;
     const side = lz * cb - ly * sb;
     writeInstance(m, x + c * lx - sn * side, y + ly * cb + lz * sb, z + sn * lx + c * side, heading + yaw, pitch - Math.sin(yaw) * roll, turn + Math.cos(yaw) * roll, k, hull, damage, accent, power, jump, finish, s.id);
   };
   // where a gun on this spot wants to point, or null to go back to rest
   const bearing = (own, px0, pz0) => {
+    px0 *= S; pz0 *= S;
     let t = enemy;
     if (own && now - own.hot.time < 3) t = sim.byId.get(own.gun.target) || t;
     if (!t || !t.alive) return null;
@@ -132,7 +134,9 @@ function drawCharge(s, x, y, z, heading, roll, now, dt) {
 // the guns of a ship that is breaking up, dead in their mounts
 function wreckGuns(mesh, h) {
   const meshes = G.renderer.meshes, cy = Math.cos(h.yaw), sy = Math.sin(h.yaw), cp = Math.cos(h.pitch), sp = Math.sin(h.pitch), cr = Math.cos(h.roll), sr = Math.sin(h.roll);
-  const put = (m, [x, y, z], yaw, flip, k) => {
+  const put = (m, at, yaw, flip, k) => {
+    const [x, y, z] = at.map((v) => v * h.scale);
+    k *= h.scale;
     const v = y * cr - z * sr, w = y * sr + z * cr, a = x * cp - v * sp, b = x * sp + v * cp, c = Math.cos(yaw), s = Math.sin(yaw);
     writeInstance(m, h.x + a * cy - w * sy, h.y + b, h.z + a * sy + w * cy, h.yaw + yaw, h.pitch * c - h.roll * s, h.roll * c + h.pitch * s + flip, k, h.hull, 0.58, [1, 0.4, 0.1], 0, 0, h.mark);
   };

@@ -42,6 +42,7 @@ function updateCamera(dt, time) {
     r[2] * sx, u[2] * sy, f[2] * k, f[2],
     -er * sx, -eu * sy, -ef * k - near * k, -ef,
   ], 0);
+  d[64] = hudLayout.gridSize;
   // Clip-space Y and the sky's ray directions must use the same offset.
   for (let i=1; i<16; i+=4) d[i] = visible*d[i] + (1-visible)*d[i+2];
   d.set([e[0], e[1], e[2], time, r[0], r[1], r[2], view.th * view.aspect,
@@ -267,7 +268,7 @@ function buildScene(alpha, dt, time) {
       const jump = s.jumpTick === undefined ? 0 : Math.max(0,1-(sim.tick-s.jumpTick+alpha)/14);
       if (mesh?.hull) {
         const own = FLEET_FINISH[branch], paint = cloaked ? GHOST : style?.hull || (def.design && PAINTS[def.design.paint]?.[1]) || own?.[1] || look.hull, mark = cloaked ? 9 : own?.[0] || 0;
-        writeInstance(mesh, x, y, z, heading, 0, roll, 1, paint, damage, look.engine, thrust, jump, mark, s.id);
+        writeInstance(mesh, x, y, z, heading, 0, roll, def.scale || 1, paint, damage, look.engine, thrust, jump, mark, s.id);
         if (detailed) drawGuns(s, mesh, x, y, z, heading, roll, px, paint, damage, look.engine, mark, jump, now, G.paused ? 0 : dt * G.speed);
         if (jump <= 0.35 && !cloaked && px > 6 && !busy) drawCharge(s, x, y, z, heading, roll, now, dt);
       } else writeInstance(mesh, x, y, z, heading, 0, roll, def.scale || 1, hull, damage, accent, thrust, jump, livery, s.id);
@@ -294,7 +295,7 @@ function buildScene(alpha, dt, time) {
       // upgrade tiers bolt parts onto the hull
       if (def.level && px > 8 && mesh?.hull) {
         // the fleet's hulls are finished shapes: a light above the bridge for each tier instead
-        const [tx, ty, tz] = mesh.tips[2], ch = Math.cos(heading), sh = Math.sin(heading), size = def.radius * 0.05 + 0.05;
+        const [tx, ty, tz] = mesh.tips[2].map((v) => v * (def.scale || 1)), ch = Math.cos(heading), sh = Math.sin(heading), size = def.radius * 0.05 + 0.05;
         for (let k = 0; k < def.level; k++) {
           const up = ty + size * (1.2 + k * 1.7), side = tz * Math.cos(roll) + up * Math.sin(roll);
           fx.glow(x + ch * tx - sh * side, y + up * Math.cos(roll) - tz * Math.sin(roll), z + sh * tx + ch * side, size, look.engine, 2.6);
@@ -374,7 +375,8 @@ function buildScene(alpha, dt, time) {
         const beat = (time * 0.62 + s.id * 0.37) % 1;
         if (beat < 0.05 || (beat > 0.11 && beat < 0.16)) {
           const cr = Math.cos(roll), sr = -Math.sin(roll), size = mesh.hull ? def.radius * 0.05 + 0.06 : def.radius * 0.06 + 0.35;
-          for (const [tx, ty, tz] of mesh.tips) {
+          for (const tip of mesh.tips) {
+            const K = def.scale || 1, tx = tip[0] * K, ty = tip[1] * K, tz = tip[2] * K;
             const side = tz * cr - ty * sr, up = ty * cr + tz * sr;
             fx.glow(x + c * tx - sn * side, y + up, z + sn * tx + c * side, size, [1.0, 0.93, 0.85], 2.6);
           }
@@ -526,6 +528,26 @@ function drawHazards(time) {
   }
 }
 
+// miniguns wind up when they fire, glow, and run down again
+const miniguns = new WeakMap();
+function drawMiniguns(s, mesh, y, yaw, rise, tint, damage, dark, finish, dt, px) {
+  const g = miniguns.get(s) || { angle: 0, speed: 0, heat: 0, seen: -9 }, k = s.def.radius / HULL_HALF * rise, fx = G.fx;
+  miniguns.set(s, g);
+  let shot = -9;
+  for (const gun of s.guns) if (gun.lastShot > shot) shot = gun.lastShot;
+  const firing = G.sim.time - shot < 0.3, step = G.paused ? 0 : dt;
+  g.speed += ((firing ? 34 : 0) - g.speed) * Math.min(1, step * (firing ? 9 : 1.1));
+  g.angle = (g.angle + g.speed * step) % (Math.PI * 2);
+  g.heat = clamp(g.heat + step * (firing ? 0.5 : -0.35), 0, 1);
+  const c = Math.cos(yaw), sn = Math.sin(yaw), shake = firing && !G.paused ? s.def.radius * 0.012 : 0;
+  for (const side of [1, -1]) {
+    const lx = 8 * k + rand(-shake, shake), lz = 17 * k * side, x = s.x + c * lx - sn * lz, z = s.z + sn * lx + c * lz;
+    writeInstance(mesh, x, y + 47 * k, z, yaw, 0, g.angle * side, rise * (s.def.scale || 1), tint, damage, s.def.faction === 'alien' ? [1, 0.4, 0.2] : [1, 0.6, 0.2], g.heat * dark, 0, finish, s.id);
+    // spent cases tumbling out of the breech
+    if (firing && step && px > 24 && Math.random() < step * 16) fx.particle({ x: x - c * 14 * k, y: y + 44 * k, z: z - sn * 14 * k, vx: -sn * side * rand(5, 9), vy: rand(1, 4), vz: c * side * rand(5, 9), size: s.def.radius * 0.022, life: 0.6, color: [1, 0.72, 0.28], k: 1.6, kind: 1 });
+  }
+}
+
 const DIMMED = [0, 0, 0];
 function drawStructure(s, time, dt, look, px) {
   const fx = G.fx, meshes = G.renderer.meshes;
@@ -533,7 +555,7 @@ function drawStructure(s, time, dt, look, px) {
   const built = s.progress >= 1;
   const health = (s.hull + s.armor) / (def.hull + def.armor);
   const damage = built ? clamp(1 - health, 0, 1) : 0;
-  const rise = 0.35 + 0.65 * s.progress;
+  const rise = (0.35 + 0.65 * s.progress) * (def.scale || 1), grown = 0.35 + 0.65 * s.progress;
   const { x, y, z } = s;
   const step = (key) => { const m = stationMesh(key); return !m ? undefined : px > G.renderer.quality.hullPx ? m : px > 44 ? m.medium : px > 14 ? m.medium.low : m.far; };
   const yaw = def.kind === 'gate' ? s.heading : G.sim.facing(s.p);
@@ -560,11 +582,13 @@ function drawStructure(s, time, dt, look, px) {
     // the gun slams back as it fires and runs out again
     let shot = -9;
     for (const g of s.guns) if (g.lastShot > shot) shot = g.lastShot;
-    const kick = Math.max(0, 1 - (G.sim.time - shot) / 0.4) ** 2 * def.radius * 0.13;
+    const spin = step(stationKey(`${def.model}_spin`, player));
+    const kick = spin ? 0 : Math.max(0, 1 - (G.sim.time - shot) / 0.4) ** 2 * def.radius * 0.13;
+    if (spin) drawMiniguns(s, spin, y, s.heading, grown, tint, damage, dark, finish, dt, px);
     writeInstance(head, x - Math.cos(s.heading) * kick, y, z - Math.sin(s.heading) * kick, s.heading, 0, 0, rise, tint, damage, look.engine, dark, 0, finish, s.id);
   }
   if (def.kind === 'nexus') {
-    const brood = faction === 'alien' || faction === 'dominion';
+    const brood = faction === 'alien';
     const ring = stationKey('nexusring', player), lift = ring.endsWith(faction) ? (brood ? 13 : 16) * rise : 0;   // a branch's own ring is modelled in place
     writeInstance(step(ring), x, y + lift, z, time * (brood ? -0.12 : 0.25), 0, 0, rise, paint, damage, look.engine, 1, 0, finish, s.id);
   }
@@ -738,10 +762,12 @@ function drawBuildAids(time) {
   const at = sim.placement(G.me, G.placing, g.x, g.z);
   hud.placementReason = at.reason;
   const tint = at.ok ? [0.15, 0.9, 0.4] : [1.0, 0.15, 0.1];
-  const yaw = sim.facing(G.me);
-  writeInstance(stationMesh(stationKey(def.model, player)), at.x, -5, at.z, yaw, 0, 0, 1, tint, 0, tint, 1);
+  const yaw = sim.facing(G.me), size = def.scale || 1;
+  writeInstance(stationMesh(stationKey(def.model, player)), at.x, -5, at.z, yaw, 0, 0, size, tint, 0, tint, 1);
   const head = stationMesh(stationKey(`${def.model}_head`, player));
-  if (head) writeInstance(head, at.x, -5, at.z, yaw, 0, 0, 1, tint, 0, tint, 1);
+  if (head) writeInstance(head, at.x, -5, at.z, yaw, 0, 0, size, tint, 0, tint, 1);
+  const spin = stationMesh(stationKey(`${def.model}_spin`, player)), k = def.radius / HULL_HALF, cy = Math.cos(yaw), sy = Math.sin(yaw);
+  if (spin) for (const side of [17, -17]) writeInstance(spin, at.x + (cy * 8 - sy * side) * k, -5 + 47 * k, at.z + (sy * 8 + cy * side) * k, yaw, 0, 0, size, tint, 0, tint, 0);
   fx.ring(at.x, -2, at.z, def.radius * 1.3, tint, 2, 1);
   drawCoverage(at.x,at.z,defenseRange(def) || def.reach,tint);
 }

@@ -130,10 +130,10 @@ function stationKey(part, { faction, sub }) {
   const own = `${part}_${STATION_LOOK[subKey(DATA, faction, sub)]}`;
   return FLEET_HULLS.has(own) ? own : `${part}_${faction}`;
 }
-const stationsOf = (player) => FLEET_HULLS.stations.filter((k) => k.endsWith(`_${player.faction}`)).map((k) => stationKey(k.slice(0, k.lastIndexOf('_')), player));
-const stationRadius = (key) => DATA.structures[key.slice(0, key.lastIndexOf('_')).replace(/_head$|ring$/, '')]?.radius || 10;
+const stationsOf = (player) => FLEET_HULLS.stations.filter((k) => k.endsWith(`_${player.faction}`) && !k.includes('_still_')).map((k) => stationKey(k.slice(0, k.lastIndexOf('_')), player));
+const stationRadius = (key) => DATA.structures[key.slice(0, key.lastIndexOf('_')).replace(/_(head|spin|still)$|ring$/, '')]?.radius || 10;
 // the alien ring floats outside the claws, the others' inside the piers
-const stationScale = (key) => stationRadius(key) / HULL_HALF * (/^nexusring_(alien|dominion)$/.test(key) ? 1.28 : 1);
+const stationScale = (key) => stationRadius(key) / HULL_HALF * (key === 'nexusring_alien' ? 1.28 : 1);
 function stationMesh(key) {
   const r = G.renderer, made = r.meshes.get(key);
   if (made || !FLEET_HULLS.has(key)) return made;
@@ -156,8 +156,7 @@ async function wantStations(players) {
   Promise.all(near).then(() => keys.forEach((k) => hullStore.want(k, 0)));
 }
 // the finish and paint a side's buildings wear
-const STATION_FINISH = { concord: 4, corsairs: 3, dominion: 7 };
-const stationPaint = (player, hull) => { const own = FLEET_FINISH[player?.sub]; return own && (player.faction === 'human' || player.faction === 'alien') ? own : [STATION_FINISH[player?.faction] || 0, hull]; };
+const stationPaint = (player, hull) => FLEET_FINISH[player?.sub] || [0, hull];
 
 // turrets as the hull lists them, the same at every level
 const mountLists = new Map();

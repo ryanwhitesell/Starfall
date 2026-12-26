@@ -17,6 +17,7 @@ struct Frame {
   moon: vec4f,       // centre, radius
   lowTint: vec4f,    // rgb, procedural terrain scale (zero for presets)
   highTint: vec4f,   // rgb, ring tilt
+  grid: vec4f,       // spacing of the tactical grid
   lights: array<Light, 32>,
 }
 @group(0) @binding(0) var<uniform> F: Frame;
@@ -363,10 +364,12 @@ fn ringDensity(r: f32) -> f32 {
     let half = F.forward.w;
     if (max(abs(p.x), abs(p.y)) < half + 2.0) {
       let fw = vec2f(tg * F.up.w * 0.0022 / max(-d.y, 0.2));
-      let g = abs(fract(p / 50.0 + 0.5) - 0.5) * 50.0;
+      let cell = max(F.grid.x, 1.0);
+      let g = abs(fract(p / cell + 0.5) - 0.5) * cell;
       let line = max(1.0 - g.x / fw.x, 1.0 - g.y / fw.y);
       // the grid dies away before the edge of the map, which stays unseen until it matters
-      let fade = exp(-tg * 0.002) * smoothstep(0.0, 70.0, half - max(abs(p.x), abs(p.y)));
+      // and where its lines would run together in the distance
+      let fade = smoothstep(1.5, 5.0, cell / max(fw.x, 0.001)) * exp(-tg * 0.002) * smoothstep(0.0, 70.0, half - max(abs(p.x), abs(p.y)));
       c += vec3f(0.05, 0.19, 0.28) * clamp(line, 0.0, 1.0) * 0.17 * fade;
     }
   }

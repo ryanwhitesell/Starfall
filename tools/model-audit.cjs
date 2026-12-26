@@ -3,7 +3,7 @@ const {readFileSync} = require('node:fs');
 const assert = require('node:assert/strict');
 const {DATA} = require('../dist/rules.cjs');
 const code = ['dmath','tech','sim','meshes','fleet/kit','fleet/human','fleet/alien','fleet/stations','fleet/hull'].map(f=>readFileSync('src/'+f+'.js','utf8')).join('\n');
-const {MODELS,buildModel,H,NAMES} = new Function('DATA',code+'\nconst H=fleetHulls();return {MODELS,buildModel,H,NAMES:H.stations.filter(k=>k.endsWith("_human")&&!/_head_|ring_/.test(k)).map(k=>k.slice(0,-6))}')(DATA);
+const {MODELS,buildModel,H,NAMES} = new Function('DATA',code+'\nconst H=fleetHulls();return {MODELS,buildModel,H,NAMES:H.stations.filter(k=>k.endsWith("_human")&&!/_(head|spin|still)_|ring_/.test(k)).map(k=>k.slice(0,-6))}')(DATA);
 function measure({data,engines}) {
   assert(data.length && data.length%21===0);
   let radius = 0;

@@ -44,15 +44,15 @@ const assert=require('node:assert/strict');
     await page.fill('#matchName','Eclipse');
     await page.click('#hostGame');
     assert.ok((await page.inputValue('#invite')).startsWith(active.external+'/#join='));
-    await page.selectOption('[data-slot="0"][data-field="faction"]','dominion');
-    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('starfall.online.player')).faction==='dominion');
+    await page.selectOption('[data-slot="0"][data-field="faction"]','alien');
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('starfall.online.player')).faction==='alien');
     await page.reload();
     await page.click('[data-go=online]');
     assert.equal(await page.inputValue('#playerName'),'Nova');
     assert.equal(await page.inputValue('#matchName'),'Eclipse');
     await page.click('#hostGame');
     await page.waitForSelector('#invite');
-    assert.equal(await page.inputValue('[data-slot="0"][data-field="faction"]'),'dominion');
+    assert.equal(await page.inputValue('[data-slot="0"][data-field="faction"]'),'alien');
     assert.ok(!(await page.evaluate(()=>JSON.stringify(localStorage))).includes(password));
     console.log('Public invite link and player preferences after reload passed');
   } finally {

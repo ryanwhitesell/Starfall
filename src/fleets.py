@@ -1,4 +1,4 @@
-"""Expand the two expedition fleets from the game's class baselines."""
+"""Build the Human Navy and the Alien Conclave from the game's class baselines."""
 from copy import deepcopy
 
 
@@ -34,9 +34,9 @@ def expand_fleets(data):
     gun('sweep','c_lance','Sweeping arc',duration=2.6,damage=95,sweep=True)
     gun('glass','sweep','Glassing lance',duration=4,damage=400,range=155,cooldown=11,effects={'burn':8})
     weapons['glass']['visual'].update(width=3,glow=5)
-    for key, base in [('human','corsairs'),('alien','dominion')]:
-        for mount in ['pd','heavy','battery']:
-            weapons[mount+'_'+key]=weapons[mount+'_'+base]
+    # the plain hull of each class: what the ships below are built from, not ships themselves
+    classes=[data['ships'].pop(k) for k in ('interceptor','bomber','gunship','frigate','capital','special')]
+    data['factions']={}
 
     # Each row begins with the default fleet pick. Last four support ships
     # are branch exclusives, one per branch in order.
@@ -72,9 +72,7 @@ def expand_fleets(data):
             for i,entry in enumerate(row.split()):
                 key,primary=entry.split(':')
                 group.append(key)
-                ship=deepcopy(data['ships'][['sparrow','halberd','sentinel','resolve','dawnbringer','warden'][tier]])
-                ship.pop('aura',None)
-                ship.pop('per',None)
+                ship=deepcopy(classes[tier])
                 ship.update(name=key.removeprefix('alien_').replace('_',' ').title(),model=key,faction=race,systems=[])
                 hp=ship['hull']+ship['armor']+ship['shield']
                 ship.update(hull=round(hp*(.48 if navy else .475)),armor=round(hp*(.57 if navy else .09)),
@@ -134,12 +132,12 @@ def expand_fleets(data):
         unique=groups[-1][-4:]
         units=[g[0] for g in groups[:5]]+[k for g in groups for k in g if k not in unique and k not in [r[0] for r in groups[:5]]]
         # fleet battles have no economy to even things out, so each branch is balanced for them alone
-        tough=dict(line=.925,ops=1.123,militia=1.231,engineers=1.129,zealot=.987,artisans=1.012,vassal=1.243,silent=1.078)
+        tough=dict(line=.941,ops=1.155,militia=1.256,engineers=1.154,zealot=.972,artisans=.964,vassal=1.247,silent=1.049)
         subs={}
         for unit,(key,name,passive,title,effect,text) in zip(unique,branches[:4] if navy else branches[4:]):
             subs[key]=dict(name=name,unit=unit,passive=passive,durability=dict(line=1.05,ops=1.05,engineers=1.05,vassal=.9).get(key,1),fleetDurability=tough[key],
                 ability=dict(name=title,text=text,flux=130,cooldown=85,radius=42,effect=effect))
         data['factions'][race]=dict(name='Human Navy' if navy else 'Alien Conclave',units=units,subs=subs,
-            tech='Ballistics' if navy else 'Phase plasma',color=3 if navy else 4,doctrine=None,
+            tech='Ballistics' if navy else 'Phase plasma',color=3 if navy else 4,
             hull=[.12,.14,.16] if navy else [.12,.035,.22],weaponColor=[1,.56,.15] if navy else [.1,.85,1],
             blurb='Damaged hulls hit harder. Drop Carriers board damaged targets.' if navy else 'Regenerating shields, cloaked fighters and phase jumps. Hookbills seize damaged ships.')

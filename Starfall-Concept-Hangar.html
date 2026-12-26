@@ -8,7 +8,7 @@
 <div id=split><img id=ref alt="Original concept"><canvas id=view></canvas></div>
 <nav><button data-v="angle">Angle</button><button data-v="top">Top</button><button data-v="bottom">Underside</button><button data-v="side">Side</button><button data-v="front">Front</button><button data-v="rear">Rear</button><button id=spin>Spin</button><button id=wire>Wireframe</button><button id=power>Thrust</button><button id=fire>Fire</button><select id=drive></select><select id=gun></select><button id=save>Export design</button></nav>
 <p id=info></p></div><script>(()=>{
-const DATA={"ships": {"sparrow": {"name": "Sparrow", "role": "interceptor", "faction": "concord", "model": "sparrow", "size": "small", "fighter": true, "squad": 8, "hull": 43, "armor": 14, "shield": 34, "shieldRegen": 2.0, "speed": 34.0, "turn": 2.9, "accel": 40, "radius": 2.1, "sight": 100, "cost": {"alloy": 200, "flux": 0}, "buildTime": 14, "builtAt": "shipyard", "weapons": [{"weapon": "c_laser", "at": [1.26, -0.1, 0.88]}, {"weapon": "c_laser", "at": [1.26, -0.1, -0.88]}]}, "halberd": {"name": "Halberd", "role": "bomber", "faction": "concord", "model": "halberd", "size": "small", "fighter": true, "squad": 4, "hull": 82, "armor": 47, "shield": 48, "shieldRegen": 2.5, "speed": 24.0, "turn": 1.7, "accel": 24, "radius": 2.9, "sight": 115, "cost": {"alloy": 260, "flux": 30}, "buildTime": 18, "builtAt": "shipyard", "weapons": [{"weapon": "c_torp", "at": [0.87, -0.6, 0.0]}]}, "sentinel": {"name": "Sentinel", "role": "gunship", "faction": "concord", "model": "sentinel", "size": "medium", "fighter": false, "squad": 3, "hull": 213, "armor": 129, "shield": 129, "shieldRegen": 4, "speed": 20.0, "turn": 1.2, "accel": 16, "radius": 4.4, "sight": 110, "cost": {"alloy": 330, "flux": 60}, "buildTime": 22, "builtAt": "shipyard", "weapons": [{"weapon": "c_turret", "at": [0.88, 1.98, 1.32]}, {"weapon": "c_turret", "at": [-1.32, 1.98, -1.32]}]}, "resolve": {"name": "Resolve", "role": "frigate", "faction": "concord", "model": "resolve", "size": "large", "fighter": false, "squad": 1, "hull": 778, "armor": 448, "shield": 496, "shieldRegen": 8, "speed": 12.0, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "c_lance", "at": [8.82, 0.7, 0.0]}, {"weapon": "c_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "c_point", "at": [-4.41, 2.35, -2.16]}]}, "dawnbringer": {"name": "Dawnbringer", "role": "capital", "faction": "concord", "model": "dawnbringer", "size": "large", "fighter": false, "squad": 1, "hull": 2702, "armor": 1638, "shield": 1832, "shieldRegen": 18, "speed": 7.0, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "c_siege", "at": [26.6, 1.2, 0.0]}, {"weapon": "c_turret", "at": [8.4, 6.16, 5.6]}, {"weapon": "c_turret", "at": [-2.8, 6.16, -5.6]}, {"weapon": "c_point", "at": [-15.4, 5.6, 7.0]}]}, "warden": {"name": "Warden", "role": "special", "faction": "concord", "model": "warden", "size": "large", "fighter": false, "squad": 1, "hull": 1228, "armor": 646, "shield": 970, "shieldRegen": 14, "speed": 13.0, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "c_warden", "at": [9.6, 1.0, 0.0]}, {"weapon": "c_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "c_point", "at": [-2.4, 3.6, -3.0]}], "aura": {"radius": 55, "recharge": 16}, "per": 150}, "needle": {"name": "Needle", "role": "interceptor", "faction": "dominion", "model": "needle", "size": "small", "fighter": true, "squad": 9, "hull": 53, "armor": 17, "shield": 27, "shieldRegen": 2.0, "speed": 34.0, "turn": 2.9, "accel": 40, "radius": 2.1, "sight": 100, "cost": {"alloy": 200, "flux": 0}, "buildTime": 14, "builtAt": "shipyard", "weapons": [{"weapon": "d_bolt", "at": [1.26, -0.1, 0.88]}, {"weapon": "d_bolt", "at": [1.26, -0.1, -0.88]}]}, "maw": {"name": "Maw", "role": "bomber", "faction": "dominion", "model": "maw", "size": "small", "fighter": true, "squad": 4, "hull": 116, "armor": 66, "shield": 43, "shieldRegen": 2.5, "speed": 24.0, "turn": 1.7, "accel": 24, "radius": 2.9, "sight": 115, "cost": {"alloy": 260, "flux": 30}, "buildTime": 18, "builtAt": "shipyard", "weapons": [{"weapon": "d_bomb", "at": [0.87, -0.6, 0.0]}]}, "thorn": {"name": "Thorn", "role": "gunship", "faction": "dominion", "model": "thorn", "size": "medium", "fighter": false, "squad": 3, "hull": 303, "armor": 180, "shield": 114, "shieldRegen": 4, "speed": 20.0, "turn": 1.2, "accel": 16, "radius": 4.4, "sight": 110, "cost": {"alloy": 330, "flux": 60}, "buildTime": 22, "builtAt": "shipyard", "weapons": [{"weapon": "d_caster", "at": [0.88, 1.98, 1.32]}, {"weapon": "d_point", "at": [-1.32, 1.98, -1.32]}]}, "ossuary": {"name": "Ossuary", "role": "frigate", "faction": "dominion", "model": "ossuary", "size": "large", "fighter": false, "squad": 1, "hull": 1106, "armor": 625, "shield": 436, "shieldRegen": 8, "speed": 12.0, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "d_lance", "at": [8.82, 0.7, 0.0]}, {"weapon": "d_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "d_point", "at": [-4.41, 2.35, -2.16]}]}, "throne": {"name": "Throne", "role": "capital", "faction": "dominion", "model": "throne", "size": "large", "fighter": false, "squad": 1, "hull": 3841, "armor": 2283, "shield": 1613, "shieldRegen": 18, "speed": 7.0, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "d_mortar", "at": [26.6, 1.2, 0.0]}, {"weapon": "d_caster", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_caster", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}]}, "cantor": {"name": "Cantor", "role": "special", "faction": "dominion", "model": "cantor", "size": "large", "fighter": false, "squad": 1, "hull": 1746, "armor": 901, "shield": 854, "shieldRegen": 14, "speed": 13.0, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "d_cantor", "at": [9.6, 1.0, 0.0]}, {"weapon": "d_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "d_point", "at": [-2.4, 3.6, -3.0]}], "aura": {"radius": 60, "slow": 0.25}, "per": 150}, "jackal": {"name": "Jackal", "role": "interceptor", "faction": "corsairs", "model": "jackal", "size": "small", "fighter": true, "squad": 8, "hull": 49, "armor": 13, "shield": 24, "shieldRegen": 2.0, "speed": 38.1, "turn": 2.9, "accel": 40, "radius": 2.1, "sight": 100, "cost": {"alloy": 180, "flux": 0}, "buildTime": 14, "builtAt": "shipyard", "weapons": [{"weapon": "r_gun", "at": [1.26, -0.1, 0.88]}, {"weapon": "r_gun", "at": [1.26, -0.1, -0.88]}]}, "cutlass": {"name": "Cutlass", "role": "bomber", "faction": "corsairs", "model": "cutlass", "size": "small", "fighter": true, "squad": 4, "hull": 94, "armor": 44, "shield": 34, "shieldRegen": 2.5, "speed": 26.9, "turn": 1.7, "accel": 24, "radius": 2.9, "sight": 115, "cost": {"alloy": 230, "flux": 30}, "buildTime": 18, "builtAt": "shipyard", "weapons": [{"weapon": "r_bomb", "at": [0.87, -0.6, 0.0]}]}, "brawler": {"name": "Brawler", "role": "gunship", "faction": "corsairs", "model": "brawler", "size": "medium", "fighter": false, "squad": 3, "hull": 244, "armor": 119, "shield": 90, "shieldRegen": 4, "speed": 22.4, "turn": 1.2, "accel": 16, "radius": 4.4, "sight": 110, "cost": {"alloy": 290, "flux": 50}, "buildTime": 22, "builtAt": "shipyard", "weapons": [{"weapon": "r_flak", "at": [0.88, 1.98, 1.32]}, {"weapon": "r_rocket", "at": [-1.32, 1.98, -1.32]}]}, "marauder": {"name": "Marauder", "role": "frigate", "faction": "corsairs", "model": "marauder", "size": "large", "fighter": false, "squad": 1, "hull": 890, "armor": 414, "shield": 345, "shieldRegen": 8, "speed": 13.4, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 550, "flux": 190}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "r_cannon", "at": [8.82, 0.7, 0.0]}, {"weapon": "r_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "r_point", "at": [-4.41, 2.35, -2.16]}]}, "leviathan": {"name": "Leviathan", "role": "capital", "faction": "corsairs", "model": "leviathan", "size": "large", "fighter": false, "squad": 1, "hull": 3092, "armor": 1513, "shield": 1274, "shieldRegen": 18, "speed": 7.8, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1500, "flux": 660}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "r_siege", "at": [26.6, 1.2, 0.0]}, {"weapon": "r_cannon", "at": [8.4, 6.16, 5.6]}, {"weapon": "r_cannon", "at": [-2.8, 6.16, -5.6]}, {"weapon": "r_point", "at": [-15.4, 5.6, 7.0]}]}, "magpie": {"name": "Magpie", "role": "special", "faction": "corsairs", "model": "magpie", "size": "large", "fighter": false, "squad": 1, "hull": 1406, "armor": 597, "shield": 675, "shieldRegen": 14, "speed": 19, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 940, "flux": 480}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "r_hook", "at": [9.6, 1.0, 0.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, -3.0]}], "capture": 80, "per": 150}, "mender": {"name": "Mender", "role": "special", "faction": "concord", "model": "mender", "size": "large", "fighter": false, "squad": 1, "hull": 739, "armor": 426, "shield": 471, "shieldRegen": 8, "speed": 13, "turn": 0.55, "accel": 7, "radius": 10.5, "sight": 140, "cost": {"alloy": 970, "flux": 430}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "c_point", "at": [7.35, 0.4, 0.0]}, {"weapon": "c_point", "at": [-2.1, 3.15, 3.15]}], "aura": {"radius": 60, "repair": 22}, "per": 100}, "lancer": {"name": "Lancer", "role": "special", "faction": "concord", "model": "lancer", "size": "large", "fighter": false, "squad": 1, "hull": 467, "armor": 269, "shield": 298, "shieldRegen": 8, "speed": 12, "turn": 0.55, "accel": 7, "radius": 9.0, "sight": 185, "cost": {"alloy": 895, "flux": 385}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "c_lancer", "at": [6.3, 0.4, 0.0]}], "per": 50}, "rotwing": {"name": "Rotwing", "role": "special", "faction": "dominion", "model": "rotwing", "size": "medium", "fighter": false, "squad": 3, "hull": 273, "armor": 162, "shield": 103, "shieldRegen": 4, "speed": 20.0, "turn": 1.2, "accel": 16, "radius": 4.6, "sight": 110, "cost": {"alloy": 480, "flux": 150}, "buildTime": 22, "builtAt": "shipyard", "weapons": [{"weapon": "d_blight", "at": [3.22, 0.4, 0.0]}], "cloud": true}, "eraser": {"name": "Eraser", "role": "special", "faction": "dominion", "model": "eraser", "size": "medium", "fighter": false, "squad": 2, "hull": 288, "armor": 171, "shield": 108, "shieldRegen": 4, "speed": 23, "turn": 1.2, "accel": 16, "radius": 4.2, "sight": 110, "cost": {"alloy": 530, "flux": 180}, "buildTime": 22, "builtAt": "shipyard", "weapons": [{"weapon": "d_eraser", "at": [2.94, 0.4, 0.0]}, {"weapon": "d_eraser", "at": [-0.84, 1.26, 1.26]}], "stealth": true}, "ripper": {"name": "Ripper", "role": "special", "faction": "corsairs", "model": "ripper", "size": "medium", "fighter": false, "squad": 3, "hull": 281, "armor": 137, "shield": 103, "shieldRegen": 4, "speed": 29, "turn": 1.7, "accel": 16, "radius": 4.6, "sight": 110, "cost": {"alloy": 440, "flux": 140}, "buildTime": 22, "builtAt": "shipyard", "weapons": [{"weapon": "r_ripper", "at": [3.22, 0.4, 0.0]}, {"weapon": "r_ripper", "at": [-0.92, 1.38, 1.38]}], "ram": 55}, "wraith": {"name": "Wraith", "role": "special", "faction": "corsairs", "model": "wraith", "size": "small", "fighter": true, "squad": 6, "hull": 74, "armor": 20, "shield": 36, "shieldRegen": 2.0, "speed": 34, "turn": 2.9, "accel": 40, "radius": 2.6, "sight": 100, "cost": {"alloy": 290, "flux": 66}, "buildTime": 14, "builtAt": "shipyard", "weapons": [{"weapon": "r_wraith", "at": [1.82, 0.4, 0.0]}], "stealth": true}, "dart": {"name": "Dart", "role": "interceptor", "faction": "human", "model": "dart", "size": "small", "fighter": true, "squad": 8, "hull": 48, "armor": 57, "shield": 0, "shieldRegen": 0, "speed": 34.0, "turn": 2.9, "accel": 40, "radius": 2.1, "sight": 100, "cost": {"alloy": 200, "flux": 0}, "buildTime": 14, "builtAt": "shipyard", "weapons": [{"weapon": "r_gun", "at": [1.26, -0.1, 0.88]}], "systems": []}, "delta_sabre": {"name": "Delta Sabre", "role": "interceptor", "faction": "human", "model": "delta_sabre", "size": "small", "fighter": true, "squad": 8, "hull": 35, "armor": 42, "shield": 0, "shieldRegen": 0, "speed": 36.72, "turn": 2.9, "accel": 40, "radius": 2.1, "sight": 100, "cost": {"alloy": 200, "flux": 0}, "buildTime": 14, "builtAt": "shipyard", "weapons": [{"weapon": "swarm", "at": [1.26, -0.1, 0.88]}], "systems": []}, "anvil": {"name": "Anvil", "role": "bomber", "faction": "human", "model": "anvil", "size": "small", "fighter": true, "squad": 4, "hull": 101, "armor": 120, "shield": 0, "shieldRegen": 0, "speed": 24.0, "turn": 1.7, "accel": 24, "radius": 2.9, "sight": 115, "cost": {"alloy": 260, "flux": 30}, "buildTime": 18, "builtAt": "shipyard", "weapons": [{"weapon": "r_bomb", "at": [0.87, -0.6, 0.0]}], "systems": []}, "gravedigger": {"name": "Gravedigger", "role": "bomber", "faction": "human", "model": "gravedigger", "size": "small", "fighter": true, "squad": 4, "hull": 68, "armor": 81, "shield": 0, "shieldRegen": 0, "speed": 25.92, "turn": 1.7, "accel": 24, "radius": 2.9, "sight": 115, "cost": {"alloy": 260, "flux": 30}, "buildTime": 18, "builtAt": "shipyard", "weapons": [{"weapon": "r_siege", "at": [0.87, -0.6, 0.0]}], "systems": []}, "stingray": {"name": "Stingray", "role": "bomber", "faction": "human", "model": "stingray", "size": "small", "fighter": true, "squad": 4, "hull": 68, "armor": 81, "shield": 0, "shieldRegen": 0, "speed": 22.56, "turn": 1.7, "accel": 24, "radius": 2.9, "sight": 115, "cost": {"alloy": 260, "flux": 30}, "buildTime": 18, "builtAt": "shipyard", "weapons": [{"weapon": "swarm", "at": [0.87, -0.6, 0.0]}], "systems": []}, "sawback": {"name": "Sawback", "role": "gunship", "faction": "human", "model": "sawback", "size": "medium", "fighter": false, "squad": 3, "hull": 242, "armor": 287, "shield": 0, "shieldRegen": 0, "speed": 20.0, "turn": 1.2, "accel": 16, "radius": 4.4, "sight": 110, "cost": {"alloy": 330, "flux": 60}, "buildTime": 22, "builtAt": "shipyard", "weapons": [{"weapon": "r_flak", "at": [0.88, 1.98, 1.32]}, {"weapon": "r_point", "at": [-1.32, 1.98, -1.32]}], "systems": ["intercept"]}, "warhound": {"name": "Warhound", "role": "gunship", "faction": "human", "model": "warhound", "size": "medium", "fighter": false, "squad": 3, "hull": 282, "armor": 335, "shield": 0, "shieldRegen": 0, "speed": 21.6, "turn": 1.2, "accel": 16, "radius": 4.4, "sight": 110, "cost": {"alloy": 330, "flux": 60}, "buildTime": 22, "builtAt": "shipyard", "weapons": [{"weapon": "swarm", "at": [0.88, 1.98, 1.32]}, {"weapon": "r_point", "at": [-1.32, 1.98, -1.32]}], "systems": []}, "nightjar": {"name": "Nightjar", "role": "gunship", "faction": "human", "model": "nightjar", "size": "medium", "fighter": false, "squad": 3, "hull": 197, "armor": 233, "shield": 0, "shieldRegen": 0, "speed": 18.8, "turn": 1.2, "accel": 16, "radius": 4.4, "sight": 110, "cost": {"alloy": 330, "flux": 60}, "buildTime": 22, "builtAt": "shipyard", "weapons": [{"weapon": "r_hook", "at": [0.88, 1.98, 1.32]}, {"weapon": "r_point", "at": [-1.32, 1.98, -1.32]}], "systems": [], "stealth": true}, "longbow": {"name": "Longbow", "role": "frigate", "faction": "human", "model": "longbow", "size": "large", "fighter": false, "squad": 1, "hull": 761, "armor": 903, "shield": 0, "shieldRegen": 0, "speed": 12.0, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "driver", "at": [8.82, 0.7, 0.0]}, {"weapon": "r_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "r_point", "at": [-4.41, 2.35, -2.16]}], "systems": []}, "hammerhead": {"name": "Hammerhead", "role": "frigate", "faction": "human", "model": "hammerhead", "size": "large", "fighter": false, "squad": 1, "hull": 935, "armor": 1110, "shield": 0, "shieldRegen": 0, "speed": 12.96, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "r_cannon", "at": [8.82, 0.7, 0.0]}, {"weapon": "r_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "r_point", "at": [-4.41, 2.35, -2.16]}], "systems": []}, "tuning_fork": {"name": "Tuning Fork", "role": "frigate", "faction": "human", "model": "tuning_fork", "size": "large", "fighter": false, "squad": 1, "hull": 844, "armor": 1002, "shield": 0, "shieldRegen": 0, "speed": 11.28, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "driver", "at": [8.82, 0.7, 0.0]}, {"weapon": "r_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "r_point", "at": [-4.41, 2.35, -2.16]}], "systems": []}, "brickwork": {"name": "Brickwork", "role": "frigate", "faction": "human", "model": "brickwork", "size": "large", "fighter": false, "squad": 1, "hull": 662, "armor": 786, "shield": 0, "shieldRegen": 0, "speed": 13.44, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "r_siege", "at": [8.82, 0.7, 0.0]}, {"weapon": "r_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "r_point", "at": [-4.41, 2.35, -2.16]}], "systems": ["intercept"]}, "vesper": {"name": "Vesper", "role": "frigate", "faction": "human", "model": "vesper", "size": "large", "fighter": false, "squad": 1, "hull": 956, "armor": 1135, "shield": 0, "shieldRegen": 0, "speed": 10.8, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "r_cannon", "at": [8.82, 0.7, 0.0]}, {"weapon": "r_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "r_point", "at": [-4.41, 2.35, -2.16]}], "systems": [], "stealth": true}, "sovereign": {"name": "Sovereign", "role": "capital", "faction": "human", "model": "sovereign", "size": "large", "fighter": false, "squad": 1, "hull": 4119, "armor": 4890, "shield": 0, "shieldRegen": 0, "speed": 7.0, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "heavy_driver", "at": [26.6, 1.2, 0.0]}, {"weapon": "swarm", "at": [8.4, 6.16, 5.6]}, {"weapon": "r_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "r_point", "at": [-15.4, 5.6, 7.0]}], "systems": []}, "citadel": {"name": "Citadel", "role": "capital", "faction": "human", "model": "citadel", "size": "large", "fighter": false, "squad": 1, "hull": 3911, "armor": 4644, "shield": 0, "shieldRegen": 0, "speed": 7.56, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "r_siege", "at": [26.6, 1.2, 0.0]}, {"weapon": "swarm", "at": [8.4, 6.16, 5.6]}, {"weapon": "r_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "r_point", "at": [-15.4, 5.6, 7.0]}], "systems": ["intercept"]}, "trident_mass": {"name": "Trident Mass", "role": "capital", "faction": "human", "model": "trident_mass", "size": "large", "fighter": false, "squad": 1, "hull": 3378, "armor": 4011, "shield": 0, "shieldRegen": 0, "speed": 6.58, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "r_siege", "at": [26.6, 1.2, 0.0]}, {"weapon": "swarm", "at": [8.4, 6.16, 5.6]}, {"weapon": "r_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "r_point", "at": [-15.4, 5.6, 7.0]}], "systems": []}, "orbital_hammer": {"name": "Orbital Hammer", "role": "capital", "faction": "human", "model": "orbital_hammer", "size": "large", "fighter": false, "squad": 1, "hull": 4030, "armor": 4784, "shield": 0, "shieldRegen": 0, "speed": 7.84, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "heavy_driver", "at": [26.6, 1.2, 0.0]}, {"weapon": "swarm", "at": [8.4, 6.16, 5.6]}, {"weapon": "r_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "r_point", "at": [-15.4, 5.6, 7.0]}], "systems": []}, "warden_keel": {"name": "Warden Keel", "role": "capital", "faction": "human", "model": "warden_keel", "size": "large", "fighter": false, "squad": 1, "hull": 4444, "armor": 5277, "shield": 0, "shieldRegen": 0, "speed": 6.3, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "r_cannon", "at": [26.6, 1.2, 0.0]}, {"weapon": "swarm", "at": [8.4, 6.16, 5.6]}, {"weapon": "r_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "r_point", "at": [-15.4, 5.6, 7.0]}], "systems": ["carrier"]}, "umbra": {"name": "Umbra", "role": "capital", "faction": "human", "model": "umbra", "size": "large", "fighter": false, "squad": 1, "hull": 3556, "armor": 4222, "shield": 0, "shieldRegen": 0, "speed": 7.35, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "r_siege", "at": [26.6, 1.2, 0.0]}, {"weapon": "swarm", "at": [8.4, 6.16, 5.6]}, {"weapon": "r_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "r_point", "at": [-15.4, 5.6, 7.0]}], "systems": [], "stealth": true}, "drop_carrier": {"name": "Drop Carrier", "role": "special", "faction": "human", "model": "drop_carrier", "size": "large", "fighter": false, "squad": 1, "hull": 1365, "armor": 1621, "shield": 0, "shieldRegen": 0, "speed": 13.0, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "r_flak", "at": [9.6, 1.0, 0.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, -3.0]}], "systems": ["carrier"], "boarding": true}, "flak_barge": {"name": "Flak Barge", "role": "special", "faction": "human", "model": "flak_barge", "size": "large", "fighter": false, "squad": 1, "hull": 1365, "armor": 1621, "shield": 0, "shieldRegen": 0, "speed": 14.04, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "r_flak", "at": [9.6, 1.0, 0.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, -3.0]}], "systems": ["intercept"]}, "siege_barge": {"name": "Siege Barge", "role": "special", "faction": "human", "model": "siege_barge", "size": "large", "fighter": false, "squad": 1, "hull": 1365, "armor": 1621, "shield": 0, "shieldRegen": 0, "speed": 12.22, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "nuclear", "at": [9.6, 1.0, 0.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, -3.0]}], "systems": [], "per": 150}, "minelayer": {"name": "Minelayer", "role": "special", "faction": "human", "model": "minelayer", "size": "large", "fighter": false, "squad": 1, "hull": 1365, "armor": 1621, "shield": 0, "shieldRegen": 0, "speed": 14.56, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "r_point", "at": [9.6, 1.0, 0.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, -3.0]}], "systems": []}, "field_tender": {"name": "Field Tender", "role": "special", "faction": "human", "model": "field_tender", "size": "large", "fighter": false, "squad": 1, "hull": 1365, "armor": 1621, "shield": 0, "shieldRegen": 0, "speed": 11.7, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "r_point", "at": [9.6, 1.0, 0.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, -3.0]}], "systems": [], "aura": {"radius": 60, "repair": 14, "recharge": 0}}, "vengeance": {"name": "Vengeance", "role": "frigate", "faction": "human", "model": "vengeance", "size": "large", "fighter": false, "squad": 1, "hull": 1243, "armor": 1478, "shield": 0, "shieldRegen": 0, "speed": 9.8, "turn": 0.42, "accel": 5, "radius": 17, "sight": 155, "cost": {"alloy": 1080, "flux": 420}, "buildTime": 52, "builtAt": "drydock", "weapons": [{"weapon": "quad_cannon", "at": [8.82, 0.7, 0.0]}, {"weapon": "r_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "r_point", "at": [-4.41, 2.35, -2.16]}], "systems": [], "label": "cruiser"}, "glider": {"name": "Glider", "role": "interceptor", "faction": "alien", "model": "glider", "size": "small", "fighter": true, "squad": 8, "hull": 62, "armor": 12, "shield": 58, "shieldRegen": 3.1, "speed": 34.0, "turn": 2.9, "accel": 40, "radius": 2.1, "sight": 100, "cost": {"alloy": 200, "flux": 0}, "buildTime": 14, "builtAt": "shipyard", "weapons": [{"weapon": "guided", "at": [1.26, -0.1, 0.88]}], "systems": []}, "stingtail": {"name": "Stingtail", "role": "interceptor", "faction": "alien", "model": "stingtail", "size": "small", "fighter": true, "squad": 8, "hull": 42, "armor": 8, "shield": 39, "shieldRegen": 3.1, "speed": 36.72, "turn": 2.9, "accel": 40, "radius": 2.1, "sight": 100, "cost": {"alloy": 200, "flux": 0}, "buildTime": 14, "builtAt": "shipyard", "weapons": [{"weapon": "shards", "at": [1.26, -0.1, 0.88]}], "systems": []}, "trisk": {"name": "Trisk", "role": "interceptor", "faction": "alien", "model": "trisk", "size": "small", "fighter": true, "squad": 8, "hull": 54, "armor": 10, "shield": 50, "shieldRegen": 3.1, "speed": 31.96, "turn": 2.9, "accel": 40, "radius": 2.1, "sight": 100, "cost": {"alloy": 200, "flux": 0}, "buildTime": 14, "builtAt": "shipyard", "weapons": [{"weapon": "d_bolt", "at": [1.26, -0.1, 0.88]}], "systems": []}, "needlefish": {"name": "Needlefish", "role": "interceptor", "faction": "alien", "model": "needlefish", "size": "small", "fighter": true, "squad": 8, "hull": 42, "armor": 8, "shield": 39, "shieldRegen": 3.1, "speed": 38.08, "turn": 2.9, "accel": 40, "radius": 2.1, "sight": 100, "cost": {"alloy": 200, "flux": 0}, "buildTime": 14, "builtAt": "shipyard", "weapons": [{"weapon": "shards", "at": [1.26, -0.1, 0.88]}], "systems": []}, "bloat_ray": {"name": "Bloat Ray", "role": "bomber", "faction": "alien", "model": "bloat_ray", "size": "small", "fighter": true, "squad": 4, "hull": 60, "armor": 12, "shield": 55, "shieldRegen": 3.875, "speed": 24.0, "turn": 1.7, "accel": 24, "radius": 2.9, "sight": 115, "cost": {"alloy": 260, "flux": 30}, "buildTime": 18, "builtAt": "shipyard", "weapons": [{"weapon": "orb", "at": [0.87, -0.6, 0.0]}], "systems": [], "cloud": true}, "alien_maw": {"name": "Maw", "role": "bomber", "faction": "alien", "model": "alien_maw", "size": "small", "fighter": true, "squad": 4, "hull": 105, "armor": 20, "shield": 96, "shieldRegen": 3.875, "speed": 25.92, "turn": 1.7, "accel": 24, "radius": 2.9, "sight": 115, "cost": {"alloy": 260, "flux": 30}, "buildTime": 18, "builtAt": "shipyard", "weapons": [{"weapon": "d_bomb", "at": [0.87, -0.6, 0.0]}], "systems": []}, "shroud": {"name": "Shroud", "role": "bomber", "faction": "alien", "model": "shroud", "size": "small", "fighter": true, "squad": 4, "hull": 105, "armor": 20, "shield": 96, "shieldRegen": 3.875, "speed": 22.56, "turn": 1.7, "accel": 24, "radius": 2.9, "sight": 115, "cost": {"alloy": 260, "flux": 30}, "buildTime": 18, "builtAt": "shipyard", "weapons": [{"weapon": "guided", "at": [0.87, -0.6, 0.0]}], "systems": [], "stealth": true}, "talon": {"name": "Talon", "role": "gunship", "faction": "alien", "model": "talon", "size": "medium", "fighter": false, "squad": 3, "hull": 255, "armor": 48, "shield": 234, "shieldRegen": 6.2, "speed": 20.0, "turn": 1.2, "accel": 16, "radius": 4.4, "sight": 110, "cost": {"alloy": 330, "flux": 60}, "buildTime": 22, "builtAt": "shipyard", "weapons": [{"weapon": "d_caster", "at": [0.88, 1.98, 1.32]}, {"weapon": "d_point", "at": [-1.32, 1.98, -1.32]}], "systems": []}, "wasp_queen": {"name": "Wasp Queen", "role": "gunship", "faction": "alien", "model": "wasp_queen", "size": "medium", "fighter": false, "squad": 3, "hull": 224, "armor": 42, "shield": 205, "shieldRegen": 6.2, "speed": 21.6, "turn": 1.2, "accel": 16, "radius": 4.4, "sight": 110, "cost": {"alloy": 330, "flux": 60}, "buildTime": 22, "builtAt": "shipyard", "weapons": [{"weapon": "shards", "at": [0.88, 1.98, 1.32]}, {"weapon": "d_point", "at": [-1.32, 1.98, -1.32]}], "systems": ["carrier"], "wing": 1}, "hookbill": {"name": "Hookbill", "role": "gunship", "faction": "alien", "model": "hookbill", "size": "medium", "fighter": false, "squad": 3, "hull": 190, "armor": 36, "shield": 174, "shieldRegen": 6.2, "speed": 18.8, "turn": 1.2, "accel": 16, "radius": 4.4, "sight": 110, "cost": {"alloy": 330, "flux": 60}, "buildTime": 22, "builtAt": "shipyard", "weapons": [{"weapon": "r_hook", "at": [0.88, 1.98, 1.32]}, {"weapon": "d_point", "at": [-1.32, 1.98, -1.32]}], "systems": [], "boarding": true}, "split_crown": {"name": "Split Crown", "role": "frigate", "faction": "alien", "model": "split_crown", "size": "large", "fighter": false, "squad": 1, "hull": 671, "armor": 127, "shield": 614, "shieldRegen": 12.4, "speed": 12.0, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "sweep", "at": [8.82, 0.7, 0.0]}, {"weapon": "d_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "d_point", "at": [-4.41, 2.35, -2.16]}], "systems": []}, "bellflower": {"name": "Bellflower", "role": "frigate", "faction": "alien", "model": "bellflower", "size": "large", "fighter": false, "squad": 1, "hull": 654, "armor": 124, "shield": 599, "shieldRegen": 12.4, "speed": 12.96, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "orb", "at": [8.82, 0.7, 0.0]}, {"weapon": "d_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "d_point", "at": [-4.41, 2.35, -2.16]}], "systems": [], "cloud": true, "aura": {"radius": 60, "repair": 14, "recharge": 18}}, "sabre_ray": {"name": "Sabre Ray", "role": "frigate", "faction": "alien", "model": "sabre_ray", "size": "large", "fighter": false, "squad": 1, "hull": 933, "armor": 177, "shield": 854, "shieldRegen": 12.4, "speed": 11.28, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "c_lance", "at": [8.82, 0.7, 0.0]}, {"weapon": "d_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "d_point", "at": [-4.41, 2.35, -2.16]}], "systems": []}, "broken_ring": {"name": "Broken Ring", "role": "frigate", "faction": "alien", "model": "broken_ring", "size": "large", "fighter": false, "squad": 1, "hull": 1022, "armor": 194, "shield": 936, "shieldRegen": 12.4, "speed": 13.44, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "guided", "at": [8.82, 0.7, 0.0]}, {"weapon": "d_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "d_point", "at": [-4.41, 2.35, -2.16]}], "systems": []}, "tide_sovereign": {"name": "Tide Sovereign", "role": "capital", "faction": "alien", "model": "tide_sovereign", "size": "large", "fighter": false, "squad": 1, "hull": 2404, "armor": 455, "shield": 2202, "shieldRegen": 27.900000000000002, "speed": 7.0, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "glass", "at": [26.6, 1.2, 0.0]}, {"weapon": "sweep", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}], "systems": ["trail"]}, "sun_lance": {"name": "Sun Lance", "role": "capital", "faction": "alien", "model": "sun_lance", "size": "large", "fighter": false, "squad": 1, "hull": 2434, "armor": 461, "shield": 2229, "shieldRegen": 27.900000000000002, "speed": 7.56, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "glass", "at": [26.6, 1.2, 0.0]}, {"weapon": "sweep", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}], "systems": ["trail"]}, "orchid": {"name": "Orchid", "role": "capital", "faction": "alien", "model": "orchid", "size": "large", "fighter": false, "squad": 1, "hull": 2287, "armor": 433, "shield": 2094, "shieldRegen": 27.900000000000002, "speed": 6.58, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "sweep", "at": [26.6, 1.2, 0.0]}, {"weapon": "sweep", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}], "systems": ["carrier"]}, "dread_maw": {"name": "Dread Maw", "role": "capital", "faction": "alien", "model": "dread_maw", "size": "large", "fighter": false, "squad": 1, "hull": 1876, "armor": 355, "shield": 1718, "shieldRegen": 27.900000000000002, "speed": 7.84, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "glass", "at": [26.6, 1.2, 0.0]}, {"weapon": "sweep", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}], "systems": ["trail", "carrier"], "wing": 3}, "thorn_cathedral": {"name": "Thorn Cathedral", "role": "capital", "faction": "alien", "model": "thorn_cathedral", "size": "large", "fighter": false, "squad": 1, "hull": 3665, "armor": 694, "shield": 3356, "shieldRegen": 27.900000000000002, "speed": 6.3, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "sweep", "at": [26.6, 1.2, 0.0]}, {"weapon": "sweep", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}], "systems": []}, "spire_anchor": {"name": "Spire Anchor", "role": "special", "faction": "alien", "model": "spire_anchor", "size": "large", "fighter": false, "squad": 1, "hull": 1351, "armor": 256, "shield": 1237, "shieldRegen": 21.7, "speed": 13.0, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "sweep", "at": [9.6, 1.0, 0.0]}, {"weapon": "d_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "d_point", "at": [-2.4, 3.6, -3.0]}], "systems": [], "aura": {"radius": 68, "slow": 0.48}}, "mender_bloom": {"name": "Mender Bloom", "role": "special", "faction": "alien", "model": "mender_bloom", "size": "large", "fighter": false, "squad": 1, "hull": 1351, "armor": 256, "shield": 1237, "shieldRegen": 21.7, "speed": 14.04, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "guided", "at": [9.6, 1.0, 0.0]}, {"weapon": "d_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "d_point", "at": [-2.4, 3.6, -3.0]}], "systems": [], "aura": {"radius": 60, "repair": 14, "recharge": 18}}, "gravity_snare": {"name": "Gravity Snare", "role": "special", "faction": "alien", "model": "gravity_snare", "size": "large", "fighter": false, "squad": 1, "hull": 1351, "armor": 256, "shield": 1237, "shieldRegen": 21.7, "speed": 12.22, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "orb", "at": [9.6, 1.0, 0.0]}, {"weapon": "d_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "d_point", "at": [-2.4, 3.6, -3.0]}], "systems": [], "cloud": true, "aura": {"radius": 68, "slow": 0.48}}, "phase_leaper": {"name": "Phase Leaper", "role": "special", "faction": "alien", "model": "phase_leaper", "size": "large", "fighter": false, "squad": 1, "hull": 1351, "armor": 256, "shield": 1237, "shieldRegen": 21.7, "speed": 14.56, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "shards", "at": [9.6, 1.0, 0.0]}, {"weapon": "d_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "d_point", "at": [-2.4, 3.6, -3.0]}], "systems": []}, "ravager": {"name": "Ravager", "role": "frigate", "faction": "alien", "model": "ravager", "size": "large", "fighter": false, "squad": 1, "hull": 1803, "armor": 351, "shield": 1634, "shieldRegen": 17, "speed": 10.4, "turn": 0.42, "accel": 5, "radius": 17, "sight": 155, "cost": {"alloy": 1080, "flux": 420}, "buildTime": 52, "builtAt": "drydock", "weapons": [{"weapon": "quad_lance", "at": [8.82, 0.7, 0.0]}, {"weapon": "d_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "d_point", "at": [-4.41, 2.35, -2.16]}], "systems": [], "label": "cruiser"}, "widow": {"name": "Widow", "role": "frigate", "faction": "alien", "model": "widow", "size": "large", "fighter": false, "squad": 1, "hull": 1717, "armor": 319, "shield": 1670, "shieldRegen": 19, "speed": 11.2, "turn": 0.42, "accel": 5, "radius": 17, "sight": 155, "cost": {"alloy": 1080, "flux": 420}, "buildTime": 52, "builtAt": "drydock", "weapons": [{"weapon": "quad_lance", "at": [8.82, 0.7, 0.0]}, {"weapon": "d_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "d_point", "at": [-4.41, 2.35, -2.16]}], "systems": [], "label": "cruiser"}, "brood_ark": {"name": "Brood Ark", "role": "capital", "faction": "alien", "model": "brood_ark", "size": "large", "fighter": false, "squad": 1, "hull": 1994, "armor": 377, "shield": 1826, "shieldRegen": 27.900000000000002, "speed": 5.9, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "sweep", "at": [26.6, 1.2, 0.0]}, {"weapon": "sweep", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}], "systems": ["carrier"], "wing": 12}, "eclipse_gate": {"name": "Eclipse Gate", "role": "capital", "faction": "alien", "model": "eclipse_gate", "size": "large", "fighter": false, "squad": 1, "hull": 1986, "armor": 444, "shield": 2508, "shieldRegen": 27.900000000000002, "speed": 7.56, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "glass", "at": [26.6, 1.2, 0.0]}, {"weapon": "sweep", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}], "systems": ["trail"]}, "basilisk": {"name": "Basilisk", "role": "capital", "faction": "alien", "model": "basilisk", "size": "large", "fighter": false, "squad": 1, "hull": 2841, "armor": 466, "shield": 1877, "shieldRegen": 27.900000000000002, "speed": 6.8, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "glass", "at": [26.6, 1.2, 0.0]}, {"weapon": "sweep", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}], "systems": ["trail"]}, "obelisk": {"name": "Obelisk", "role": "capital", "faction": "alien", "model": "obelisk", "size": "large", "fighter": false, "squad": 1, "hull": 2967, "armor": 610, "shield": 2717, "shieldRegen": 27.900000000000002, "speed": 5.8, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "sweep", "at": [26.6, 1.2, 0.0]}, {"weapon": "sweep", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}], "systems": [], "aura": {"radius": 60, "repair": 0, "recharge": 7}}}, "weapons": {"c_laser": {"name": "Pulse Laser", "type": "pulse", "damageType": "thermal", "damage": 3.3, "cooldown": 0.5, "range": 62, "vs": [1.0, 0.8, 0.45, 0.4], "arc": 0.4, "visual": {"color": [0.2, 0.85, 1.0], "glow": 3.6, "width": 0.24, "length": 7, "impact": 1.4, "light": 8}, "speed": 260, "spread": 0.02, "burst": 2, "burstGap": 0.08}, "c_torp": {"name": "Photon Torpedo", "type": "missile", "damageType": "thermal", "damage": 72, "cooldown": 6.0, "range": 108, "vs": [0.3, 0.85, 1.35, 1.7], "arc": 1.0, "visual": {"color": [0.45, 0.65, 1.0], "glow": 3.0, "width": 0.6, "length": 3, "impact": 4.5, "light": 22, "trail": [0.2, 0.45, 1.0]}, "speed": 46, "spread": 0.02, "burst": 1, "burstGap": 0.08, "splash": 6, "tracking": 1.6}, "c_turret": {"name": "Twin Laser Turret", "type": "pulse", "damageType": "thermal", "damage": 5.2, "cooldown": 0.46, "range": 72, "vs": [1.5, 1.0, 0.6, 0.5], "arc": 3.2, "visual": {"color": [0.3, 1.0, 0.85], "glow": 3.0, "width": 0.3, "length": 7, "impact": 1.4, "light": 8}, "speed": 240, "spread": 0.02, "burst": 2, "burstGap": 0.08}, "c_lance": {"name": "Dawn Lance", "type": "beam", "damageType": "thermal", "damage": 70, "cooldown": 4.0, "range": 115, "vs": [0.45, 1.3, 1.1, 0.9], "arc": 3.2, "visual": {"color": [0.3, 1.0, 0.85], "glow": 3.0, "width": 0.9, "length": 3, "impact": 3, "light": 30}, "duration": 1.2, "effects": {"armorShred": 0.25}}, "c_siege": {"name": "Sunspear", "type": "beam", "damageType": "thermal", "damage": 280, "cooldown": 6.5, "range": 155, "vs": [0.25, 0.9, 1.35, 1.3], "arc": 3.2, "visual": {"color": [0.55, 0.95, 1.0], "glow": 3.0, "width": 2.2, "length": 3, "impact": 6, "light": 55}, "duration": 2.0, "effects": {"armorShred": 0.3}}, "c_point": {"name": "Point Laser", "type": "pulse", "damageType": "thermal", "damage": 3.0, "cooldown": 0.4, "range": 66, "vs": [1.4, 0.8, 0.3, 0.3], "arc": 3.2, "visual": {"color": [0.2, 0.85, 1.0], "glow": 3.0, "width": 0.22, "length": 5, "impact": 1.4, "light": 8}, "speed": 260, "spread": 0.02, "burst": 1, "burstGap": 0.08}, "c_warden": {"name": "Aegis Lance", "type": "beam", "damageType": "thermal", "damage": 90, "cooldown": 3.6, "range": 110, "vs": [0.45, 1.3, 1.1, 0.9], "arc": 3.2, "visual": {"color": [0.7, 1.0, 0.9], "glow": 3.0, "width": 1.1, "length": 3, "impact": 3, "light": 30}, "duration": 1.2}, "d_bolt": {"name": "Plasma Spitter", "type": "plasma", "damageType": "plasma", "damage": 6.6, "cooldown": 0.55, "range": 55, "vs": [1.0, 0.8, 0.45, 0.4], "arc": 0.4, "visual": {"color": [0.7, 0.25, 1.0], "glow": 3.2, "width": 0.55, "length": 1.2, "impact": 1.4, "light": 8}, "speed": 125, "spread": 0.02, "burst": 1, "burstGap": 0.08}, "d_bomb": {"name": "Plasma Charge", "type": "bomb", "damageType": "plasma", "damage": 82, "cooldown": 6.2, "range": 92, "vs": [0.3, 0.85, 1.35, 1.7], "arc": 0.8, "visual": {"color": [1.0, 0.18, 0.75], "glow": 3.0, "width": 1.5, "length": 3, "impact": 6, "light": 30}, "speed": 58, "spread": 0.02, "burst": 1, "burstGap": 0.08, "splash": 10}, "d_caster": {"name": "Plasma Caster", "type": "plasma", "damageType": "plasma", "damage": 25, "cooldown": 0.9, "range": 68, "vs": [1.5, 1.0, 0.6, 0.5], "arc": 3.2, "visual": {"color": [1.0, 0.18, 0.75], "glow": 3.0, "width": 0.85, "length": 1.5, "impact": 2.5, "light": 8}, "speed": 130, "spread": 0.02, "burst": 1, "burstGap": 0.08, "splash": 4.5}, "d_lance": {"name": "Rift Lance", "type": "beam", "damageType": "thermal", "damage": 70, "cooldown": 4.3, "range": 112, "vs": [0.45, 1.3, 1.1, 0.9], "arc": 3.2, "visual": {"color": [0.7, 0.25, 1.0], "glow": 3.0, "width": 1.0, "length": 3, "impact": 3, "light": 30}, "duration": 1.5, "effects": {"slow": 0.4}}, "d_mortar": {"name": "Star Mortar", "type": "plasma", "damageType": "plasma", "damage": 165, "cooldown": 3.4, "range": 150, "vs": [0.25, 0.9, 1.35, 1.3], "arc": 3.2, "visual": {"color": [1.0, 0.35, 0.9], "glow": 3.0, "width": 3.2, "length": 4, "impact": 10, "light": 50}, "speed": 92, "spread": 0.02, "burst": 1, "burstGap": 0.08, "splash": 15}, "d_point": {"name": "Spore Guns", "type": "plasma", "damageType": "plasma", "damage": 3.2, "cooldown": 0.44, "range": 62, "vs": [1.4, 0.8, 0.3, 0.3], "arc": 3.2, "visual": {"color": [0.45, 1.0, 0.25], "glow": 3.0, "width": 0.35, "length": 1, "impact": 1.4, "light": 8}, "speed": 150, "spread": 0.02, "burst": 1, "burstGap": 0.08}, "d_cantor": {"name": "Dirge Orb", "type": "plasma", "damageType": "plasma", "damage": 70, "cooldown": 2.4, "range": 105, "vs": [0.45, 1.3, 1.1, 0.9], "arc": 3.2, "visual": {"color": [0.45, 1.0, 0.25], "glow": 3.0, "width": 2.2, "length": 3, "impact": 7, "light": 35}, "speed": 85, "spread": 0.02, "burst": 1, "burstGap": 0.08, "splash": 10}, "r_gun": {"name": "Autocannon", "type": "bullet", "damageType": "kinetic", "damage": 1.55, "cooldown": 0.44, "range": 55, "vs": [1.0, 0.8, 0.45, 0.4], "arc": 0.4, "visual": {"color": [1.0, 0.62, 0.18], "glow": 3.4, "width": 0.14, "length": 3.4, "impact": 0.9, "light": 5}, "speed": 205, "spread": 0.045, "burst": 4, "burstGap": 0.05}, "r_bomb": {"name": "Iron Bombs", "type": "bomb", "damageType": "explosive", "damage": 40, "cooldown": 5.6, "range": 82, "vs": [0.3, 0.85, 1.35, 1.7], "arc": 0.8, "visual": {"color": [1.0, 0.38, 0.08], "glow": 3.0, "width": 0.9, "length": 3, "impact": 5, "light": 24}, "speed": 55, "spread": 0.09, "burst": 3, "burstGap": 0.18, "splash": 8}, "r_flak": {"name": "Flak Cannon", "type": "bullet", "damageType": "explosive", "damage": 17, "cooldown": 0.72, "range": 66, "vs": [1.5, 1.0, 0.6, 0.5], "arc": 3.2, "visual": {"color": [1.0, 0.82, 0.4], "glow": 3.0, "width": 0.4, "length": 2.4, "impact": 2.6, "light": 8}, "speed": 150, "spread": 0.05, "burst": 1, "burstGap": 0.08, "splash": 5}, "r_cannon": {"name": "Broadside Cannons", "type": "bullet", "damageType": "kinetic", "damage": 14, "cooldown": 2.5, "range": 106, "vs": [0.45, 1.3, 1.1, 0.9], "arc": 3.2, "visual": {"color": [1.0, 0.62, 0.18], "glow": 4, "width": 0.55, "length": 8, "impact": 2.2, "light": 14}, "speed": 190, "spread": 0.025, "burst": 4, "burstGap": 0.12}, "r_siege": {"name": "Siege Battery", "type": "bullet", "damageType": "explosive", "damage": 70, "cooldown": 4.0, "range": 142, "vs": [0.25, 0.9, 1.35, 1.3], "arc": 3.2, "visual": {"color": [1.0, 0.82, 0.4], "glow": 4.5, "width": 1.1, "length": 11, "impact": 6, "light": 30}, "speed": 155, "spread": 0.03, "burst": 3, "burstGap": 0.3, "splash": 9}, "r_rocket": {"name": "Rocket Pods", "type": "missile", "damageType": "explosive", "damage": 17, "cooldown": 6.0, "range": 90, "vs": [1.5, 1.0, 0.6, 0.5], "arc": 1.2, "visual": {"color": [1.0, 0.38, 0.08], "glow": 3.0, "width": 0.34, "length": 3, "impact": 2.4, "light": 12, "trail": [1.0, 0.38, 0.08]}, "speed": 60, "spread": 0.6, "burst": 4, "burstGap": 0.12, "splash": 4, "tracking": 1.8}, "r_point": {"name": "Scatter Guns", "type": "bullet", "damageType": "kinetic", "damage": 1.25, "cooldown": 0.48, "range": 62, "vs": [1.4, 0.8, 0.3, 0.3], "arc": 3.2, "visual": {"color": [1.0, 0.62, 0.18], "glow": 3.0, "width": 0.13, "length": 3, "impact": 1.4, "light": 8}, "speed": 205, "spread": 0.07, "burst": 3, "burstGap": 0.05}, "r_hook": {"name": "Harpoon Cannon", "type": "bullet", "damageType": "kinetic", "damage": 55, "cooldown": 2.2, "range": 95, "vs": [0.45, 1.3, 1.1, 0.9], "arc": 3.2, "visual": {"color": [1.0, 0.82, 0.4], "glow": 3.0, "width": 0.6, "length": 9, "impact": 3, "light": 16}, "speed": 200, "spread": 0.02, "burst": 1, "burstGap": 0.08, "effects": {"slow": 0.55}}, "c_lancer": {"name": "Starpiercer", "type": "pulse", "damageType": "thermal", "damage": 150, "cooldown": 4.6, "range": 165, "vs": [0.25, 0.9, 1.35, 1.3], "arc": 3.2, "visual": {"color": [0.75, 0.95, 1.0], "glow": 5, "width": 0.9, "length": 26, "impact": 5, "light": 34}, "speed": 520, "spread": 0.02, "burst": 1, "burstGap": 0.08, "effects": {"pierce": true}}, "d_blight": {"name": "Blight Sacs", "type": "bomb", "damageType": "plasma", "damage": 24, "cooldown": 5.0, "range": 90, "vs": [0.3, 0.85, 1.35, 1.7], "arc": 1.0, "visual": {"color": [0.45, 1.0, 0.25], "glow": 3.0, "width": 1.1, "length": 3, "impact": 4.5, "light": 20}, "speed": 56, "spread": 0.05, "burst": 1, "burstGap": 0.08, "splash": 9}, "d_eraser": {"name": "Null Beam", "type": "beam", "damageType": "ion", "damage": 34, "cooldown": 3.0, "range": 76, "vs": [1.5, 1.0, 0.6, 0.5], "arc": 3.2, "visual": {"color": [0.45, 0.3, 1.0], "glow": 3.0, "width": 0.7, "length": 3, "impact": 2.5, "light": 18}, "duration": 1.0, "effects": {"jam": 0.35}}, "r_ripper": {"name": "Sawn-off Guns", "type": "bullet", "damageType": "kinetic", "damage": 2.6, "cooldown": 0.55, "range": 42, "vs": [1.5, 1.0, 0.6, 0.5], "arc": 1.4, "visual": {"color": [1.0, 0.3, 0.1], "glow": 3.0, "width": 0.2, "length": 3, "impact": 1.4, "light": 8}, "speed": 190, "spread": 0.09, "burst": 4, "burstGap": 0.05}, "r_wraith": {"name": "Ghost Torpedo", "type": "missile", "damageType": "explosive", "damage": 44, "cooldown": 5.5, "range": 95, "vs": [0.45, 1.3, 1.1, 0.9], "arc": 1.2, "visual": {"color": [0.3, 1.0, 0.7], "glow": 3.0, "width": 0.5, "length": 3, "impact": 4, "light": 18, "trail": [0.2, 0.8, 0.55]}, "speed": 52, "spread": 0.02, "burst": 1, "burstGap": 0.08, "splash": 4, "tracking": 1.7}, "pd_concord": {"name": "Point Defence Guns", "type": "pulse", "damageType": "thermal", "damage": 5.6, "cooldown": 0.14, "range": 94, "vs": [1.4, 0.8, 0.3, 0.3], "arc": 0.4, "visual": {"color": [0.15, 0.85, 1.0], "glow": 3.0, "width": 0.24, "length": 4, "impact": 1.4, "light": 8}, "speed": 260, "spread": 0.03, "burst": 1, "burstGap": 0.05}, "heavy_concord": {"name": "Siege Laser", "type": "pulse", "damageType": "thermal", "damage": 154, "cooldown": 1.75, "range": 165, "vs": [0.35, 1.1, 1.3, 1.0], "arc": 0.16, "visual": {"color": [0.15, 0.85, 1.0], "glow": 4.5, "width": 0.7, "length": 18, "impact": 4.5, "light": 26}, "speed": 380, "spread": 0.004, "burst": 1, "burstGap": 0.08}, "battery_concord": {"name": "Seeker Array", "type": "missile", "damageType": "explosive", "damage": 52, "cooldown": 2.9, "range": 156, "vs": [0.8, 1.0, 1.0, 0.8], "arc": 0.6, "visual": {"color": [0.15, 0.85, 1.0], "glow": 3.0, "width": 0.55, "length": 3, "impact": 3.8, "light": 18, "trail": [0.15, 0.85, 1.0]}, "speed": 50, "spread": 0.8, "burst": 3, "burstGap": 0.22, "splash": 7, "tracking": 1.9}, "pd_dominion": {"name": "Point Defence Guns", "type": "plasma", "damageType": "plasma", "damage": 5.6, "cooldown": 0.14, "range": 94, "vs": [1.4, 0.8, 0.3, 0.3], "arc": 0.4, "visual": {"color": [0.85, 0.2, 1.0], "glow": 3.0, "width": 0.4, "length": 1, "impact": 1.4, "light": 8}, "speed": 160, "spread": 0.03, "burst": 1, "burstGap": 0.05}, "heavy_dominion": {"name": "Plasma Cannon", "type": "plasma", "damageType": "plasma", "damage": 137, "cooldown": 1.75, "range": 165, "vs": [0.35, 1.1, 1.3, 1.0], "arc": 0.16, "visual": {"color": [0.85, 0.2, 1.0], "glow": 4.5, "width": 2.0, "length": 3, "impact": 4.5, "light": 26}, "speed": 130, "spread": 0.004, "burst": 1, "burstGap": 0.08, "splash": 6}, "battery_dominion": {"name": "Spore Launcher", "type": "missile", "damageType": "explosive", "damage": 52, "cooldown": 2.9, "range": 156, "vs": [0.8, 1.0, 1.0, 0.8], "arc": 0.6, "visual": {"color": [0.85, 0.2, 1.0], "glow": 3.0, "width": 0.55, "length": 3, "impact": 3.8, "light": 18, "trail": [0.85, 0.2, 1.0]}, "speed": 50, "spread": 0.8, "burst": 3, "burstGap": 0.22, "splash": 7, "tracking": 1.9}, "pd_corsairs": {"name": "Point Defence Guns", "type": "bullet", "damageType": "kinetic", "damage": 2.8, "cooldown": 0.19, "range": 94, "vs": [1.4, 0.8, 0.3, 0.3], "arc": 0.4, "visual": {"color": [1.0, 0.62, 0.18], "glow": 3.0, "width": 0.24, "length": 4, "impact": 1.4, "light": 8}, "speed": 210, "spread": 0.03, "burst": 3, "burstGap": 0.05}, "heavy_corsairs": {"name": "Rail Gun", "type": "bullet", "damageType": "kinetic", "damage": 154, "cooldown": 1.75, "range": 165, "vs": [0.35, 1.1, 1.3, 1.0], "arc": 0.16, "visual": {"color": [1.0, 0.62, 0.18], "glow": 4.5, "width": 0.7, "length": 18, "impact": 4.5, "light": 26}, "speed": 360, "spread": 0.004, "burst": 1, "burstGap": 0.08}, "battery_corsairs": {"name": "Missile Rack", "type": "missile", "damageType": "explosive", "damage": 52, "cooldown": 2.9, "range": 156, "vs": [0.8, 1.0, 1.0, 0.8], "arc": 0.6, "visual": {"color": [1.0, 0.62, 0.18], "glow": 3.0, "width": 0.55, "length": 3, "impact": 3.8, "light": 18, "trail": [1.0, 0.62, 0.18]}, "speed": 50, "spread": 0.8, "burst": 3, "burstGap": 0.22, "splash": 7, "tracking": 1.9}, "driver": {"name": "Spinal mass driver", "type": "bullet", "damageType": "explosive", "damage": 185, "cooldown": 8, "range": 142, "vs": [0.25, 0.9, 1.35, 1.3], "arc": 0.38, "visual": {"color": [1.0, 0.82, 0.4], "glow": 4.5, "width": 1.1, "length": 11, "impact": 6, "light": 30}, "speed": 310, "spread": 0, "burst": 1, "burstGap": 0.3, "splash": 9, "recoil": 3}, "heavy_driver": {"name": "Heavy spinal driver", "type": "bullet", "damageType": "explosive", "damage": 520, "cooldown": 10, "range": 160, "vs": [0.25, 0.9, 1.35, 1.3], "arc": 0.38, "visual": {"color": [1.0, 0.82, 0.4], "glow": 4.5, "width": 1.1, "length": 11, "impact": 6, "light": 30}, "speed": 310, "spread": 0, "burst": 1, "burstGap": 0.3, "splash": 9, "recoil": 5}, "quad_cannon": {"name": "Quad siege cannons", "type": "bullet", "damageType": "explosive", "damage": 130, "cooldown": 5.6, "range": 138, "vs": [0.25, 0.9, 1.35, 1.3], "arc": 0.6, "visual": {"color": [1.0, 0.82, 0.4], "glow": 4.5, "width": 1.1, "length": 11, "impact": 6, "light": 30}, "speed": 230, "spread": 0.006, "burst": 4, "burstGap": 0.42, "splash": 6, "stagger": true, "caliber": 1.5}, "nuclear": {"name": "Nuclear torpedo", "type": "missile", "damageType": "explosive", "damage": 650, "cooldown": 42, "range": 150, "vs": [1.5, 1.0, 0.6, 0.5], "arc": 1.2, "visual": {"color": [1.0, 0.38, 0.08], "glow": 3.0, "width": 1.4, "length": 3, "impact": 25, "light": 90, "trail": [1.0, 0.38, 0.08]}, "speed": 60, "spread": 0, "burst": 1, "burstGap": 0.12, "splash": 45, "tracking": 0.65}, "quad_lance": {"name": "Quad plasma lances", "type": "plasma", "damageType": "plasma", "damage": 96, "cooldown": 5.2, "range": 134, "vs": [0.25, 0.9, 1.35, 1.3], "arc": 0.6, "visual": {"color": [1.0, 0.35, 0.9], "glow": 3.0, "width": 3.2, "length": 4, "impact": 10, "light": 50}, "speed": 190, "spread": 0.006, "burst": 4, "burstGap": 0.36, "splash": 7, "stagger": true, "effects": {"burn": 3}}, "swarm": {"name": "Swarm launcher", "type": "missile", "damageType": "explosive", "damage": 10, "cooldown": 6.0, "range": 90, "vs": [1.5, 1.0, 0.6, 0.5], "arc": 1.2, "visual": {"color": [1.0, 0.38, 0.08], "glow": 3.0, "width": 0.34, "length": 3, "impact": 2.4, "light": 12, "trail": [1.0, 0.38, 0.08]}, "speed": 60, "spread": 0.6, "burst": 7, "burstGap": 0.08, "splash": 4, "tracking": 1.8, "smoke": true}, "guided": {"name": "Guided plasma", "type": "missile", "damageType": "plasma", "damage": 6.6, "cooldown": 0.55, "range": 55, "vs": [1.0, 0.8, 0.45, 0.4], "arc": 0.4, "visual": {"color": [0.7, 0.25, 1.0], "glow": 3.2, "width": 0.55, "length": 1.2, "impact": 1.4, "light": 8, "trail": [0.1, 0.8, 1]}, "speed": 95, "spread": 0.02, "burst": 1, "burstGap": 0.08, "tracking": 3}, "shards": {"name": "Crystal needles", "type": "plasma", "damageType": "plasma", "damage": 2.8, "cooldown": 0.8, "range": 55, "vs": [1.0, 0.8, 0.45, 0.4], "arc": 0.4, "visual": {"color": [0.7, 0.25, 1.0], "glow": 3.2, "width": 0.55, "length": 1.2, "impact": 1.4, "light": 8}, "speed": 125, "spread": 0.02, "burst": 3, "burstGap": 0.09, "shards": true}, "orb": {"name": "Burning plasma orb", "type": "bomb", "damageType": "plasma", "damage": 58, "cooldown": 6.2, "range": 92, "vs": [0.3, 0.85, 1.35, 1.7], "arc": 0.8, "visual": {"color": [1.0, 0.18, 0.75], "glow": 3.0, "width": 1.5, "length": 3, "impact": 6, "light": 30}, "speed": 58, "spread": 0.02, "burst": 1, "burstGap": 0.08, "splash": 10, "effects": {"burn": 3}}, "sweep": {"name": "Sweeping arc", "type": "beam", "damageType": "thermal", "damage": 95, "cooldown": 4.0, "range": 115, "vs": [0.45, 1.3, 1.1, 0.9], "arc": 3.2, "visual": {"color": [0.3, 1.0, 0.85], "glow": 3.0, "width": 0.9, "length": 3, "impact": 3, "light": 30}, "duration": 2.6, "effects": {"armorShred": 0.25}, "sweep": true}, "glass": {"name": "Glassing lance", "type": "beam", "damageType": "thermal", "damage": 400, "cooldown": 11, "range": 155, "vs": [0.45, 1.3, 1.1, 0.9], "arc": 3.2, "visual": {"color": [0.3, 1.0, 0.85], "glow": 5, "width": 3, "length": 3, "impact": 3, "light": 30}, "duration": 4, "effects": {"burn": 8}, "sweep": true}, "pd_human": {"name": "Point Defence Guns", "type": "bullet", "damageType": "kinetic", "damage": 2.8, "cooldown": 0.19, "range": 94, "vs": [1.4, 0.8, 0.3, 0.3], "arc": 0.4, "visual": {"color": [1.0, 0.62, 0.18], "glow": 3.0, "width": 0.24, "length": 4, "impact": 1.4, "light": 8}, "speed": 210, "spread": 0.03, "burst": 3, "burstGap": 0.05}, "heavy_human": {"name": "Rail Gun", "type": "bullet", "damageType": "kinetic", "damage": 154, "cooldown": 1.75, "range": 165, "vs": [0.35, 1.1, 1.3, 1.0], "arc": 0.16, "visual": {"color": [1.0, 0.62, 0.18], "glow": 4.5, "width": 0.7, "length": 18, "impact": 4.5, "light": 26}, "speed": 360, "spread": 0.004, "burst": 1, "burstGap": 0.08}, "battery_human": {"name": "Missile Rack", "type": "missile", "damageType": "explosive", "damage": 52, "cooldown": 2.9, "range": 156, "vs": [0.8, 1.0, 1.0, 0.8], "arc": 0.6, "visual": {"color": [1.0, 0.62, 0.18], "glow": 3.0, "width": 0.55, "length": 3, "impact": 3.8, "light": 18, "trail": [1.0, 0.62, 0.18]}, "speed": 50, "spread": 0.8, "burst": 3, "burstGap": 0.22, "splash": 7, "tracking": 1.9}, "pd_alien": {"name": "Point Defence Guns", "type": "plasma", "damageType": "plasma", "damage": 5.6, "cooldown": 0.14, "range": 94, "vs": [1.4, 0.8, 0.3, 0.3], "arc": 0.4, "visual": {"color": [0.85, 0.2, 1.0], "glow": 3.0, "width": 0.4, "length": 1, "impact": 1.4, "light": 8}, "speed": 160, "spread": 0.03, "burst": 1, "burstGap": 0.05}, "heavy_alien": {"name": "Plasma Cannon", "type": "plasma", "damageType": "plasma", "damage": 137, "cooldown": 1.75, "range": 165, "vs": [0.35, 1.1, 1.3, 1.0], "arc": 0.16, "visual": {"color": [0.85, 0.2, 1.0], "glow": 4.5, "width": 2.0, "length": 3, "impact": 4.5, "light": 26}, "speed": 130, "spread": 0.004, "burst": 1, "burstGap": 0.08, "splash": 6}, "battery_alien": {"name": "Spore Launcher", "type": "missile", "damageType": "explosive", "damage": 52, "cooldown": 2.9, "range": 156, "vs": [0.8, 1.0, 1.0, 0.8], "arc": 0.6, "visual": {"color": [0.85, 0.2, 1.0], "glow": 3.0, "width": 0.55, "length": 3, "impact": 3.8, "light": 18, "trail": [0.85, 0.2, 1.0]}, "speed": 50, "spread": 0.8, "burst": 3, "burstGap": 0.22, "splash": 7, "tracking": 1.9}}};
+const DATA={"ships": {"dart": {"role": "interceptor", "size": "small", "fighter": true, "squad": 8, "hull": 48, "armor": 57, "shield": 0, "shieldRegen": 0, "speed": 34, "turn": 2.9, "accel": 40, "radius": 2.1, "sight": 100, "cost": {"alloy": 200, "flux": 0}, "buildTime": 14, "builtAt": "shipyard", "weapons": [{"weapon": "r_gun", "at": [1.26, -0.1, 0.88]}], "name": "Dart", "model": "dart", "faction": "human", "systems": []}, "delta_sabre": {"role": "interceptor", "size": "small", "fighter": true, "squad": 8, "hull": 35, "armor": 42, "shield": 0, "shieldRegen": 0, "speed": 36.72, "turn": 2.9, "accel": 40, "radius": 2.1, "sight": 100, "cost": {"alloy": 200, "flux": 0}, "buildTime": 14, "builtAt": "shipyard", "weapons": [{"weapon": "swarm", "at": [1.26, -0.1, 0.88]}], "name": "Delta Sabre", "model": "delta_sabre", "faction": "human", "systems": []}, "anvil": {"role": "bomber", "size": "small", "fighter": true, "squad": 4, "hull": 101, "armor": 120, "shield": 0, "shieldRegen": 0, "speed": 24, "turn": 1.7, "accel": 24, "radius": 2.9, "sight": 115, "cost": {"alloy": 260, "flux": 30}, "buildTime": 18, "builtAt": "shipyard", "weapons": [{"weapon": "r_bomb", "at": [0.87, -0.6, 0.0]}], "name": "Anvil", "model": "anvil", "faction": "human", "systems": []}, "gravedigger": {"role": "bomber", "size": "small", "fighter": true, "squad": 4, "hull": 68, "armor": 81, "shield": 0, "shieldRegen": 0, "speed": 25.92, "turn": 1.7, "accel": 24, "radius": 2.9, "sight": 115, "cost": {"alloy": 260, "flux": 30}, "buildTime": 18, "builtAt": "shipyard", "weapons": [{"weapon": "r_siege", "at": [0.87, -0.6, 0.0]}], "name": "Gravedigger", "model": "gravedigger", "faction": "human", "systems": []}, "stingray": {"role": "bomber", "size": "small", "fighter": true, "squad": 4, "hull": 68, "armor": 81, "shield": 0, "shieldRegen": 0, "speed": 22.56, "turn": 1.7, "accel": 24, "radius": 2.9, "sight": 115, "cost": {"alloy": 260, "flux": 30}, "buildTime": 18, "builtAt": "shipyard", "weapons": [{"weapon": "swarm", "at": [0.87, -0.6, 0.0]}], "name": "Stingray", "model": "stingray", "faction": "human", "systems": []}, "sawback": {"role": "gunship", "size": "medium", "fighter": false, "squad": 3, "hull": 242, "armor": 287, "shield": 0, "shieldRegen": 0, "speed": 20, "turn": 1.2, "accel": 16, "radius": 4.4, "sight": 110, "cost": {"alloy": 330, "flux": 60}, "buildTime": 22, "builtAt": "shipyard", "weapons": [{"weapon": "r_flak", "at": [0.88, 1.98, 1.32]}, {"weapon": "r_point", "at": [-1.32, 1.98, -1.32]}], "name": "Sawback", "model": "sawback", "faction": "human", "systems": ["intercept"]}, "warhound": {"role": "gunship", "size": "medium", "fighter": false, "squad": 3, "hull": 282, "armor": 335, "shield": 0, "shieldRegen": 0, "speed": 21.6, "turn": 1.2, "accel": 16, "radius": 4.4, "sight": 110, "cost": {"alloy": 330, "flux": 60}, "buildTime": 22, "builtAt": "shipyard", "weapons": [{"weapon": "swarm", "at": [0.88, 1.98, 1.32]}, {"weapon": "r_point", "at": [-1.32, 1.98, -1.32]}], "name": "Warhound", "model": "warhound", "faction": "human", "systems": []}, "nightjar": {"role": "gunship", "size": "medium", "fighter": false, "squad": 3, "hull": 197, "armor": 233, "shield": 0, "shieldRegen": 0, "speed": 18.8, "turn": 1.2, "accel": 16, "radius": 4.4, "sight": 110, "cost": {"alloy": 330, "flux": 60}, "buildTime": 22, "builtAt": "shipyard", "weapons": [{"weapon": "r_hook", "at": [0.88, 1.98, 1.32]}, {"weapon": "r_point", "at": [-1.32, 1.98, -1.32]}], "name": "Nightjar", "model": "nightjar", "faction": "human", "systems": [], "stealth": true}, "longbow": {"role": "frigate", "size": "large", "fighter": false, "squad": 1, "hull": 761, "armor": 903, "shield": 0, "shieldRegen": 0, "speed": 12, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "driver", "at": [8.82, 0.7, 0.0]}, {"weapon": "r_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "r_point", "at": [-4.41, 2.35, -2.16]}], "name": "Longbow", "model": "longbow", "faction": "human", "systems": []}, "hammerhead": {"role": "frigate", "size": "large", "fighter": false, "squad": 1, "hull": 935, "armor": 1110, "shield": 0, "shieldRegen": 0, "speed": 12.96, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "r_cannon", "at": [8.82, 0.7, 0.0]}, {"weapon": "r_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "r_point", "at": [-4.41, 2.35, -2.16]}], "name": "Hammerhead", "model": "hammerhead", "faction": "human", "systems": []}, "tuning_fork": {"role": "frigate", "size": "large", "fighter": false, "squad": 1, "hull": 844, "armor": 1002, "shield": 0, "shieldRegen": 0, "speed": 11.28, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "driver", "at": [8.82, 0.7, 0.0]}, {"weapon": "r_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "r_point", "at": [-4.41, 2.35, -2.16]}], "name": "Tuning Fork", "model": "tuning_fork", "faction": "human", "systems": []}, "brickwork": {"role": "frigate", "size": "large", "fighter": false, "squad": 1, "hull": 662, "armor": 786, "shield": 0, "shieldRegen": 0, "speed": 13.44, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "r_siege", "at": [8.82, 0.7, 0.0]}, {"weapon": "r_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "r_point", "at": [-4.41, 2.35, -2.16]}], "name": "Brickwork", "model": "brickwork", "faction": "human", "systems": ["intercept"]}, "vesper": {"role": "frigate", "size": "large", "fighter": false, "squad": 1, "hull": 956, "armor": 1135, "shield": 0, "shieldRegen": 0, "speed": 10.8, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "r_cannon", "at": [8.82, 0.7, 0.0]}, {"weapon": "r_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "r_point", "at": [-4.41, 2.35, -2.16]}], "name": "Vesper", "model": "vesper", "faction": "human", "systems": [], "stealth": true}, "sovereign": {"role": "capital", "size": "large", "fighter": false, "squad": 1, "hull": 4119, "armor": 4890, "shield": 0, "shieldRegen": 0, "speed": 7, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "heavy_driver", "at": [26.6, 1.2, 0.0]}, {"weapon": "swarm", "at": [8.4, 6.16, 5.6]}, {"weapon": "r_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "r_point", "at": [-15.4, 5.6, 7.0]}], "name": "Sovereign", "model": "sovereign", "faction": "human", "systems": []}, "citadel": {"role": "capital", "size": "large", "fighter": false, "squad": 1, "hull": 3911, "armor": 4644, "shield": 0, "shieldRegen": 0, "speed": 7.56, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "r_siege", "at": [26.6, 1.2, 0.0]}, {"weapon": "swarm", "at": [8.4, 6.16, 5.6]}, {"weapon": "r_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "r_point", "at": [-15.4, 5.6, 7.0]}], "name": "Citadel", "model": "citadel", "faction": "human", "systems": ["intercept"]}, "trident_mass": {"role": "capital", "size": "large", "fighter": false, "squad": 1, "hull": 3378, "armor": 4011, "shield": 0, "shieldRegen": 0, "speed": 6.58, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "r_siege", "at": [26.6, 1.2, 0.0]}, {"weapon": "swarm", "at": [8.4, 6.16, 5.6]}, {"weapon": "r_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "r_point", "at": [-15.4, 5.6, 7.0]}], "name": "Trident Mass", "model": "trident_mass", "faction": "human", "systems": []}, "orbital_hammer": {"role": "capital", "size": "large", "fighter": false, "squad": 1, "hull": 4030, "armor": 4784, "shield": 0, "shieldRegen": 0, "speed": 7.84, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "heavy_driver", "at": [26.6, 1.2, 0.0]}, {"weapon": "swarm", "at": [8.4, 6.16, 5.6]}, {"weapon": "r_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "r_point", "at": [-15.4, 5.6, 7.0]}], "name": "Orbital Hammer", "model": "orbital_hammer", "faction": "human", "systems": []}, "warden_keel": {"role": "capital", "size": "large", "fighter": false, "squad": 1, "hull": 4444, "armor": 5277, "shield": 0, "shieldRegen": 0, "speed": 6.3, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "r_cannon", "at": [26.6, 1.2, 0.0]}, {"weapon": "swarm", "at": [8.4, 6.16, 5.6]}, {"weapon": "r_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "r_point", "at": [-15.4, 5.6, 7.0]}], "name": "Warden Keel", "model": "warden_keel", "faction": "human", "systems": ["carrier"]}, "umbra": {"role": "capital", "size": "large", "fighter": false, "squad": 1, "hull": 3556, "armor": 4222, "shield": 0, "shieldRegen": 0, "speed": 7.35, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "r_siege", "at": [26.6, 1.2, 0.0]}, {"weapon": "swarm", "at": [8.4, 6.16, 5.6]}, {"weapon": "r_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "r_point", "at": [-15.4, 5.6, 7.0]}], "name": "Umbra", "model": "umbra", "faction": "human", "systems": [], "stealth": true}, "drop_carrier": {"role": "special", "size": "large", "fighter": false, "squad": 1, "hull": 1365, "armor": 1621, "shield": 0, "shieldRegen": 0, "speed": 13, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "r_flak", "at": [9.6, 1.0, 0.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, -3.0]}], "name": "Drop Carrier", "model": "drop_carrier", "faction": "human", "systems": ["carrier"], "boarding": true}, "flak_barge": {"role": "special", "size": "large", "fighter": false, "squad": 1, "hull": 1365, "armor": 1621, "shield": 0, "shieldRegen": 0, "speed": 14.04, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "r_flak", "at": [9.6, 1.0, 0.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, -3.0]}], "name": "Flak Barge", "model": "flak_barge", "faction": "human", "systems": ["intercept"]}, "siege_barge": {"role": "special", "size": "large", "fighter": false, "squad": 1, "hull": 1365, "armor": 1621, "shield": 0, "shieldRegen": 0, "speed": 12.22, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "nuclear", "at": [9.6, 1.0, 0.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, -3.0]}], "name": "Siege Barge", "model": "siege_barge", "faction": "human", "systems": [], "per": 150}, "minelayer": {"role": "special", "size": "large", "fighter": false, "squad": 1, "hull": 1365, "armor": 1621, "shield": 0, "shieldRegen": 0, "speed": 14.56, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "r_point", "at": [9.6, 1.0, 0.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, -3.0]}], "name": "Minelayer", "model": "minelayer", "faction": "human", "systems": []}, "field_tender": {"role": "special", "size": "large", "fighter": false, "squad": 1, "hull": 1365, "armor": 1621, "shield": 0, "shieldRegen": 0, "speed": 11.7, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "r_point", "at": [9.6, 1.0, 0.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "r_point", "at": [-2.4, 3.6, -3.0]}], "name": "Field Tender", "model": "field_tender", "faction": "human", "systems": [], "aura": {"radius": 60, "repair": 14, "recharge": 0}}, "vengeance": {"role": "frigate", "size": "large", "fighter": false, "squad": 1, "hull": 1243, "armor": 1478, "shield": 0, "shieldRegen": 0, "speed": 9.8, "turn": 0.42, "accel": 5, "radius": 17, "sight": 155, "cost": {"alloy": 1080, "flux": 420}, "buildTime": 52, "builtAt": "drydock", "weapons": [{"weapon": "quad_cannon", "at": [8.82, 0.7, 0.0]}, {"weapon": "r_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "r_point", "at": [-4.41, 2.35, -2.16]}], "name": "Vengeance", "model": "vengeance", "faction": "human", "systems": [], "label": "cruiser"}, "glider": {"role": "interceptor", "size": "small", "fighter": true, "squad": 8, "hull": 62, "armor": 12, "shield": 58, "shieldRegen": 3.1, "speed": 34, "turn": 2.9, "accel": 40, "radius": 2.1, "sight": 100, "cost": {"alloy": 200, "flux": 0}, "buildTime": 14, "builtAt": "shipyard", "weapons": [{"weapon": "guided", "at": [1.26, -0.1, 0.88]}], "name": "Glider", "model": "glider", "faction": "alien", "systems": []}, "stingtail": {"role": "interceptor", "size": "small", "fighter": true, "squad": 8, "hull": 42, "armor": 8, "shield": 39, "shieldRegen": 3.1, "speed": 36.72, "turn": 2.9, "accel": 40, "radius": 2.1, "sight": 100, "cost": {"alloy": 200, "flux": 0}, "buildTime": 14, "builtAt": "shipyard", "weapons": [{"weapon": "shards", "at": [1.26, -0.1, 0.88]}], "name": "Stingtail", "model": "stingtail", "faction": "alien", "systems": []}, "trisk": {"role": "interceptor", "size": "small", "fighter": true, "squad": 8, "hull": 54, "armor": 10, "shield": 50, "shieldRegen": 3.1, "speed": 31.96, "turn": 2.9, "accel": 40, "radius": 2.1, "sight": 100, "cost": {"alloy": 200, "flux": 0}, "buildTime": 14, "builtAt": "shipyard", "weapons": [{"weapon": "d_bolt", "at": [1.26, -0.1, 0.88]}], "name": "Trisk", "model": "trisk", "faction": "alien", "systems": []}, "needlefish": {"role": "interceptor", "size": "small", "fighter": true, "squad": 8, "hull": 42, "armor": 8, "shield": 39, "shieldRegen": 3.1, "speed": 38.08, "turn": 2.9, "accel": 40, "radius": 2.1, "sight": 100, "cost": {"alloy": 200, "flux": 0}, "buildTime": 14, "builtAt": "shipyard", "weapons": [{"weapon": "shards", "at": [1.26, -0.1, 0.88]}], "name": "Needlefish", "model": "needlefish", "faction": "alien", "systems": []}, "bloat_ray": {"role": "bomber", "size": "small", "fighter": true, "squad": 4, "hull": 60, "armor": 12, "shield": 55, "shieldRegen": 3.875, "speed": 24, "turn": 1.7, "accel": 24, "radius": 2.9, "sight": 115, "cost": {"alloy": 260, "flux": 30}, "buildTime": 18, "builtAt": "shipyard", "weapons": [{"weapon": "orb", "at": [0.87, -0.6, 0.0]}], "name": "Bloat Ray", "model": "bloat_ray", "faction": "alien", "systems": [], "cloud": true}, "alien_maw": {"role": "bomber", "size": "small", "fighter": true, "squad": 4, "hull": 105, "armor": 20, "shield": 96, "shieldRegen": 3.875, "speed": 25.92, "turn": 1.7, "accel": 24, "radius": 2.9, "sight": 115, "cost": {"alloy": 260, "flux": 30}, "buildTime": 18, "builtAt": "shipyard", "weapons": [{"weapon": "d_bomb", "at": [0.87, -0.6, 0.0]}], "name": "Maw", "model": "alien_maw", "faction": "alien", "systems": []}, "shroud": {"role": "bomber", "size": "small", "fighter": true, "squad": 4, "hull": 105, "armor": 20, "shield": 96, "shieldRegen": 3.875, "speed": 22.56, "turn": 1.7, "accel": 24, "radius": 2.9, "sight": 115, "cost": {"alloy": 260, "flux": 30}, "buildTime": 18, "builtAt": "shipyard", "weapons": [{"weapon": "guided", "at": [0.87, -0.6, 0.0]}], "name": "Shroud", "model": "shroud", "faction": "alien", "systems": [], "stealth": true}, "talon": {"role": "gunship", "size": "medium", "fighter": false, "squad": 3, "hull": 255, "armor": 48, "shield": 234, "shieldRegen": 6.2, "speed": 20, "turn": 1.2, "accel": 16, "radius": 4.4, "sight": 110, "cost": {"alloy": 330, "flux": 60}, "buildTime": 22, "builtAt": "shipyard", "weapons": [{"weapon": "d_caster", "at": [0.88, 1.98, 1.32]}, {"weapon": "d_point", "at": [-1.32, 1.98, -1.32]}], "name": "Talon", "model": "talon", "faction": "alien", "systems": []}, "wasp_queen": {"role": "gunship", "size": "medium", "fighter": false, "squad": 3, "hull": 224, "armor": 42, "shield": 205, "shieldRegen": 6.2, "speed": 21.6, "turn": 1.2, "accel": 16, "radius": 4.4, "sight": 110, "cost": {"alloy": 330, "flux": 60}, "buildTime": 22, "builtAt": "shipyard", "weapons": [{"weapon": "shards", "at": [0.88, 1.98, 1.32]}, {"weapon": "d_point", "at": [-1.32, 1.98, -1.32]}], "name": "Wasp Queen", "model": "wasp_queen", "faction": "alien", "systems": ["carrier"], "wing": 1}, "hookbill": {"role": "gunship", "size": "medium", "fighter": false, "squad": 3, "hull": 190, "armor": 36, "shield": 174, "shieldRegen": 6.2, "speed": 18.8, "turn": 1.2, "accel": 16, "radius": 4.4, "sight": 110, "cost": {"alloy": 330, "flux": 60}, "buildTime": 22, "builtAt": "shipyard", "weapons": [{"weapon": "r_hook", "at": [0.88, 1.98, 1.32]}, {"weapon": "d_point", "at": [-1.32, 1.98, -1.32]}], "name": "Hookbill", "model": "hookbill", "faction": "alien", "systems": [], "boarding": true}, "split_crown": {"role": "frigate", "size": "large", "fighter": false, "squad": 1, "hull": 671, "armor": 127, "shield": 614, "shieldRegen": 12.4, "speed": 12, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "sweep", "at": [8.82, 0.7, 0.0]}, {"weapon": "d_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "d_point", "at": [-4.41, 2.35, -2.16]}], "name": "Split Crown", "model": "split_crown", "faction": "alien", "systems": []}, "bellflower": {"role": "frigate", "size": "large", "fighter": false, "squad": 1, "hull": 654, "armor": 124, "shield": 599, "shieldRegen": 12.4, "speed": 12.96, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "orb", "at": [8.82, 0.7, 0.0]}, {"weapon": "d_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "d_point", "at": [-4.41, 2.35, -2.16]}], "name": "Bellflower", "model": "bellflower", "faction": "alien", "systems": [], "cloud": true, "aura": {"radius": 60, "repair": 14, "recharge": 18}}, "sabre_ray": {"role": "frigate", "size": "large", "fighter": false, "squad": 1, "hull": 933, "armor": 177, "shield": 854, "shieldRegen": 12.4, "speed": 11.28, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "c_lance", "at": [8.82, 0.7, 0.0]}, {"weapon": "d_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "d_point", "at": [-4.41, 2.35, -2.16]}], "name": "Sabre Ray", "model": "sabre_ray", "faction": "alien", "systems": []}, "broken_ring": {"role": "frigate", "size": "large", "fighter": false, "squad": 1, "hull": 1022, "armor": 194, "shield": 936, "shieldRegen": 12.4, "speed": 13.44, "turn": 0.55, "accel": 7, "radius": 9.8, "sight": 140, "cost": {"alloy": 620, "flux": 220}, "buildTime": 34, "builtAt": "drydock", "weapons": [{"weapon": "guided", "at": [8.82, 0.7, 0.0]}, {"weapon": "d_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "d_point", "at": [-4.41, 2.35, -2.16]}], "name": "Broken Ring", "model": "broken_ring", "faction": "alien", "systems": []}, "tide_sovereign": {"role": "capital", "size": "large", "fighter": false, "squad": 1, "hull": 2404, "armor": 455, "shield": 2202, "shieldRegen": 27.900000000000002, "speed": 7, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "glass", "at": [26.6, 1.2, 0.0]}, {"weapon": "sweep", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}], "name": "Tide Sovereign", "model": "tide_sovereign", "faction": "alien", "systems": ["trail"]}, "sun_lance": {"role": "capital", "size": "large", "fighter": false, "squad": 1, "hull": 2434, "armor": 461, "shield": 2229, "shieldRegen": 27.900000000000002, "speed": 7.56, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "glass", "at": [26.6, 1.2, 0.0]}, {"weapon": "sweep", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}], "name": "Sun Lance", "model": "sun_lance", "faction": "alien", "systems": ["trail"]}, "orchid": {"role": "capital", "size": "large", "fighter": false, "squad": 1, "hull": 2287, "armor": 433, "shield": 2094, "shieldRegen": 27.900000000000002, "speed": 6.58, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "sweep", "at": [26.6, 1.2, 0.0]}, {"weapon": "sweep", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}], "name": "Orchid", "model": "orchid", "faction": "alien", "systems": ["carrier"]}, "dread_maw": {"role": "capital", "size": "large", "fighter": false, "squad": 1, "hull": 1876, "armor": 355, "shield": 1718, "shieldRegen": 27.900000000000002, "speed": 7.84, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "glass", "at": [26.6, 1.2, 0.0]}, {"weapon": "sweep", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}], "name": "Dread Maw", "model": "dread_maw", "faction": "alien", "systems": ["trail", "carrier"], "wing": 3}, "thorn_cathedral": {"role": "capital", "size": "large", "fighter": false, "squad": 1, "hull": 3665, "armor": 694, "shield": 3356, "shieldRegen": 27.900000000000002, "speed": 6.3, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "sweep", "at": [26.6, 1.2, 0.0]}, {"weapon": "sweep", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}], "name": "Thorn Cathedral", "model": "thorn_cathedral", "faction": "alien", "systems": []}, "spire_anchor": {"role": "special", "size": "large", "fighter": false, "squad": 1, "hull": 1351, "armor": 256, "shield": 1237, "shieldRegen": 21.7, "speed": 13, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "sweep", "at": [9.6, 1.0, 0.0]}, {"weapon": "d_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "d_point", "at": [-2.4, 3.6, -3.0]}], "name": "Spire Anchor", "model": "spire_anchor", "faction": "alien", "systems": [], "aura": {"radius": 68, "slow": 0.48}}, "mender_bloom": {"role": "special", "size": "large", "fighter": false, "squad": 1, "hull": 1351, "armor": 256, "shield": 1237, "shieldRegen": 21.7, "speed": 14.04, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "guided", "at": [9.6, 1.0, 0.0]}, {"weapon": "d_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "d_point", "at": [-2.4, 3.6, -3.0]}], "name": "Mender Bloom", "model": "mender_bloom", "faction": "alien", "systems": [], "aura": {"radius": 60, "repair": 14, "recharge": 18}}, "gravity_snare": {"role": "special", "size": "large", "fighter": false, "squad": 1, "hull": 1351, "armor": 256, "shield": 1237, "shieldRegen": 21.7, "speed": 12.22, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "orb", "at": [9.6, 1.0, 0.0]}, {"weapon": "d_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "d_point", "at": [-2.4, 3.6, -3.0]}], "name": "Gravity Snare", "model": "gravity_snare", "faction": "alien", "systems": [], "cloud": true, "aura": {"radius": 68, "slow": 0.48}}, "phase_leaper": {"role": "special", "size": "large", "fighter": false, "squad": 1, "hull": 1351, "armor": 256, "shield": 1237, "shieldRegen": 21.7, "speed": 14.56, "turn": 0.6, "accel": 8, "radius": 12, "sight": 150, "cost": {"alloy": 1000, "flux": 500}, "buildTime": 40, "builtAt": "drydock", "weapons": [{"weapon": "shards", "at": [9.6, 1.0, 0.0]}, {"weapon": "d_point", "at": [-2.4, 3.6, 3.0]}, {"weapon": "d_point", "at": [-2.4, 3.6, -3.0]}], "name": "Phase Leaper", "model": "phase_leaper", "faction": "alien", "systems": []}, "ravager": {"role": "frigate", "size": "large", "fighter": false, "squad": 1, "hull": 1803, "armor": 351, "shield": 1634, "shieldRegen": 17, "speed": 10.4, "turn": 0.42, "accel": 5, "radius": 17, "sight": 155, "cost": {"alloy": 1080, "flux": 420}, "buildTime": 52, "builtAt": "drydock", "weapons": [{"weapon": "quad_lance", "at": [8.82, 0.7, 0.0]}, {"weapon": "d_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "d_point", "at": [-4.41, 2.35, -2.16]}], "name": "Ravager", "model": "ravager", "faction": "alien", "systems": [], "label": "cruiser"}, "widow": {"role": "frigate", "size": "large", "fighter": false, "squad": 1, "hull": 1717, "armor": 319, "shield": 1670, "shieldRegen": 19, "speed": 11.2, "turn": 0.42, "accel": 5, "radius": 17, "sight": 155, "cost": {"alloy": 1080, "flux": 420}, "buildTime": 52, "builtAt": "drydock", "weapons": [{"weapon": "quad_lance", "at": [8.82, 0.7, 0.0]}, {"weapon": "d_point", "at": [1.47, 2.35, 2.16]}, {"weapon": "d_point", "at": [-4.41, 2.35, -2.16]}], "name": "Widow", "model": "widow", "faction": "alien", "systems": [], "label": "cruiser"}, "brood_ark": {"role": "capital", "size": "large", "fighter": false, "squad": 1, "hull": 1994, "armor": 377, "shield": 1826, "shieldRegen": 27.900000000000002, "speed": 5.9, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "sweep", "at": [26.6, 1.2, 0.0]}, {"weapon": "sweep", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}], "name": "Brood Ark", "model": "brood_ark", "faction": "alien", "systems": ["carrier"], "wing": 12}, "eclipse_gate": {"role": "capital", "size": "large", "fighter": false, "squad": 1, "hull": 1986, "armor": 444, "shield": 2508, "shieldRegen": 27.900000000000002, "speed": 7.56, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "glass", "at": [26.6, 1.2, 0.0]}, {"weapon": "sweep", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}], "name": "Eclipse Gate", "model": "eclipse_gate", "faction": "alien", "systems": ["trail"]}, "basilisk": {"role": "capital", "size": "large", "fighter": false, "squad": 1, "hull": 2841, "armor": 466, "shield": 1877, "shieldRegen": 27.900000000000002, "speed": 6.8, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "glass", "at": [26.6, 1.2, 0.0]}, {"weapon": "sweep", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}], "name": "Basilisk", "model": "basilisk", "faction": "alien", "systems": ["trail"]}, "obelisk": {"role": "capital", "size": "large", "fighter": false, "squad": 1, "hull": 2967, "armor": 610, "shield": 2717, "shieldRegen": 27.900000000000002, "speed": 5.8, "turn": 0.28, "accel": 3, "radius": 28, "sight": 170, "cost": {"alloy": 1700, "flux": 750}, "buildTime": 75, "builtAt": "drydock", "weapons": [{"weapon": "sweep", "at": [26.6, 1.2, 0.0]}, {"weapon": "sweep", "at": [8.4, 6.16, 5.6]}, {"weapon": "d_point", "at": [-2.8, 6.16, -5.6]}, {"weapon": "d_point", "at": [-15.4, 5.6, 7.0]}], "name": "Obelisk", "model": "obelisk", "faction": "alien", "systems": [], "aura": {"radius": 60, "repair": 0, "recharge": 7}}}, "weapons": {"c_lance": {"name": "Dawn Lance", "type": "beam", "damageType": "thermal", "damage": 70, "cooldown": 4.0, "range": 115, "vs": [0.45, 1.3, 1.1, 0.9], "arc": 3.2, "visual": {"color": [0.3, 1.0, 0.85], "glow": 3.0, "width": 0.9, "length": 3, "impact": 3, "light": 30}, "duration": 1.2, "effects": {"armorShred": 0.25}}, "d_bolt": {"name": "Plasma Spitter", "type": "plasma", "damageType": "plasma", "damage": 6.6, "cooldown": 0.55, "range": 55, "vs": [1.0, 0.8, 0.45, 0.4], "arc": 0.4, "visual": {"color": [0.7, 0.25, 1.0], "glow": 3.2, "width": 0.55, "length": 1.2, "impact": 1.4, "light": 8}, "speed": 125, "spread": 0.02, "burst": 1, "burstGap": 0.08}, "d_bomb": {"name": "Plasma Charge", "type": "bomb", "damageType": "plasma", "damage": 82, "cooldown": 6.2, "range": 92, "vs": [0.3, 0.85, 1.35, 1.7], "arc": 0.8, "visual": {"color": [1.0, 0.18, 0.75], "glow": 3.0, "width": 1.5, "length": 3, "impact": 6, "light": 30}, "speed": 58, "spread": 0.02, "burst": 1, "burstGap": 0.08, "splash": 10}, "d_caster": {"name": "Plasma Caster", "type": "plasma", "damageType": "plasma", "damage": 25, "cooldown": 0.9, "range": 68, "vs": [1.5, 1.0, 0.6, 0.5], "arc": 3.2, "visual": {"color": [1.0, 0.18, 0.75], "glow": 3.0, "width": 0.85, "length": 1.5, "impact": 2.5, "light": 8}, "speed": 130, "spread": 0.02, "burst": 1, "burstGap": 0.08, "splash": 4.5}, "d_mortar": {"name": "Star Mortar", "type": "plasma", "damageType": "plasma", "damage": 165, "cooldown": 3.4, "range": 150, "vs": [0.25, 0.9, 1.35, 1.3], "arc": 3.2, "visual": {"color": [1.0, 0.35, 0.9], "glow": 3.0, "width": 3.2, "length": 4, "impact": 10, "light": 50}, "speed": 92, "spread": 0.02, "burst": 1, "burstGap": 0.08, "splash": 15}, "d_point": {"name": "Spore Guns", "type": "plasma", "damageType": "plasma", "damage": 3.2, "cooldown": 0.44, "range": 62, "vs": [1.4, 0.8, 0.3, 0.3], "arc": 3.2, "visual": {"color": [0.45, 1.0, 0.25], "glow": 3.0, "width": 0.35, "length": 1, "impact": 1.4, "light": 8}, "speed": 150, "spread": 0.02, "burst": 1, "burstGap": 0.08}, "r_gun": {"name": "Autocannon", "type": "bullet", "damageType": "kinetic", "damage": 1.55, "cooldown": 0.44, "range": 55, "vs": [1.0, 0.8, 0.45, 0.4], "arc": 0.4, "visual": {"color": [1.0, 0.62, 0.18], "glow": 3.4, "width": 0.14, "length": 3.4, "impact": 0.9, "light": 5}, "speed": 205, "spread": 0.045, "burst": 4, "burstGap": 0.05}, "r_bomb": {"name": "Iron Bombs", "type": "bomb", "damageType": "explosive", "damage": 40, "cooldown": 5.6, "range": 82, "vs": [0.3, 0.85, 1.35, 1.7], "arc": 0.8, "visual": {"color": [1.0, 0.38, 0.08], "glow": 3.0, "width": 0.9, "length": 3, "impact": 5, "light": 24}, "speed": 55, "spread": 0.09, "burst": 3, "burstGap": 0.18, "splash": 8}, "r_flak": {"name": "Flak Cannon", "type": "bullet", "damageType": "explosive", "damage": 17, "cooldown": 0.72, "range": 66, "vs": [1.5, 1.0, 0.6, 0.5], "arc": 3.2, "visual": {"color": [1.0, 0.82, 0.4], "glow": 3.0, "width": 0.4, "length": 2.4, "impact": 2.6, "light": 8}, "speed": 150, "spread": 0.05, "burst": 1, "burstGap": 0.08, "splash": 5}, "r_cannon": {"name": "Broadside Cannons", "type": "bullet", "damageType": "kinetic", "damage": 14, "cooldown": 2.5, "range": 106, "vs": [0.45, 1.3, 1.1, 0.9], "arc": 3.2, "visual": {"color": [1.0, 0.62, 0.18], "glow": 4, "width": 0.55, "length": 8, "impact": 2.2, "light": 14}, "speed": 190, "spread": 0.025, "burst": 4, "burstGap": 0.12}, "r_siege": {"name": "Siege Battery", "type": "bullet", "damageType": "explosive", "damage": 70, "cooldown": 4.0, "range": 142, "vs": [0.25, 0.9, 1.35, 1.3], "arc": 3.2, "visual": {"color": [1.0, 0.82, 0.4], "glow": 4.5, "width": 1.1, "length": 11, "impact": 6, "light": 30}, "speed": 155, "spread": 0.03, "burst": 3, "burstGap": 0.3, "splash": 9}, "r_rocket": {"name": "Rocket Pods", "type": "missile", "damageType": "explosive", "damage": 17, "cooldown": 6.0, "range": 90, "vs": [1.5, 1.0, 0.6, 0.5], "arc": 1.2, "visual": {"color": [1.0, 0.38, 0.08], "glow": 3.0, "width": 0.34, "length": 3, "impact": 2.4, "light": 12, "trail": [1.0, 0.38, 0.08]}, "speed": 60, "spread": 0.6, "burst": 4, "burstGap": 0.12, "splash": 4, "tracking": 1.8}, "r_point": {"name": "Scatter Guns", "type": "bullet", "damageType": "kinetic", "damage": 1.25, "cooldown": 0.48, "range": 62, "vs": [1.4, 0.8, 0.3, 0.3], "arc": 3.2, "visual": {"color": [1.0, 0.62, 0.18], "glow": 3.0, "width": 0.13, "length": 3, "impact": 1.4, "light": 8}, "speed": 205, "spread": 0.07, "burst": 3, "burstGap": 0.05}, "r_hook": {"name": "Harpoon Cannon", "type": "bullet", "damageType": "kinetic", "damage": 55, "cooldown": 2.2, "range": 95, "vs": [0.45, 1.3, 1.1, 0.9], "arc": 3.2, "visual": {"color": [1.0, 0.82, 0.4], "glow": 3.0, "width": 0.6, "length": 9, "impact": 3, "light": 16}, "speed": 200, "spread": 0.02, "burst": 1, "burstGap": 0.08, "effects": {"slow": 0.55}}, "pd_human": {"name": "Rotary Minigun", "type": "bullet", "damageType": "kinetic", "damage": 2.2, "cooldown": 0.2, "range": 94, "vs": [1.4, 0.8, 0.3, 0.3], "arc": 0.4, "visual": {"color": [1.0, 0.62, 0.18], "glow": 4, "width": 0.17, "length": 5, "impact": 1.1, "light": 6}, "speed": 230, "spread": 0.035, "burst": 4, "burstGap": 0.03, "minigun": true}, "pd_alien": {"name": "Bone Minigun", "type": "bullet", "damageType": "kinetic", "damage": 1.9, "cooldown": 0.2, "range": 94, "vs": [1.4, 0.8, 0.3, 0.3], "arc": 0.4, "visual": {"color": [1.0, 0.3, 0.75], "glow": 4, "width": 0.17, "length": 5, "impact": 1.1, "light": 6}, "speed": 230, "spread": 0.035, "burst": 4, "burstGap": 0.03, "minigun": true}, "heavy_human": {"name": "Rail Gun", "type": "bullet", "damageType": "kinetic", "damage": 154, "cooldown": 1.75, "range": 165, "vs": [0.35, 1.1, 1.3, 1.0], "arc": 0.16, "visual": {"color": [1.0, 0.62, 0.18], "glow": 4.5, "width": 0.7, "length": 18, "impact": 4.5, "light": 26}, "speed": 360, "spread": 0.004, "burst": 1, "burstGap": 0.08}, "heavy_alien": {"name": "Plasma Cannon", "type": "plasma", "damageType": "plasma", "damage": 137, "cooldown": 1.75, "range": 165, "vs": [0.35, 1.1, 1.3, 1.0], "arc": 0.16, "visual": {"color": [0.85, 0.2, 1.0], "glow": 4.5, "width": 2.0, "length": 3, "impact": 4.5, "light": 26}, "speed": 130, "spread": 0.004, "burst": 1, "burstGap": 0.08, "splash": 6}, "battery_human": {"name": "Missile Rack", "type": "missile", "damageType": "explosive", "damage": 52, "cooldown": 2.9, "range": 156, "vs": [0.8, 1.0, 1.0, 0.8], "arc": 0.6, "visual": {"color": [1.0, 0.62, 0.18], "glow": 3.0, "width": 0.55, "length": 3, "impact": 3.8, "light": 18, "trail": [1.0, 0.62, 0.18]}, "speed": 50, "spread": 0.8, "burst": 3, "burstGap": 0.22, "splash": 7, "tracking": 1.9}, "battery_alien": {"name": "Spore Launcher", "type": "missile", "damageType": "explosive", "damage": 52, "cooldown": 2.9, "range": 156, "vs": [0.8, 1.0, 1.0, 0.8], "arc": 0.6, "visual": {"color": [0.85, 0.2, 1.0], "glow": 3.0, "width": 0.55, "length": 3, "impact": 3.8, "light": 18, "trail": [0.85, 0.2, 1.0]}, "speed": 50, "spread": 0.8, "burst": 3, "burstGap": 0.22, "splash": 7, "tracking": 1.9}, "driver": {"name": "Spinal mass driver", "type": "bullet", "damageType": "explosive", "damage": 185, "cooldown": 8, "range": 142, "vs": [0.25, 0.9, 1.35, 1.3], "arc": 0.38, "visual": {"color": [1.0, 0.82, 0.4], "glow": 4.5, "width": 1.1, "length": 11, "impact": 6, "light": 30}, "speed": 310, "spread": 0, "burst": 1, "burstGap": 0.3, "splash": 9, "recoil": 3}, "heavy_driver": {"name": "Heavy spinal driver", "type": "bullet", "damageType": "explosive", "damage": 520, "cooldown": 10, "range": 160, "vs": [0.25, 0.9, 1.35, 1.3], "arc": 0.38, "visual": {"color": [1.0, 0.82, 0.4], "glow": 4.5, "width": 1.1, "length": 11, "impact": 6, "light": 30}, "speed": 310, "spread": 0, "burst": 1, "burstGap": 0.3, "splash": 9, "recoil": 5}, "quad_cannon": {"name": "Quad siege cannons", "type": "bullet", "damageType": "explosive", "damage": 130, "cooldown": 5.6, "range": 138, "vs": [0.25, 0.9, 1.35, 1.3], "arc": 0.6, "visual": {"color": [1.0, 0.82, 0.4], "glow": 4.5, "width": 1.1, "length": 11, "impact": 6, "light": 30}, "speed": 230, "spread": 0.006, "burst": 4, "burstGap": 0.42, "splash": 6, "stagger": true, "caliber": 1.5}, "nuclear": {"name": "Nuclear torpedo", "type": "missile", "damageType": "explosive", "damage": 650, "cooldown": 42, "range": 150, "vs": [1.5, 1.0, 0.6, 0.5], "arc": 1.2, "visual": {"color": [1.0, 0.38, 0.08], "glow": 3.0, "width": 1.4, "length": 3, "impact": 25, "light": 90, "trail": [1.0, 0.38, 0.08]}, "speed": 60, "spread": 0, "burst": 1, "burstGap": 0.12, "splash": 45, "tracking": 0.65}, "quad_lance": {"name": "Quad plasma lances", "type": "plasma", "damageType": "plasma", "damage": 96, "cooldown": 5.2, "range": 134, "vs": [0.25, 0.9, 1.35, 1.3], "arc": 0.6, "visual": {"color": [1.0, 0.35, 0.9], "glow": 3.0, "width": 3.2, "length": 4, "impact": 10, "light": 50}, "speed": 190, "spread": 0.006, "burst": 4, "burstGap": 0.36, "splash": 7, "stagger": true, "effects": {"burn": 3}}, "swarm": {"name": "Swarm launcher", "type": "missile", "damageType": "explosive", "damage": 10, "cooldown": 6.0, "range": 90, "vs": [1.5, 1.0, 0.6, 0.5], "arc": 1.2, "visual": {"color": [1.0, 0.38, 0.08], "glow": 3.0, "width": 0.34, "length": 3, "impact": 2.4, "light": 12, "trail": [1.0, 0.38, 0.08]}, "speed": 60, "spread": 0.6, "burst": 7, "burstGap": 0.08, "splash": 4, "tracking": 1.8, "smoke": true}, "guided": {"name": "Guided plasma", "type": "missile", "damageType": "plasma", "damage": 6.6, "cooldown": 0.55, "range": 55, "vs": [1.0, 0.8, 0.45, 0.4], "arc": 0.4, "visual": {"color": [0.7, 0.25, 1.0], "glow": 3.2, "width": 0.55, "length": 1.2, "impact": 1.4, "light": 8, "trail": [0.1, 0.8, 1]}, "speed": 95, "spread": 0.02, "burst": 1, "burstGap": 0.08, "tracking": 3}, "shards": {"name": "Crystal needles", "type": "plasma", "damageType": "plasma", "damage": 2.8, "cooldown": 0.8, "range": 55, "vs": [1.0, 0.8, 0.45, 0.4], "arc": 0.4, "visual": {"color": [0.7, 0.25, 1.0], "glow": 3.2, "width": 0.55, "length": 1.2, "impact": 1.4, "light": 8}, "speed": 125, "spread": 0.02, "burst": 3, "burstGap": 0.09, "shards": true}, "orb": {"name": "Burning plasma orb", "type": "bomb", "damageType": "plasma", "damage": 58, "cooldown": 6.2, "range": 92, "vs": [0.3, 0.85, 1.35, 1.7], "arc": 0.8, "visual": {"color": [1.0, 0.18, 0.75], "glow": 3.0, "width": 1.5, "length": 3, "impact": 6, "light": 30}, "speed": 58, "spread": 0.02, "burst": 1, "burstGap": 0.08, "splash": 10, "effects": {"burn": 3}}, "sweep": {"name": "Sweeping arc", "type": "beam", "damageType": "thermal", "damage": 95, "cooldown": 4.0, "range": 115, "vs": [0.45, 1.3, 1.1, 0.9], "arc": 3.2, "visual": {"color": [0.3, 1.0, 0.85], "glow": 3.0, "width": 0.9, "length": 3, "impact": 3, "light": 30}, "duration": 2.6, "effects": {"armorShred": 0.25}, "sweep": true}, "glass": {"name": "Glassing lance", "type": "beam", "damageType": "thermal", "damage": 400, "cooldown": 11, "range": 155, "vs": [0.45, 1.3, 1.1, 0.9], "arc": 3.2, "visual": {"color": [0.3, 1.0, 0.85], "glow": 5, "width": 3, "length": 3, "impact": 3, "light": 30}, "duration": 4, "effects": {"burn": 8}, "sweep": true}}};
 const makeRng = (seed) => () => {
   seed = (seed + 0x6D2B79F5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -264,11 +264,8 @@ function builder(detail = true, tiny = 0) {
   return { detail, out, engines, shaped, tri, quad, loft, plate, wings, box, lathe, torus, nozzle, turret, spike, greeble, antenna, fine, armor, blade, blades, fin, gun, stretched, done: () => new Float32Array(out) };
 }
 
-// shapes shared by several hulls
-const slit = (m, x, y, z, len, wide = 0.08) => m.box(x, y, z, len, 0.05, wide, 4);
-const barb = (m, x, y, z, dx, dy, dz, r, mat = 3) => m.spike([x, y, z], [x + dx, y + dy, z + dz], r, mat);
 
-// the Corsairs' yard kit: lattice booms, barrel engines, tanks, rocket racks, lit decks
+// a square beam between two points
 const strut = (m, a, b, t, mat = 3) => {
   const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
   // two directions square to the strut
@@ -283,42 +280,8 @@ const strut = (m, a, b, t, mat = 3) => {
   const p = ring(a), q = ring(b);
   for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; m.quad(p[i], q[i], q[j], p[j], mat); }
 };
-// an open girder along x
-const truss = (m, x0, x1, y, z, h, w, bays, t) => {
-  for (const dy of [-h, h]) for (const dz of [-w, w]) strut(m, [x0, y + dy, z + dz], [x1, y + dy, z + dz], t);
-  const step = (x1 - x0) / bays;
-  for (let i = 0; i < bays; i++) {
-    const a = x0 + i * step, b = a + step, s = i % 2 ? 1 : -1;
-    for (const dz of [-w, w]) strut(m, [a, y - h * s, z + dz], [b, y + h * s, z + dz], t * 0.7);
-    strut(m, [a, y + h, z - w * s], [b, y + h, z + w * s], t * 0.7);
-  }
-};
-// a tank or barrel lying along x, with domed ends
-const tank = (m, x0, x1, y, z, r, mat) => {
-  const e = Math.min((x1 - x0) * 0.22, r * 0.7);
-  m.loft([[x0, r * 0.55, r * 0.55], [x0 + e, r, r], [x1 - e, r, r], [x1, r * 0.55, r * 0.55]], 10, mat, { cy: y, cz: z });
-};
-// a heavy engine barrel: banded casing, intake collar and nozzle; x is the exhaust end
-const pod = (m, x, y, z, r, len) => {
-  tank(m, x + len * 0.12, x + len, y, z, r, 0);
-  for (const k of [0.3, 0.72]) m.loft([[x + len * k, r * 1.09, r * 1.09], [x + len * (k + 0.08), r * 1.09, r * 1.09]], 10, 3, { cy: y, cz: z });
-  m.loft([[x + len * 0.93, r * 0.82, r * 0.82], [x + len * 1.1, r * 0.66, r * 0.66]], 10, 3, { cy: y, cz: z });
-  m.nozzle(x, y, z, r * 0.82, len * 0.2);
-};
-// a cluster of rocket tubes facing forward
-const rack = (m, x, y, z, s, cols = 3, rows = 2) => {
-  m.box(x, y, z, s * 3.2, s * rows * 1.15, s * cols * 1.15, 0);
-  m.box(x - s * 0.5, y, z, s * 0.7, s * rows * 1.3, s * cols * 1.3, 3);
-  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-    const dz = (i - (cols - 1) / 2) * s, dy = (j - (rows - 1) / 2) * s;
-    m.box(x + s * 1.75, y + dy, z + dz, s * 0.45, s * 0.7, s * 0.7, 3);
-    m.box(x + s * 2.0, y + dy, z + dz, s * 0.12, s * 0.4, s * 0.4, 4);
-  }
-};
 // a row of lit ports along x
 const ports = (m, x0, x1, y, z, n, s) => { for (let i = 0; i < n; i++) m.box(x0 + ((x1 - x0) * (i + 0.5)) / n, y, z, s * 1.6, s, s * 0.5, 4); };
-// hazard striping in the owner's colour, running across the deck
-const hazard = (m, x, y, z0, z1, n, len) => { for (let i = 0; i < n; i++) m.box(x, y, z0 + ((z1 - z0) * (i + 0.5)) / n, len, len * 0.3, (Math.abs(z1 - z0) / n) * 0.62, i % 2 ? 3 : 1); };
 // a ribbed heat exchanger
 const ribs = (m, x0, x1, y, z, h, w, n) => {
   m.box((x0 + x1) / 2, y, z, x1 - x0, h * 0.6, w * 0.8, 3);
@@ -327,753 +290,11 @@ const ribs = (m, x0, x1, y, z, h, w, n) => {
 
 // a collar of armour round an engine mouth
 const collar = (m, x, y, z, r, mat = 3) => m.torus(x, y, z, r * 1.12, r * 0.13, mat, 16, 'x');
-// overlapping back plates, shrinking towards the tail end of the row
-const scales = (m, x0, x1, y, w, h, n, mat = 0) => {
-  const step = (x1 - x0) / n;
-  for (let i = 0; i < n; i++) {
-    const x = x0 + i * step, k = 0.7 + (0.3 * i) / n;
-    m.armor([[x, w * k, h * k, 0.02], [x + step * 0.9, w * k * 0.55, h * k * 0.45, 0.02]], i % 3 === 2 ? 3 : mat, { cy: y });
-  }
-};
-// a glowing egg sac
-const sac = (m, x, y, z, r) => m.lathe([[r * 0.2, y - r], [r, y - r * 0.2], [r * 0.7, y + r * 0.6], [r * 0.1, y + r]], 4, { x, z, n: 6 });
 // radiator vanes: thin dark slats along x
 const vents = (m, x0, x1, y, z, w, n) => { for (let i = 0; i < n; i++) m.box(x0 + ((x1 - x0) * (i + 0.5)) / n, y, z, ((x1 - x0) / n) * 0.5, w * 0.12, w, 3); };
 
-const MODELS = {
-  // ------------------------------------------------ Lumen Concord: raptors. Chisel prows, blade wings, cold slits
-  sparrow(m) {
-    m.armor([[-1.7, 0.42, 0.26, 0.22], [-0.7, 0.6, 0.42, 0.26], [0.5, 0.4, 0.3, 0.2], [1.9, 0.18, 0.13, 0.1], [3.1, 0.01, 0.01, 0.01, -0.08]], 0);
-    m.armor([[-0.2, 0.2, 0.1, 0.02, 0.34], [0.5, 0.24, 0.2, 0.02, 0.34], [1.4, 0.03, 0.02, 0.01, 0.2]], 5);
-    // forward-swept talons
-    m.blades([[0.2, 0.4], [-0.5, 1.3], [2.0, 2.15], [-0.6, 2.05], [-1.7, 1.25], [-1.45, 0.4]], -0.02, 0.2, 0, -0.05);
-    m.blades([[0.55, 1.5], [1.85, 2.1], [0.2, 1.98]], 0.01, 0.1, 1, -0.05);
-    for (const z of [1, -1]) {
-      m.gun(1.9, -0.1, z * 0.88, 1.9, 0.07);
-      m.fin([[-0.7, 0.2], [-2.3, 1.15], [-1.95, 0.2]], z * 0.34, 0.1, 0, z * 0.45);
-      slit(m, -0.9, 0.34, z * 0.34, 1.0, 0.07);
-      slit(m, 0.5, 0.06, z * 1.4, 0.7, 0.05);
-      m.nozzle(-1.95, 0, z * 0.34, 0.25, 0.75);
-    }
-    slit(m, 1.55, 0.18, 0, 0.7, 0.05);
-    m.fine(() => {
-      for (const z of [1, -1]) {
-        vents(m, -1.35, -0.55, 0.43, z * 0.3, 0.2, 3);
-        m.box(-1.45, -0.02, z * 1.3, 0.5, 0.09, 0.09, 4);
-        collar(m, -1.95, 0, z * 0.34, 0.25);
-      }
-    });
-  },
-  halberd(m) {
-    m.armor([[-2.6, 0.65, 0.4, 0.3], [-1.1, 0.95, 0.62, 0.4], [0.7, 0.62, 0.46, 0.3], [2.3, 0.34, 0.22, 0.2], [3.5, 0.02, 0.02, 0.02, -0.05]], 0);
-    m.armor([[0.3, 0.26, 0.16, 0.02, 0.5], [1.2, 0.3, 0.22, 0.02, 0.5], [2.1, 0.04, 0.02, 0.01, 0.3]], 5);
-    for (const z of [1, -1]) {
-      // twin engine lances joined by a cleaver wing
-      m.armor([[-2.7, 0.3, 0.3, 0.3], [-0.8, 0.42, 0.42, 0.36], [1.6, 0.24, 0.24, 0.22], [2.9, 0.01, 0.01, 0.01]], 0, { cz: z * 1.9 });
-      m.nozzle(-3.0, 0, z * 1.9, 0.3, 0.65);
-      slit(m, -0.3, 0.44, z * 1.9, 1.7, 0.09);
-      m.fin([[-1.4, 0.3], [-3.3, 1.5], [-2.7, 0.3]], z * 1.9, 0.12, 1, z * 0.25);
-      m.gun(2.2, -0.2, z * 1.9, 1.6, 0.08);
-      m.nozzle(-2.8, 0.05, z * 0.45, 0.26, 0.5);
-      barb(m, 0.6, 0, z * 0.7, 1.8, -0.1, z * 0.1, 0.16, 1);
-    }
-    m.blades([[0.9, 0.6], [-0.2, 1.9], [-0.9, 3.4], [-2.6, 3.0], [-1.7, 1.7], [-1.9, 0.6]], -0.08, 0.2, 0);
-    // the torpedo slung underneath
-    m.armor([[-1.6, 0.28, 0.24, 0.24], [1.0, 0.32, 0.28, 0.28], [2.1, 0.02, 0.02, 0.02]], 3, { cy: -0.75 });
-    m.box(-0.2, -0.5, 0, 1.3, 0.3, 0.14, 3);
-    m.box(1.0, -0.75, 0, 0.14, 0.62, 0.62, 4);
-    m.greeble(5, -2.0, -0.3, -0.5, 0.5, 0.5, 10, 0.2);
-    m.fine(() => {
-      for (const z of [1, -1]) {
-        vents(m, -2.1, -0.9, 0.7, z * 0.55, 0.3, 4);
-        ports(m, -2.2, 0.8, 0.02, z * 2.32, 7, 0.09);
-        collar(m, -3.0, 0, z * 1.9, 0.3);
-        m.box(-1.9, 0.05, z * 3.25, 0.7, 0.1, 0.1, 4);
-      }
-    });
-  },
-  sentinel(m) {
-    m.armor([[-4.2, 1.25, 0.7, 0.55], [-2.2, 1.7, 1.05, 0.75], [0.8, 1.25, 0.9, 0.62], [3.0, 0.75, 0.48, 0.4], [5.2, 0.04, 0.04, 0.04, -0.15]], 0);
-    m.armor([[-2.0, 0.55, 0.3, 0.02, 0.98], [-0.4, 0.62, 0.45, 0.02, 0.98], [1.0, 0.1, 0.06, 0.02, 0.8]], 5);
-    for (const z of [1, -1]) {
-      m.armor([[-4.0, 0.45, 0.55, 0.45], [-1.0, 0.68, 0.72, 0.55], [2.2, 0.34, 0.32, 0.3], [4.0, 0.02, 0.02, 0.02]], 0, { cz: z * 2.75 });
-      m.blade([[0.6, z * 1.2], [-1.0, z * 2.6], [-2.6, z * 2.6], [-2.4, z * 1.2]], -0.05, 0.4, 3);
-      m.blade([[1.2, z * 3.1], [-1.4, z * 3.5], [-3.6, z * 4.5], [-3.0, z * 3.0]], -0.15, 0.24, 1);
-      m.fin([[-2.0, 0.55], [-4.9, 2.3], [-3.9, 0.55]], z * 2.75, 0.18, 0, z * 0.22);
-      m.gun(4.7, -0.2, z * 2.75, 2.4, 0.14);
-      slit(m, -0.9, 0.73, z * 2.75, 3.0, 0.12);
-      slit(m, 1.9, 0.55, z * 0.55, 1.1, 0.1);
-      barb(m, 2.0, -0.1, z * 1.0, 2.0, -0.2, z * 0.55, 0.3);
-      m.nozzle(-4.55, 0, z * 2.75, 0.45, 0.8);
-      m.nozzle(-4.75, 0, z * 0.55, 0.42, 0.8);
-    }
-    m.turret(0.9, 1.2, 1.1, 0.9);
-    m.turret(-1.3, 1.3, -1.1, 0.9);
-    m.antenna(-3.0, 0.9, 0, 1.4);
-    m.greeble(7, -3.4, 0.2, -0.9, 0.9, 0.95, 18, 0.26);
-    m.fine(() => {
-      for (const z of [1, -1]) {
-        ports(m, -3.2, 1.2, -0.05, z * 3.42, 10, 0.13);
-        ports(m, -2.8, 0.4, 0.36, z * 1.6, 8, 0.1);
-        vents(m, -3.4, -1.6, 0.6, z * 2.75, 0.55, 5);
-        collar(m, -4.55, 0, z * 2.75, 0.45);
-        collar(m, -4.75, 0, z * 0.55, 0.42);
-        m.box(3.4, 0.3, z * 2.75, 1.2, 0.16, 0.3, 3);
-      }
-      scales(m, -3.9, -2.2, 1.05, 0.7, 0.34, 3);
-    });
-  },
-  resolve(m) {
-    // a spear: split prow round a spinal lance
-    m.armor([[-9.4, 2.6, 1.3, 1.0], [-6.5, 3.4, 1.9, 1.4], [-1, 2.6, 1.6, 1.2], [3.5, 1.9, 1.15, 0.9], [6.0, 1.3, 0.8, 0.6]], 0);
-    for (const z of [1, -1]) {
-      m.armor([[3.0, 0.85, 0.75, 0.6], [7.0, 0.66, 0.55, 0.45], [12.6, 0.02, 0.02, 0.02, -0.3]], 0, { cz: z * 1.35 });
-      slit(m, 7.0, 0.62, z * 1.35, 3.4, 0.14);
-      // cleaver wings with lit edges
-      m.blade([[1.5, z * 2.2], [-2.0, z * 4.0], [-4.6, z * 7.4], [-9.6, z * 6.8], [-7.8, z * 4.2], [-8.4, z * 2.4]], -0.3, 0.8, 0);
-      m.blade([[-2.6, z * 4.6], [-4.5, z * 7.2], [-7.4, z * 7.0], [-5.2, z * 5.0]], 0.02, 0.36, 1);
-      m.armor([[-9.6, 0.6, 0.65, 0.5], [-5.8, 0.85, 0.9, 0.7], [-1.6, 0.05, 0.05, 0.05]], 0, { cz: z * 6.6, cy: -0.1 });
-      m.gun(0.6, -0.1, z * 6.6, 3.6, 0.2);
-      m.fin([[-5.2, 1.4], [-10.6, 4.8], [-8.8, 1.4]], z * 1.8, 0.3, 0, z * 0.3);
-      for (let i = 0; i < 5; i++) barb(m, -5.4 + i * 1.7, 0.2, z * (3.1 - i * 0.28), 1.5, 0.5, z * 0.9, 0.26, i % 2 ? 3 : 0);
-      for (let i = 0; i < 6; i++) m.box(-5.0 + i * 1.3, -0.15, z * (2.95 - i * 0.2), 0.7, 0.12, 0.2, 4);
-      m.nozzle(-10.8, 0, z * 1.9, 1.15, 1.5);
-      m.nozzle(-10.4, -0.1, z * 6.6, 0.55, 1.0);
-    }
-    m.gun(9.6, 0.7, 0, 6.2, 0.24);
-    // raked bridge
-    m.armor([[-6.6, 1.3, 0.7, 0.02, 1.8], [-3.4, 1.25, 1.25, 0.02, 1.8], [0.6, 0.5, 0.3, 0.02, 1.55], [3.2, 0.05, 0.05, 0.02, 1.2]], 0);
-    m.box(-2.3, 2.72, 0, 1.4, 0.22, 1.2, 4);
-    m.nozzle(-11.2, 0.9, 0, 0.8, 1.6);
-    m.turret(1.5, 2.0, 1.9, 1.1);
-    m.turret(-4.4, 2.1, -1.9, 1.1);
-    m.antenna(-6.0, 2.4, 0, 2.2);
-    m.greeble(11, -8.6, -5.6, -1.8, 1.8, 1.55, 34, 0.55);
-    m.greeble(12, 1.4, 4.6, -0.9, 0.9, 1.2, 14, 0.4);
-    m.fine(() => {
-      for (const z of [1, -1]) {
-        ports(m, -8.0, 2.0, 0.35, z * 3.1, 22, 0.19);
-        ports(m, 4.0, 9.0, -0.2, z * 2.02, 10, 0.15);
-        vents(m, -8.6, -5.0, 1.75, z * 2.3, 1.0, 7);
-        collar(m, -10.8, 0, z * 1.9, 1.15);
-        collar(m, -10.4, -0.1, z * 6.6, 0.55);
-        for (let i = 0; i < 4; i++) m.box(-4.6 - i * 1.1, 0.2 + i * 0.02, z * (5.0 + i * 0.45), 0.55, 0.12, 0.55, 3);
-      }
-      scales(m, -2.6, 3.4, 1.35, 1.0, 0.55, 5);
-      collar(m, -11.2, 0.9, 0, 0.8);
-      ports(m, -5.6, -1.0, 2.5, 1.12, 9, 0.17);
-      ports(m, -5.6, -1.0, 2.5, -1.12, 9, 0.17);
-    });
-  },
-  dawnbringer(m) {
-    m.armor([[-21, 4.6, 2.6, 2.2], [-15, 6.4, 3.6, 3.0], [-6, 4.0, 2.8, 2.2], [4, 4.6, 3.0, 2.4], [12, 2.8, 2.0, 1.6], [18, 1.4, 1.0, 0.8]], 0);
-    for (const z of [1, -1]) {
-      // the two jaws of the sun lance
-      m.armor([[8, 1.5, 1.4, 1.1], [17, 1.1, 0.9, 0.8], [27, 0.02, 0.02, 0.02, -0.4]], 0, { cz: z * 2.9 });
-      for (let i = 0; i < 5; i++) barb(m, 12 + i * 2.6, 0, z * (3.9 - i * 0.28), 2.2, 0, z * (1.1 - i * 0.12), 0.5);
-      slit(m, 17, 1.1, z * 2.9, 9, 0.3);
-      // flank armour, lit hangar mouths
-      m.armor([[-14, 1.9, 1.7, 1.6], [-8, 2.9, 2.4, 2.0], [3, 2.2, 1.9, 1.5], [11, 0.05, 0.05, 0.05]], 0, { cz: z * 8.6, cy: -0.6 });
-      m.box(-3.5, -1.1, z * 11.2, 8.4, 0.7, 0.3, 4);
-      m.box(-3.5, -1.1, z * 11.0, 9.4, 1.6, 0.3, 3);
-      m.box(-7, -0.4, z * 5.4, 3, 1.2, 4, 3);
-      m.box(1, -0.4, z * 5.4, 2.4, 1, 4, 3);
-      m.blade([[-8, z * 10], [-14, z * 13], [-24, z * 17], [-20, z * 9]], -0.5, 1.2, 0);
-      m.blade([[-14, z * 12], [-23, z * 16.4], [-19.5, z * 12]], 0.0, 0.5, 1);
-      m.gun(-8, -0.5, z * 13.4, 8, 0.45);
-      m.fin([[-11, 2.4], [-24.5, 11], [-19, 2.4]], z * 3.6, 0.7, 0, z * 0.3);
-      m.fin([[-13.5, 3.5], [-22.5, 9.2], [-19, 3.5]], z * 3.9, 0.2, 1, z * 0.3);
-      for (let i = 0; i < 9; i++) m.box(-13 + i * 2.4, 0.15, z * (6.2 - Math.abs(i - 2) * 0.22), 1.2, 0.18, 0.3, 4);
-      m.nozzle(-23, 0, z * 3.1, 2.0, 2.6);
-      m.nozzle(-15.4, -0.6, z * 8.6, 1.2, 2.0);
-    }
-    m.gun(21, 1.2, 0, 15, 0.55);
-    m.nozzle(-23.4, 2.4, 0, 1.4, 2.6);
-    // fortress bridge
-    m.armor([[-15, 2.4, 1.6, 0.05, 3.2], [-9, 2.8, 2.8, 0.05, 3.2], [-3, 1.2, 1.0, 0.05, 2.8], [3, 0.05, 0.05, 0.05, 2.4]], 0);
-    m.box(-7.6, 5.55, 0, 2.6, 0.45, 2.6, 4);
-    m.antenna(-12.5, 4.6, 0.9, 4.4);
-    m.antenna(-12.5, 4.6, -0.9, 3.2);
-    m.turret(6.6, 3.3, 3.4, 2.2);
-    m.turret(-2.2, 3.4, -3.8, 2.2);
-    m.turret(-12.1, 3.6, 4.6, 1.9);
-    m.greeble(21, -18, -14, -4, 4, 3.0, 24, 1.1);
-    m.greeble(22, -3, 9, -3, 3, 2.7, 80, 0.8);
-    m.greeble(23, -11, 2, 7.2, 9.8, 1.5, 34, 0.7);
-    m.greeble(24, -11, 2, -9.8, -7.2, 1.5, 34, 0.7);
-    m.fine(() => {
-      for (const z of [1, -1]) {
-        ports(m, -19, -9, 0.9, z * 5.9, 20, 0.34);
-        ports(m, -10, 8, -0.5, z * 4.5, 30, 0.3);
-        ports(m, -10, 1, 0.9, z * 10.6, 22, 0.26);
-        vents(m, -20, -15, 3.3, z * 2.6, 2.2, 8);
-        vents(m, -12, -7, 1.6, z * 8.6, 2.4, 8);
-        collar(m, -23, 0, z * 3.1, 2.0);
-        collar(m, -15.4, -0.6, z * 8.6, 1.2);
-        for (let i = 0; i < 6; i++) m.box(9 + i * 1.5, 1.35 - i * 0.07, z * 2.9, 0.8, 0.3, 1.2 - i * 0.08, 3);
-        for (let i = 0; i < 5; i++) m.turret(-13 + i * 4.2, 1.55, z * (8.4 - i * 0.5), 0.8, 2);
-      }
-      scales(m, -2, 11, 2.7, 2.0, 1.0, 7);
-      collar(m, -23.4, 2.4, 0, 1.4);
-      ports(m, -13.5, -4.5, 4.9, 2.55, 16, 0.32);
-      ports(m, -13.5, -4.5, 4.9, -2.55, 16, 0.32);
-    });
-  },
-  warden(m) {
-    m.armor([[-8.4, 2.0, 1.2, 1.0], [-4, 3.0, 2.0, 1.4], [3, 2.2, 1.5, 1.1], [8, 1.1, 0.8, 0.6], [12.4, 0.03, 0.03, 0.03, -0.2]], 0);
-    // a broken halo: two armoured crescents
-    for (const z of [1, -1]) {
-      const arc = (r, a) => [-0.5 + Math.cos(a) * r, z * Math.sin(a) * r];
-      for (let i = 0; i < 6; i++) {
-        const a = 0.35 + i * 0.4, b = a + 0.4, mid = arc(8.5, a + 0.2);
-        m.blade([arc(9.6, a), arc(9.6, b), arc(7.4, b), arc(7.4, a)], 0.3, 1.3, i % 3 === 1 ? 1 : 0);
-        m.box(mid[0], 0.98, mid[1], 0.7, 0.1, 0.7, 4);
-      }
-      for (const a of [0.6, 1.57, 2.5]) {
-        const [x, zz] = arc(9.4, a);
-        barb(m, x, 0.3, zz, Math.cos(a) * 2.8, 0, z * Math.sin(a) * 2.8, 0.6);
-      }
-      for (const a of [1.0, 2.3]) {
-        const [x, zz] = arc(8.2, a);
-        m.spike([-1.5, 0.3, 0], [x, 0.3, zz], 0.8, 3);
-      }
-      m.fin([[-4.5, 1.6], [-10.6, 5.4], [-8.2, 1.4]], z * 1.4, 0.35, 0, z * 0.4);
-      m.nozzle(-9.8, 0, z * 1.5, 0.95, 1.5);
-      m.turret(-2.4, 2.1, z * 2.4, 1.2, 1);
-    }
-    m.gun(9.6, 1.0, 0, 6.0, 0.28);
-    m.lathe([[2.4, 1.5], [1.9, 2.8], [0.6, 3.4]], 5, { x: -1, n: 8 });
-    m.lathe([[0.3, 3.3], [0.9, 4.4], [0.1, 6.0]], 4, { x: -1, n: 6 });
-    m.greeble(31, -6, 4, -1.6, 1.6, 1.5, 30, 0.5);
-    m.fine(() => {
-      for (const z of [1, -1]) {
-        ports(m, -6.5, 3.0, 0.2, z * 2.95, 16, 0.18);
-        vents(m, -7.6, -5.0, 1.5, z * 1.2, 0.8, 5);
-        collar(m, -9.8, 0, z * 1.5, 0.95);
-      }
-      scales(m, 2.0, 7.4, 1.2, 0.8, 0.5, 4);
-      m.torus(-1, 2.3, 0, 2.3, 0.14, 4, 20);
-    });
-  },
-  // ------------------------------------------------ Hollow Dominion: chitin predators. Mandibles, sickles, spines
-  needle(m) {
-    m.armor([[-1.5, 0.3, 0.34, 0.2], [-0.6, 0.62, 0.52, 0.3], [0.5, 0.26, 0.28, 0.2], [1.8, 0.12, 0.12, 0.1], [3.4, 0.01, 0.01, 0.01, -0.12]], 0);
-    m.blades([[-0.3, 0.35], [0.5, 1.5], [2.6, 1.9], [0.7, 2.25], [-1.0, 1.7], [-2.3, 2.05], [-1.3, 0.9], [-1.25, 0.3]], -0.05, 0.2, 0, -0.16);
-    m.blades([[0.6, 1.65], [2.5, 1.9], [0.7, 2.05]], -0.02, 0.1, 1, -0.16);
-    for (const z of [1, -1]) {
-      m.gun(1.7, -0.15, z * 0.88, 1.5, 0.07);
-      barb(m, 0.9, 0, z * 0.22, 2.0, -0.35, z * 0.12, 0.13);
-      barb(m, -0.8, 0.25, z * 0.32, -1.7, 0.9, z * 0.6, 0.15, 1);
-      slit(m, 0.75, 0.27, z * 0.17, 0.55, 0.07);
-    }
-    m.fin([[0.1, 0.3], [-2.2, 1.4], [-1.3, 0.3]], 0, 0.14, 0);
-    m.nozzle(-1.85, 0.05, 0, 0.36, 0.65);
-    m.fine(() => {
-      for (const z of [1, -1]) for (let i = 0; i < 3; i++) barb(m, -0.9 + i * 0.35, 0.45, z * 0.14, -0.45, 0.32, z * 0.14, 0.07);
-      sac(m, -0.7, 0.5, 0, 0.15);
-    });
-  },
-  maw(m) {
-    m.armor([[-2.7, 0.5, 0.45, 0.35], [-1.4, 1.35, 1.0, 0.7], [0.2, 1.15, 0.82, 0.55], [1.3, 0.45, 0.4, 0.3]], 0);
-    for (const z of [1, -1]) {
-      // jaws round the plasma charge
-      m.blade([[0.2, z * 0.6], [2.0, z * 1.6], [4.2, z * 0.5], [2.6, z * 0.75], [1.4, z * 0.45]], -0.15, 0.55, 0);
-      for (let i = 0; i < 3; i++) barb(m, 1.7 + i * 0.7, -0.15, z * (0.72 - i * 0.04), 0.25, 0, -z * 0.45, 0.11, 1);
-      m.blade([[0.3, z * 0.9], [-0.6, z * 3.3], [0.9, z * 4.0], [-1.6, z * 3.6], [-2.5, z * 1.9], [-2.1, z * 0.8]], 0.05, 0.3, 0);
-      m.blade([[-0.55, z * 3.3], [0.75, z * 3.9], [-1.2, z * 3.5]], 0.1, 0.16, 1);
-      barb(m, -1.6, 0.6, z * 0.6, -2.3, 1.1, z * 0.9, 0.28, 1);
-      slit(m, 0.5, 0.74, z * 0.42, 0.8, 0.14);
-      m.nozzle(-3.05, 0, z * 0.55, 0.36, 0.6);
-    }
-    m.lathe([[0.12, -0.8], [0.62, -0.4], [0.12, 0]], 4, { x: 1.9, n: 6 });
-    for (let i = 0; i < 4; i++) m.fin([[-1.9 + i * 0.75, 0.7], [-3.0 + i * 0.75, 2.0 - i * 0.2], [-1.3 + i * 0.75, 0.7]], 0, 0.22, i % 2 ? 1 : 3);
-    m.fine(() => {
-      scales(m, -2.4, 0.1, 0.78, 0.55, 0.32, 4);
-      for (const z of [1, -1]) { sac(m, -1.5, 0.1, z * 1.35, 0.3); slit(m, -0.6, 0.62, z * 0.75, 1.1, 0.08); collar(m, -3.05, 0, z * 0.55, 0.36, 0); }
-    });
-  },
-  thorn(m) {
-    m.armor([[-4.4, 0.85, 0.8, 0.6], [-2.4, 2.1, 1.4, 0.95], [0, 1.2, 1.0, 0.7], [2.0, 1.75, 0.95, 0.7], [5.4, 0.03, 0.03, 0.03, -0.2]], 0);
-    for (const z of [1, -1]) {
-      // scythe wings swept forward
-      m.blade([[-1.0, z * 1.5], [1.0, z * 3.3], [5.2, z * 3.6], [1.6, z * 4.7], [-1.8, z * 4.3], [-3.9, z * 1.4]], -0.35, 0.5, 0);
-      m.blade([[1.6, z * 3.75], [5.0, z * 3.65], [1.7, z * 4.45]], -0.3, 0.26, 1);
-      for (let i = 0; i < 4; i++) {
-        const x = -3.0 + i * 1.3;
-        barb(m, x, 0.5, z * (1.4 - Math.abs(i - 1) * 0.1), -1.3, 1.5 - i * 0.15, z * 1.1, 0.34);
-      }
-      barb(m, 2.2, -0.2, z * 1.2, 2.6, -0.3, -z * 0.5, 0.32, 1);
-      m.gun(2.6, -0.45, z * 3.6, 2.2, 0.14);
-      slit(m, 1.4, 0.92, z * 0.55, 1.3, 0.16);
-      m.nozzle(-5.1, 0, z * 0.85, 0.6, 0.9);
-    }
-    m.turret(0.8, 1.05, 1.2, 0.9, 1);
-    m.turret(-1.4, 1.35, -1.2, 0.9, 1);
-    m.fin([[-0.6, 1.0], [-4.6, 3.2], [-3.0, 1.0]], 0, 0.28, 1);
-    m.greeble(41, -3.4, 1.0, -0.8, 0.8, 0.95, 14, 0.35);
-    m.fine(() => {
-      scales(m, -3.6, 0.6, 1.15, 0.7, 0.45, 5);
-      for (const z of [1, -1]) {
-        sac(m, -2.6, 0.2, z * 2.0, 0.42);
-        for (let i = 0; i < 4; i++) slit(m, -2.6 + i * 0.9, 0.34, z * (2.1 + i * 0.22), 0.55, 0.09);
-        collar(m, -5.1, 0, z * 0.85, 0.6, 0);
-      }
-    });
-  },
-  ossuary(m) {
-    m.armor([[-9.6, 1.8, 1.4, 1.1], [-6, 3.0, 2.1, 1.4], [-2, 1.6, 1.3, 0.95], [1, 2.6, 1.6, 1.15], [5, 1.1, 0.95, 0.75], [8, 0.6, 0.55, 0.45]], 0);
-    for (const z of [1, -1]) {
-      // great mandibles
-      m.blade([[1.0, z * 1.4], [6, z * 3.6], [13.6, z * 1.0], [8, z * 2.0], [4, z * 1.0]], -0.3, 1.5, 0);
-      for (let i = 0; i < 4; i++) barb(m, 5.0 + i * 1.8, -0.3, z * (2.1 - i * 0.2), 0.7, 0, -z * 1.2, 0.28, 1);
-      slit(m, 6.0, 0.55, z * 2.1, 3.6, 0.22);
-      // rib cage
-      for (let i = 0; i < 5; i++) {
-        const x = -7.4 + i * 2.2, w = 4.4 - Math.abs(i - 2) * 0.4;
-        m.spike([x, 0.8, z * 1.3], [x - 1.0, 2.6, z * w], 0.45, 0);
-        m.spike([x - 1.0, 2.6, z * w], [x + 1.2, -0.9, z * (w + 1.5)], 0.34, 3);
-      }
-      m.blade([[-3, z * 2.2], [1.0, z * 7.0], [3.0, z * 6.2], [-1.5, z * 8.2], [-6, z * 5.6], [-9, z * 2.2]], -0.9, 0.55, 0, -0.04);
-      m.blade([[1.2, z * 6.9], [2.9, z * 6.3], [-0.9, z * 7.9]], -0.85, 0.3, 1, -0.04);
-      m.gun(1.6, -0.7, z * 5.8, 4.2, 0.24);
-      m.nozzle(-10.6, 0, z * 1.5, 1.2, 1.6);
-    }
-    for (let i = 0; i < 5; i++) m.fin([[-7.0 + i * 2.3, 1.4], [-10.2 + i * 2.3, 4.8 - i * 0.45], [-5.4 + i * 2.3, 1.4]], 0, 0.36, i % 2 ? 1 : 3);
-    m.gun(9.4, 0.5, 0, 4.0, 0.26);
-    m.box(3.4, 1.32, 0, 2.4, 0.2, 0.42, 4);
-    m.turret(1.4, 1.9, 1.7, 1.1);
-    m.turret(-4.4, 2.1, -1.9, 1.1);
-    m.greeble(51, -8, -3, -1.4, 1.4, 1.5, 24, 0.55);
-    m.fine(() => {
-      scales(m, -7.6, 5.0, 1.5, 1.2, 0.75, 9);
-      for (const z of [1, -1]) {
-        for (let i = 0; i < 4; i++) sac(m, -7.0 + i * 2.4, 0.5, z * (2.7 - i * 0.2), 0.55);
-        for (let i = 0; i < 8; i++) slit(m, -6.8 + i * 1.25, -0.55, z * (5.6 - Math.abs(i - 4) * 0.3), 0.7, 0.16);
-        collar(m, -10.6, 0, z * 1.5, 1.2, 0);
-      }
-    });
-  },
-  throne(m) {
-    m.armor([[-22.5, 3.4, 3.2, 2.6], [-16, 7.2, 4.8, 3.4], [-8, 4.2, 3.4, 2.6], [0, 6.6, 4.0, 3.0], [8, 3.6, 2.6, 2.0], [14, 2.0, 1.6, 1.2]], 0);
-    for (const z of [1, -1]) {
-      // the jaws
-      m.blade([[2, z * 3.0], [12, z * 9.6], [28.5, z * 3.0], [18, z * 5.0], [9, z * 1.8]], -0.6, 3.2, 0);
-      for (let i = 0; i < 6; i++) barb(m, 9 + i * 2.8, -0.6, z * (4.4 - i * 0.12), 1.4, 0, -z * 2.6, 0.62, i % 2 ? 1 : 3);
-      slit(m, 13, 1.1, z * 5.6, 8, 0.5);
-      // hive ribs
-      for (let i = 0; i < 8; i++) {
-        const x = -18 + i * 3.3, w = 11.4 - Math.abs(i - 3) * 0.95;
-        m.spike([x, 1.5, z * 3.8], [x - 2.0, 6.0, z * w * 0.8], 1.05, 0);
-        m.spike([x - 2.0, 6.0, z * w * 0.8], [x + 0.4, -0.4, z * (w + 2.6)], 0.8, 3);
-        m.spike([x + 0.4, -0.4, z * (w + 2.6)], [x + 3.4, -3.4, z * (w - 1)], 0.45, 1);
-        if (i % 2) m.lathe([[0.2, -2.2], [1.25, -1.0], [0.2, 0.2]], 4, { x: x - 1, z: z * 6.0, n: 6 });
-      }
-      m.blade([[-6, z * 4.5], [6, z * 15.5], [-6, z * 17.5], [-16, z * 12], [-21, z * 4.5]], -2.4, 1.3, 0, -0.03);
-      m.blade([[-2, z * 10], [5.6, z * 15.3], [-4, z * 15]], -2.0, 0.5, 1, -0.03);
-      m.gun(-1, -2.4, z * 14.2, 9, 0.5);
-      m.nozzle(-25, 0, z * 3.4, 2.4, 3);
-      m.nozzle(-24, -2.2, z * 1.2, 1.3, 2.2);
-    }
-    // the crown
-    for (let i = 0; i < 7; i++) {
-      const a = (i / 6 - 0.5) * 2.4;
-      m.spike([-12, 3.6, 0], [-19 - Math.cos(a) * 2.5, 13.5 - Math.abs(a) * 3.8, Math.sin(a) * 10], 1.35, i % 2 ? 1 : 3);
-    }
-    m.lathe([[0.5, 4], [2.2, 6.2], [0.3, 9.4]], 4, { x: -12, n: 6 });
-    m.gun(21, 1.2, 0, 11, 0.6);
-    m.turret(6.6, 3.0, 3.0, 2.4, 1);
-    m.turret(-2.2, 3.8, -3.2, 2.4, 1);
-    m.turret(-12.1, 4.6, 4.2, 2.0, 1);
-    m.greeble(61, -15, 6, -3, 3, 3.2, 70, 1.1);
-    m.fine(() => {
-      scales(m, -18, 9, 3.3, 2.6, 1.5, 11);
-      for (const z of [1, -1]) {
-        for (let i = 0; i < 6; i++) sac(m, -15 + i * 4.0, 2.4 - i * 0.1, z * (5.2 - i * 0.28), 1.05);
-        for (let i = 0; i < 12; i++) slit(m, -16 + i * 2.4, -1.5, z * (9.6 - Math.abs(i - 5) * 0.42), 1.4, 0.34);
-        for (let i = 0; i < 9; i++) barb(m, 4 + i * 2.2, 0.9, z * (3.3 + i * 0.12), 1.0, 1.5, z * 0.5, 0.28);
-        collar(m, -25, 0, z * 3.4, 2.4, 0);
-        collar(m, -24, -2.2, z * 1.2, 1.3, 0);
-      }
-    });
-  },
-  cantor(m) {
-    m.armor([[-9.2, 1.6, 1.3, 1.0], [-4, 3.3, 2.0, 1.4], [2, 2.1, 1.6, 1.2], [7, 1.1, 0.9, 0.7], [13, 0.03, 0.03, 0.03, -0.3]], 0);
-    // a choir of hooked pipes
-    for (let i = 0; i < 6; i++) {
-      const x = -6 + i * 1.9, h = 8.6 - Math.abs(i - 2) * 1.6;
-      for (const z of [1, -1]) {
-        const zz = z * (1.1 + (i % 2) * 0.5);
-        m.spike([x, 1.2, zz], [x - 1.4, h, zz * 2.0], 0.55, i % 2 ? 0 : 3);
-        m.spike([x - 1.4, h, zz * 2.0], [x + 1.0, h + 1.2, zz * 1.6], 0.2, 1);
-        m.lathe([[0.1, h - 0.5], [0.34, h], [0.1, h + 0.5]], 4, { x: x - 1.4, z: zz * 2.0, n: 6 });
-      }
-    }
-    for (const z of [1, -1]) {
-      m.blade([[2, z * 2], [8.6, z * 6.4], [3, z * 5.8], [-1, z * 7.0], [-7, z * 2.2]], -0.5, 0.7, 0);
-      m.blade([[5, z * 4.9], [8.3, z * 6.3], [3.6, z * 5.6]], -0.4, 0.34, 1);
-      barb(m, -5, 1.0, z * 2.4, -5.6, 2.6, z * 3.4, 0.6);
-      m.turret(-2.4, 1.9, z * 2.4, 1.2, 1);
-      slit(m, 6.0, 1.0, z * 0.6, 2.4, 0.2);
-      m.nozzle(-10.4, 0, z * 1.4, 1.1, 1.5);
-    }
-    m.gun(9.6, 1.0, 0, 5.0, 0.26);
-    m.greeble(71, -7, 1, -2.2, 2.2, 1.5, 26, 0.55);
-    m.fine(() => {
-      scales(m, -6.5, 6.0, 1.45, 0.9, 0.55, 8);
-      for (const z of [1, -1]) {
-        for (let i = 0; i < 3; i++) sac(m, -5.0 + i * 3.2, 0.3, z * (3.0 - i * 0.45), 0.55);
-        collar(m, -10.4, 0, z * 1.4, 1.1, 0);
-      }
-    });
-  },
-  // ------------------------------------------------ Rustfang Corsairs: working hulls turned to war.
-  // Flat welded decks, open girders, barrel engines, guns on outriggers, and tall blade towers on the big ships.
-  jackal(m) {
-    m.armor([[-2.2, 0.5, 0.36, 0.34], [-0.4, 0.66, 0.46, 0.36], [1.6, 0.46, 0.3, 0.26], [3.3, 0.18, 0.1, 0.1]], 0);
-    m.armor([[0.1, 0.26, 0.1, 0.02, 0.44], [0.8, 0.3, 0.3, 0.02, 0.44], [1.9, 0.06, 0.03, 0.01, 0.26]], 5);
-    m.box(-0.7, 0.55, 0, 1.3, 0.22, 0.62, 3);
-    hazard(m, -0.7, 0.68, -0.3, 0.3, 4, 0.3);
-    for (const z of [1, -1]) {
-      m.blade([[0.7, z * 0.5], [-0.2, z * 2.1], [-1.4, z * 2.1], [-1.7, z * 0.5]], -0.08, 0.3, 0);
-      strut(m, [0.4, 0.15, z * 0.5], [-1.0, -0.05, z * 1.6], 0.07);
-      pod(m, -3.1, 0.02, z * 1.0, 0.44, 2.5);
-      // gun on the wingtip, shells in a box behind it
-      m.box(-0.3, -0.1, z * 2.15, 1.5, 0.36, 0.34, 3);
-      m.gun(2.7, -0.1, z * 2.15, 2.4, 0.11);
-      m.box(-1.0, -0.1, z * 2.4, 0.8, 0.42, 0.24, 1);
-      m.fin([[-1.5, 0.3], [-3.0, 1.45], [-2.6, 0.3]], z * 1.0, 0.1, 0, z * 0.25);
-    }
-    m.gun(3.9, -0.22, 0, 1.6, 0.08);
-    m.antenna(-1.7, 0.45, 0, 1.1);
-    m.greeble(801, -2.0, 0.2, -0.5, 0.5, 0.46, 9, 0.24);
-  },
-  cutlass(m) {
-    // a twin-boom bomb hauler with an open bay between the booms
-    m.armor([[-3.6, 1.5, 0.6, 0.55], [-1.6, 1.85, 0.75, 0.65], [0.6, 1.6, 0.6, 0.55]], 0);
-    for (const z of [1, -1]) {
-      m.armor([[0.2, 0.55, 0.45, 0.45], [2.8, 0.52, 0.42, 0.42], [4.3, 0.3, 0.2, 0.2], [5.0, 0.06, 0.05, 0.05]], 0, { cz: z * 1.25 });
-      m.box(2.0, 0.46, z * 1.25, 1.6, 0.16, 0.7, 3);
-      ports(m, 1.0, 3.0, 0.06, z * 1.8, 4, 0.12);
-      m.blade([[0.4, z * 1.6], [-1.2, z * 3.4], [-2.4, z * 3.4], [-2.6, z * 1.6]], 0, 0.34, 0);
-      rack(m, -1.7, 0.05, z * 3.5, 0.3, 2, 2);
-      m.gun(1.2, 0.3, z * 2.9, 2.2, 0.12);
-      pod(m, -5.3, 0.1, z * 1.0, 0.72, 2.6);
-      m.fin([[-2.6, 0.6], [-4.6, 2.5], [-3.9, 0.6]], z * 1.85, 0.16, 1, z * 0.2);
-    }
-    for (const x of [1.3, 3.0]) strut(m, [x, 0, -0.8], [x, 0, 0.8], 0.14);
-    strut(m, [1.3, 0, -0.8], [3.0, 0, 0.8], 0.09);
-    strut(m, [1.3, 0, 0.8], [3.0, 0, -0.8], 0.09);
-    for (let i = 0; i < 3; i++) for (const z of [0.42, -0.42]) tank(m, -0.9 + i * 1.15, 0.05 + i * 1.15, -0.62, z, 0.3, i % 2 ? 1 : 3);
-    m.armor([[-1.4, 0.55, 0.2, 0.02, 0.8], [-0.3, 0.6, 0.55, 0.02, 0.8], [0.9, 0.2, 0.1, 0.01, 0.55]], 5);
-    tank(m, -3.6, -1.6, 0.95, 0, 0.45, 3);
-    hazard(m, 0.95, 0.56, -0.9, 0.9, 8, 0.32);
-    m.antenna(-3.2, 1.3, 0.5, 1.2);
-    m.greeble(811, -3.4, -1.6, -1.4, 1.4, 0.7, 14, 0.36);
-  },
-  brawler(m) {
-    // flat spine, outriggers bristling with guns and rockets, two great barrels aft
-    m.armor([[-4.6, 1.7, 0.75, 0.8], [-1.0, 2.0, 0.85, 0.85], [2.8, 1.7, 0.7, 0.75], [4.6, 1.2, 0.5, 0.55]], 0);
-    m.armor([[4.4, 1.25, 0.45, 0.45], [6.8, 0.85, 0.3, 0.3], [7.8, 0.35, 0.12, 0.12]], 0);
-    m.box(5.9, 0.34, 0, 2.2, 0.2, 0.9, 3);
-    ports(m, 4.8, 7.0, 0.47, 0, 4, 0.16);
-    for (const z of [1, -1]) {
-      ports(m, -3.6, 3.6, 0.05, z * 1.98, 11, 0.17);
-      // fore and aft outriggers
-      for (const [x, reach] of [[2.2, 4.4], [-2.2, 4.9]]) {
-        m.blade([[x + 0.9, z * 1.6], [x + 0.1, z * reach], [x - 0.9, z * reach], [x - 1.3, z * 1.6]], -0.1, 0.42, 0);
-        strut(m, [x, -0.75, z * 1.6], [x - 0.3, -0.15, z * (reach - 0.4)], 0.13);
-      }
-      rack(m, 1.6, 0.15, z * 4.7, 0.42, 3, 2);
-      m.box(-2.6, -0.1, z * 5.1, 1.9, 0.6, 0.55, 3);
-      m.gun(1.3, -0.1, z * 5.1, 3.6, 0.17);
-      m.box(-3.3, -0.1, z * 5.55, 1.1, 0.7, 0.35, 1);
-      // lift thrusters
-      m.box(2.9, -0.5, z * 2.45, 1.5, 1.5, 1.0, 3);
-      m.box(2.9, 0.34, z * 2.45, 1.2, 0.2, 0.8, 0);
-      m.box(2.9, -1.32, z * 2.45, 0.9, 0.12, 0.62, 2);
-      pod(m, -7.6, 0.45, z * 1.75, 1.2, 4.4);
-      m.fin([[-3.4, 1.2], [-6.2, 3.4], [-5.0, 1.1]], z * 2.95, 0.2, 0, z * 0.2);
-    }
-    // cargo hatch and the fuel spine between the engines
-    m.box(0.8, 1.02, 0, 2.6, 0.45, 1.9, 3);
-    hazard(m, 2.2, 1.24, -0.95, 0.95, 7, 0.3);
-    hazard(m, -0.6, 1.24, -0.95, 0.95, 7, 0.3);
-    tank(m, -6.2, -1.4, 1.75, 0, 0.82, 3);
-    for (const z of [0.75, -0.75]) strut(m, [-1.0, 0.9, z], [-3.4, 2.5, 0], 0.1);
-    m.armor([[2.8, 0.7, 0.2, 0.02, 0.72], [3.6, 0.75, 0.62, 0.02, 0.7], [4.8, 0.2, 0.08, 0.01, 0.48]], 5);
-    for (const [x, z] of [[1.24, 1.86], [-1.86, -1.86]]) {
-      m.box(x, 1.7, z, 0.8, 1.6, 0.8, 3);
-      m.turret(x, 2.75, z, 1.2, 2);
-    }
-    m.antenna(-4.2, 2.5, 0.3, 1.6);
-    m.greeble(821, -4.2, 3.6, -1.6, 1.6, 0.82, 44, 0.46);
-  },
-  marauder(m) {
-    // two armoured booms lashed with girders, a gun down the middle, a blade mast aft
-    m.armor([[-12.5, 3.6, 1.7, 1.6], [-7.0, 4.4, 2.1, 1.9], [0.5, 3.8, 1.8, 1.7], [3.0, 3.0, 1.4, 1.4]], 0);
-    for (const z of [1, -1]) {
-      m.armor([[1.0, 1.35, 1.2, 1.15], [9.0, 1.45, 1.15, 1.1], [13.5, 1.05, 0.8, 0.8], [17.5, 0.2, 0.16, 0.16]], 0, { cz: z * 3.6 });
-      m.box(8.0, 1.25, z * 3.6, 6.4, 0.45, 1.7, 3);
-      m.box(8.6, 1.65, z * 3.6, 3.0, 0.45, 1.2, 0);
-      hazard(m, 12.6, 1.05, z * 2.8, z * 4.4, 5, 0.55);
-      ports(m, 2.0, 12.0, 0.1, z * 5.02, 14, 0.24);
-      // outer pontoons of welded blocks
-      m.armor([[-11.0, 0.5, 0.6, 0.6], [-9.0, 1.7, 1.2, 1.3], [0.5, 1.8, 1.15, 1.2], [5.5, 0.35, 0.3, 0.3]], 0, { cz: z * 6.8, cy: -0.4 });
-      m.box(-4.0, -0.4, z * 8.55, 9.0, 1.3, 0.35, 3);
-      ports(m, -8.0, 0.0, -0.4, z * 8.76, 9, 0.3);
-      for (const x of [-7.5, -1.0]) strut(m, [x, 0, z * 3.8], [x, -0.3, z * 6.2], 0.4);
-      ribs(m, -5.6, -0.6, 1.3, z * 6.8, 1.6, 2.2, 8);
-      pod(m, -16.4, 0.2, z * 3.0, 2.0, 6.4);
-      pod(m, -13.2, -0.4, z * 6.8, 1.05, 3.6);
-      m.blade([[-6.0, z * 8.0], [-10.5, z * 11.6], [-12.4, z * 11.0], [-11.2, z * 7.6]], -0.3, 0.55, 1);
-      m.gun(4.6, 0.6, z * 8.4, 6.4, 0.3);
-    }
-    for (const x of [5.0, 10.0]) {
-      strut(m, [x, 0.5, -2.4], [x, 0.5, 2.4], 0.34);
-      strut(m, [x - 1.6, -0.9, -2.4], [x + 1.6, 1.1, 2.4], 0.16);
-      strut(m, [x - 1.6, -0.9, 2.4], [x + 1.6, 1.1, -2.4], 0.16);
-    }
-    m.box(4.6, -0.2, 0, 4.0, 1.4, 1.8, 3);
-    m.gun(14.6, 0.6, 0, 9.0, 0.4);
-    // mast blade above, keel blade below
-    m.fin([[-4.5, 1.6], [-6.2, 8.8], [-8.6, 9.4], [-10.8, 1.6]], 0, 0.9, 0);
-    m.fin([[-5.5, -1.4], [-8.0, -6.8], [-9.6, -6.4], [-10.0, -1.4]], 0, 0.6, 3);
-    for (const z of [0.5, -0.5]) for (let i = 0; i < 5; i++) ports(m, -8.8 + i * 0.12, -6.4 - i * 0.1, 3.0 + i * 1.15, z, 3, 0.22);
-    m.box(-7.3, 6.0, 0, 3.6, 0.5, 2.6, 3);
-    ports(m, -8.8, -5.8, 6.0, 1.35, 5, 0.22);
-    ports(m, -8.8, -5.8, 6.0, -1.35, 5, 0.22);
-    m.antenna(-7.4, 9.4, 0, 3.0);
-    m.armor([[-2.6, 1.3, 0.3, 0.02, 1.9], [-0.8, 1.45, 1.1, 0.02, 1.85], [1.4, 0.4, 0.2, 0.02, 1.5]], 5);
-    for (const [x, z] of [[2.1, 3.0], [-6.1, -3.0]]) {
-      m.box(x, 2.3, z, 1.5, 1.6, 1.5, 3);
-      m.turret(x, 3.3, z, 1.5, 2);
-    }
-    m.greeble(831, -11, 2, -3.2, 3.2, 1.95, 80, 0.75);
-    m.greeble(832, -8, 0, 5.6, 7.8, 0.75, 18, 0.55);
-    m.greeble(833, -8, 0, -7.8, -5.6, 0.75, 18, 0.55);
-  },
-  leviathan(m) {
-    // a dreadnought: slab spine, open flight trench, forked prow, command blade and gun sponsons
-    m.armor([[-29, 6.2, 3.6, 3.4], [-20, 7.4, 4.6, 4.2], [-4, 6.2, 4.0, 3.6], [8, 5.6, 3.2, 3.0], [12, 4.6, 2.6, 2.6]], 0);
-    const r = makeRng(111);
-    for (const z of [1, -1]) {
-      // the two jaws of the prow
-      m.armor([[8, 2.0, 2.4, 2.4], [24, 1.8, 2.0, 2.0], [34, 1.2, 1.2, 1.3], [39, 0.15, 0.15, 0.15]], 0, { cz: z * 3.9 });
-      m.box(21, 2.3, z * 3.9, 18, 0.7, 2.4, 3);
-      ribs(m, 14, 28, 2.9, z * 3.9, 1.0, 1.9, 14);
-      ports(m, 10, 32, 0.4, z * 5.85, 26, 0.34);
-      ports(m, 10, 30, -0.8, z * 5.8, 20, 0.34);
-      hazard(m, 33.5, 1.45, z * 3.0, z * 4.8, 5, 1.0);
-      for (let i = 0; i < 4; i++) strut(m, [12 + i * 5.4, -1.0, z * 2.2], [14 + i * 5.4, 0.6, 0], 0.3);
-      // flank bays: stacked cargo and lit decks
-      m.box(-6, 0.2, z * 6.9, 26, 1.0, 1.6, 3);
-      for (let i = 0; i < 8; i++) {
-        const h = 1.8 + r() * 1.6;
-        m.box(-17 + i * 3.2, -1.0 - r() * 0.8, z * (7.6 + r() * 0.8), 2.8, h, 1.9 + r(), r() < 0.25 ? 1 : r() < 0.55 ? 3 : 0);
-      }
-      m.box(-5, 1.7, z * 7.0, 24, 0.5, 2.2, 0);
-      ports(m, -16, 6, 0.95, z * 7.55, 28, 0.36);
-      // swept sponson wings carrying paired long guns
-      m.blade([[-6, z * 7.4], [-17, z * 17.0], [-23, z * 17.0], [-24, z * 6.8]], 1.0, 1.5, 0);
-      m.blade([[-8, z * 9.4], [-16.6, z * 16.6], [-18.5, z * 16.6], [-12, z * 9.4]], 1.85, 0.4, 1);
-      truss(m, -23, -15, -0.2, z * 12.0, 0.7, 0.7, 4, 0.2);
-      m.armor([[-27, 1.2, 1.4, 1.4], [-24, 2.1, 2.0, 2.0], [-15, 1.8, 1.7, 1.7], [-11, 0.6, 0.6, 0.6]], 0, { cz: z * 18.2, cy: 1.0 });
-      ports(m, -23, -16, 1.2, z * 20.3, 9, 0.36);
-      for (const dy of [2.0, 0.0]) m.gun(2, dy, z * 18.2, 15, 0.46);
-      pod(m, -31, 1.0, z * 18.2, 1.5, 5);
-      pod(m, -36.5, 1.0, z * 3.6, 3.1, 9);
-      pod(m, -33, -2.4, z * 8.4, 1.8, 6.5);
-    }
-    m.box(16, -1.6, 0, 16, 1.2, 3.6, 3);
-    m.gun(36, 0.4, 0, 22, 0.85);
-    tank(m, 14, 24, -2.9, 0, 1.7, 3);
-    // command blade: a tall raked tower with lit decks, and a shorter keel
-    m.fin([[-8, 3.8], [-13, 19], [-17.5, 20], [-23, 3.8]], 0, 1.8, 0);
-    m.fin([[-16, 17], [-17.4, 24.5], [-19, 24.5], [-20, 17]], 0, 0.7, 3);
-    m.fin([[-11, -3.2], [-16, -14], [-19.5, -13], [-21, -3.2]], 0, 1.4, 0);
-    for (const z of [0.95, -0.95]) for (let i = 0; i < 9; i++) ports(m, -19.6 + i * 0.3, -11.2 - i * 0.5, 6.0 + i * 1.4, z, 6, 0.36);
-    for (const z of [0.75, -0.75]) for (let i = 0; i < 4; i++) ports(m, -18.5, -13.6 - i * 0.5, -5.2 - i * 2.0, z, 4, 0.36);
-    m.box(-15.2, 13.4, 0, 6.6, 0.9, 6.0, 3);
-    m.box(-15.2, 14.2, 0, 5.0, 0.8, 4.6, 0);
-    for (const z of [3.05, -3.05]) ports(m, -18.2, -12.2, 13.5, z, 9, 0.38);
-    for (const z of [2.0, -2.0]) m.antenna(-16.5, 14.4, z, 5.2);
-    m.antenna(-18.2, 24.4, 0, 3.4);
-    m.armor([[-7, 2.4, 0.4, 0.05, 4.1], [-4, 2.6, 1.9, 0.05, 4.0], [0, 0.8, 0.3, 0.05, 3.4]], 5);
-    hazard(m, 9.5, 3.15, -4.2, 4.2, 11, 1.0);
-    for (const [x, y, z] of [[9.24, 6.3, 6.16], [-3.08, 6.3, -6.16], [-16.94, 5.9, 7.7]]) {
-      m.box(x, y - 2.2, z, 3.0, 3.0, 3.0, 3);
-      m.turret(x, y, z, 2.6, 3);
-    }
-    m.greeble(841, -27, -12, -4.8, 4.8, 4.0, 60, 1.0);
-    m.greeble(844, -12, 6, -4.4, 4.4, 3.2, 50, 0.9);
-    m.greeble(842, -16, 4, 6.2, 8.0, 2.0, 30, 0.8);
-    m.greeble(843, -16, 4, -8.0, -6.2, 2.0, 30, 0.8);
-  },
-  magpie(m) {
-    // a salvage tug: deck of containers, crane girders, two great claws
-    m.armor([[-12.5, 3.6, 1.6, 1.5], [-6, 4.8, 2.0, 1.8], [2.5, 4.2, 1.7, 1.6], [5.5, 2.6, 1.1, 1.1]], 0);
-    const r = makeRng(121);
-    for (let i = 0; i < 4; i++) for (const z of [-2.9, 2.9]) {
-      const h = 1.4 + r() * 1.3;
-      m.box(-10 + i * 3.1, 1.8 + h / 2, z, 2.8, h, 2.4, r() < 0.3 ? 1 : r() < 0.6 ? 3 : 0);
-    }
-    for (const z of [1, -1]) {
-      ports(m, -10, 3, 0.1, z * 4.85, 16, 0.3);
-      truss(m, 3.0, 13.0, -0.3, z * 5.4, 0.8, 0.8, 6, 0.24);
-      m.box(3.0, -0.3, z * 4.8, 2.4, 2.2, 2.2, 3);
-      // the claw
-      m.box(13.4, -0.3, z * 5.4, 2.0, 2.2, 2.2, 0);
-      m.blade([[13.0, z * 6.6], [17.4, z * 6.6], [20.8, z * 1.8], [17.0, z * 4.6], [13.8, z * 4.4]], -0.3, 1.5, 1);
-      for (let i = 0; i < 3; i++) barb(m, 15.6 + i * 1.6, -0.3, z * (4.8 - i * 0.9), 0.6, 0, -z * 1.7, 0.42);
-      strut(m, [3.5, 1.0, z * 4.4], [12.6, 0.8, z * 5.4], 0.26);
-      // outriggers with fuel and engines
-      m.blade([[-2.0, z * 4.0], [-6.0, z * 9.0], [-9.5, z * 9.0], [-9.0, z * 4.0]], -0.2, 0.9, 0);
-      tank(m, -10.5, -3.0, 0.9, z * 8.0, 1.2, 3);
-      pod(m, -15.6, -0.2, z * 9.0, 1.7, 7.2);
-      pod(m, -17.0, 0.1, z * 2.6, 2.0, 5.2);
-      m.fin([[-7.0, 1.8], [-13.0, 6.6], [-11.4, 1.6]], z * 4.2, 0.4, 1, z * 0.25);
-      strut(m, [-9.5, 2.0, z * 1.4], [-4.0, 8.0, 0], 0.3);
-    }
-    // the crane
-    strut(m, [-4.0, 8.0, 0], [8.5, 6.6, 0], 0.42);
-    strut(m, [-4.0, 1.8, 0], [-4.0, 8.0, 0], 0.55);
-    strut(m, [-4.0, 8.0, 0], [2.0, 2.0, 0], 0.22);
-    strut(m, [8.5, 6.6, 0], [8.5, 3.0, 0], 0.1);
-    m.box(8.5, 2.7, 0, 1.2, 0.6, 1.2, 1);
-    m.lathe([[0.3, -3.6], [1.9, -2.6], [0.3, -1.6]], 4, { x: 2, n: 8 });
-    m.armor([[1.8, 1.5, 0.3, 0.05, 1.7], [3.4, 1.6, 1.4, 0.05, 1.65], [5.2, 0.5, 0.2, 0.02, 1.1]], 5);
-    hazard(m, 0.6, 1.95, -3.0, 3.0, 9, 0.8);
-    m.gun(13.6, 1.0, 0, 8.0, 0.36);
-    for (const z of [4.2, -4.2]) {
-      m.box(-3.36, 3.3, z, 1.6, 2.4, 1.6, 3);
-      m.turret(-3.36, 4.8, z, 1.5, 1);
-    }
-    m.antenna(-11.0, 1.8, 0, 3.2);
-    m.greeble(851, -11.5, 2, -1.6, 1.6, 1.9, 40, 0.7);
-  },
-  // ------------------------------------------------ sub-faction specialists
-  mender(m) {
-    // a drone carrier: two armoured hive decks on a blade spine
-    m.armor([[-9.4, 1.3, 1.0, 0.8], [-4, 1.9, 1.35, 1.0], [4, 1.5, 1.1, 0.85], [9, 0.6, 0.45, 0.4], [11.4, 0.03, 0.03, 0.03]], 0);
-    for (const z of [1, -1]) {
-      m.armor([[-7.6, 1.1, 1.0, 0.9], [-2, 1.6, 1.35, 1.1], [3, 1.2, 1.0, 0.85], [7.6, 0.03, 0.03, 0.03]], 0, { cz: z * 5 });
-      for (const x of [-5, -1.5, 2]) {
-        m.box(x, 0, z * 2.7, 0.8, 0.4, 3.0, 3);
-        m.box(x, -0.1, z * 6.5, 1.6, 0.5, 0.2, 4);
-        m.lathe([[0.1, 1.15], [0.55, 1.45], [0.1, 1.75]], 4, { x, z: z * 5, n: 6 });
-      }
-      m.blade([[1, z * 5.8], [-3, z * 9.0], [-8.6, z * 8.4], [-6, z * 5.8]], -0.2, 0.5, 1);
-      m.fin([[-4.6, 1.0], [-10.4, 4.2], [-8.4, 1.0]], z * 5, 0.28, 0, z * 0.3);
-      m.turret(-2.1, 1.9, z * 3.1, 1.1, 1);
-      m.nozzle(-9.0, 0, z * 5, 0.8, 1.4);
-    }
-    m.gun(8.6, 0.4, 0, 3.6, 0.2);
-    m.lathe([[1.6, 1.0], [1.2, 2.2], [0.2, 3.0]], 5, { x: -2, n: 8 });
-    m.nozzle(-10.8, 0, 0, 0.9, 1.4);
-    m.greeble(141, -7, 5, -1.2, 1.2, 1.1, 34, 0.45);
-    m.fine(() => {
-      m.greeble(981, -3.0, 2.0, -0.9, 0.9, 0.9, 14, 0.34);
-    });
-  },
-  lancer(m) {
-    // one very long gun with a ship built around it
-    for (const z of [1, -1]) {
-      m.armor([[-2, 0.34, 0.5, 0.42], [8, 0.28, 0.4, 0.34], [15.4, 0.02, 0.02, 0.02]], 0, { cz: z * 0.62 });
-      for (let i = 0; i < 4; i++) barb(m, 1.6 + i * 3.0, 0, z * (0.92 - i * 0.08), -1.4, 0.4, z * 1.5, 0.28, i % 2 ? 1 : 3);
-    }
-    for (let i = 0; i < 6; i++) m.box(0.5 + i * 2.1, 0, 0, 0.35, 1.45, 1.8, i % 2 ? 3 : 1);
-    for (let i = 0; i < 5; i++) m.box(1.5 + i * 2.1, 0, 0, 0.5, 0.18, 0.55, 4);
-    m.armor([[-9.4, 1.2, 0.95, 0.8], [-5, 2.3, 1.45, 1.1], [-1, 1.6, 1.2, 0.95], [1.4, 0.9, 0.8, 0.65]], 0);
-    m.armor([[-6, 0.8, 0.3, 0.02, 1.4], [-3.8, 0.9, 0.65, 0.02, 1.4], [-1.4, 0.15, 0.08, 0.02, 1.15]], 5);
-    m.blades([[-2.6, 1.4], [-4.4, 4.0], [-2.6, 6.6], [-7.0, 7.2], [-8.8, 5.6], [-7.6, 1.4]], 0, 0.5, 0, 0.05);
-    m.blades([[-3.0, 6.55], [-2.8, 6.6], [-6.6, 7.0]], 0.15, 0.2, 1, 0.05);
-    for (const z of [1, -1]) {
-      m.fin([[-5.6, 1.0], [-11.4, 4.4], [-9.2, 1.0]], z * 1.3, 0.28, 0, z * 0.35);
-      m.nozzle(-10.4, 0, z * 1.3, 0.85, 1.4);
-    }
-    m.gun(15.6, 0, 0, 4.0, 0.3);
-    m.greeble(151, -8, -1, -1.3, 1.3, 1.2, 22, 0.4);
-    m.fine(() => {
-      m.greeble(982, -3.0, 1.0, -0.7, 0.7, 0.8, 10, 0.3);
-    });
-  },
-  rotwing(m) {
-    // a bloated spore carrier on torn wings
-    m.armor([[-3.9, 0.55, 0.5, 0.4], [-2.2, 1.9, 1.4, 1.0], [0, 2.1, 1.5, 1.05], [1.6, 0.9, 0.75, 0.6], [4.2, 0.03, 0.03, 0.03, -0.2]], 0);
-    for (const [x, y, z, r] of [[-1.6, 1.2, 0.85, 0.75], [-0.2, 1.4, -0.75, 0.9], [-2.4, 1.0, -0.95, 0.6], [0.6, 1.05, 0.55, 0.5]]) {
-      m.lathe([[r * 0.5, y - r * 0.6], [r, y], [r * 0.3, y + r * 0.8]], 4, { x, z, n: 6 });
-    }
-    for (const z of [1, -1]) {
-      m.blade([[0.8, z * 1.3], [3.0, z * 4.9], [0.2, z * 3.7], [-0.6, z * 5.6], [-1.6, z * 3.6], [-3.4, z * 4.4], [-2.8, z * 1.1]], 0.1, 0.28, 0, -0.16);
-      m.blade([[0.9, z * 2.2], [2.9, z * 4.8], [0.6, z * 3.4]], 0.14, 0.14, 1, -0.16);
-      barb(m, 0.9, -0.3, z * 1.5, 3.8, -0.6, z * 0.4, 0.28, 3);
-      barb(m, -1.8, 0.6, z * 1.4, -3.4, 1.8, z * 1.5, 0.3);
-      slit(m, 1.7, 0.66, z * 0.45, 1.0, 0.18);
-      m.nozzle(-4.5, 0, z * 0.8, 0.6, 1.0);
-    }
-    m.gun(3.4, 0.4, 0, 2.4, 0.14);
-    m.greeble(161, -2.6, 1.2, -1.2, 1.2, 1.25, 18, 0.35);
-    m.fine(() => {
-      for (const z of [1, -1]) sac(m, -1.6, 0.4, z * 1.1, 0.45);
-    });
-  },
-  eraser(m) {
-    // a black wedge holding a ring emitter between two sickles
-    m.blade([[1.4, 0], [-0.4, 1.7], [-4.2, 4.3], [-2.8, 1.2], [-3.8, 0], [-2.8, -1.2], [-4.2, -4.3], [-0.4, -1.7]], 0, 1.1, 0);
-    m.armor([[-3.0, 0.8, 0.55, 0.4], [-0.8, 1.0, 0.7, 0.5], [1.4, 0.35, 0.3, 0.2]], 0);
-    for (const z of [1, -1]) {
-      m.blade([[0, z * 1.0], [2.6, z * 2.5], [5.8, z * 0.9], [3.2, z * 1.6], [1.2, z * 0.9]], 0, 0.6, 3);
-      barb(m, -2.6, 0.3, z * 2.6, -2.5, 1.1, z * 0.7, 0.2, 1);
-      slit(m, -1.6, 0.42, z * 1.5, 2.0, 0.12);
-      m.turret(-0.84, 0.8, z * 1.26, 0.55, 1);
-      m.nozzle(-4.0, 0, z * 0.6, 0.45, 0.8);
-    }
-    m.torus(2.9, 0, 0, 1.1, 0.14, 4, 24, 'x');
-    m.torus(2.4, 0, 0, 1.2, 0.2, 3, 24, 'x');
-    m.fin([[-1.2, 0.5], [-4.6, 2.2], [-3.0, 0.4]], 0, 0.18, 1);
-    m.greeble(171, -2.4, 0, -0.8, 0.8, 0.6, 12, 0.28);
-    m.fine(() => {
-      m.greeble(983, -2.6, 1.0, -0.5, 0.5, 0.7, 10, 0.26);
-    });
-  },
-  ripper(m) {
-    // all ram: saw jaws on girders, bolted to two huge engines
-    m.armor([[-5.0, 1.6, 1.0, 1.0], [-0.8, 2.2, 1.4, 1.2], [2.6, 2.2, 1.1, 1.0]], 0);
-    m.blade([[2.0, -4.2], [4.6, -3.8], [7.0, -1.3], [5.0, 0], [7.0, 1.3], [4.6, 3.8], [2.0, 4.2], [3.2, 0]], -0.2, 1.8, 3);
-    for (const z of [-3.4, -2.2, -1.1, 1.1, 2.2, 3.4]) barb(m, 5.8 - Math.abs(z) * 0.35, -0.2, z, 2.8 - Math.abs(z) * 0.3, -0.1, z * 0.1, 0.44, 1);
-    for (const z of [1, -1]) {
-      truss(m, -0.6, 3.6, -0.2, z * 3.1, 0.45, 0.45, 3, 0.13);
-      m.box(-2.6, 0, z * 3.2, 4.0, 2.2, 2.2, 0);
-      ports(m, -4.2, -1.0, 0.2, z * 4.36, 5, 0.24);
-      pod(m, -8.4, 0, z * 3.2, 1.45, 4.6);
-      m.blade([[-0.6, z * 4.2], [-3.2, z * 6.6], [-4.8, z * 6.2], [-4.6, z * 4.2]], 0.2, 0.45, 0);
-      m.fin([[-2.6, 1.0], [-7.0, 4.4], [-5.4, 1.0]], z * 3.2, 0.28, 1, z * 0.3);
-    }
-    hazard(m, 1.9, 1.25, -1.9, 1.9, 9, 0.6);
-    tank(m, -5.6, -1.6, 1.75, 0, 0.85, 3);
-    m.armor([[-1.4, 0.8, 0.3, 0.02, 1.4], [0.2, 0.85, 0.75, 0.02, 1.4], [2.0, 0.2, 0.1, 0.01, 1.0]], 5);
-    for (const z of [1.92, -1.92]) m.turret(-1.28, 1.9, z, 0.9, 2);
-    m.gun(4.9, 0.4, 0, 3.6, 0.24);
-    m.antenna(-4.4, 2.5, 0, 1.6);
-    m.greeble(861, -4.6, 1, -1.8, 1.8, 1.25, 30, 0.45);
-  },
-  wraith(m) {
-    // a stripped-down blade runner: a knife hull with a mast and keel
-    m.armor([[-2.6, 0.34, 0.3, 0.26], [-0.8, 0.66, 0.44, 0.3], [1.4, 0.34, 0.26, 0.2], [5.0, 0.02, 0.02, 0.02, -0.1]], 0);
-    for (const z of [1, -1]) {
-      m.blade([[1.0, z * 0.45], [-1.6, z * 2.7], [-2.9, z * 2.7], [-2.3, z * 0.45]], -0.05, 0.26, 0);
-      m.blade([[-0.6, z * 1.5], [-1.6, z * 2.55], [-2.1, z * 2.55], [-1.8, z * 1.5]], 0.1, 0.1, 1);
-      m.gun(1.3, -0.05, z * 2.75, 2.8, 0.09);
-      pod(m, -3.6, 0, z * 0.7, 0.34, 2.0);
-      slit(m, -0.6, 0.36, z * 0.36, 1.6, 0.07);
-    }
-    m.fin([[-0.4, 0.3], [-2.0, 2.3], [-2.7, 2.2], [-2.3, 0.3]], 0, 0.16, 0);
-    m.fin([[-0.8, -0.2], [-2.1, -1.7], [-2.6, -1.6], [-2.3, -0.2]], 0, 0.12, 3);
-    m.box(0.5, 0.42, 0, 1.2, 0.12, 0.26, 5);
-    for (let i = 0; i < 3; i++) ports(m, -2.2, -1.5, 0.75 + i * 0.4, 0.1, 2, 0.1);
-    m.gun(2.52, -0.2, 0, 2.0, 0.08);
-  },
-};
+// filled by the fleets
+const MODELS = {};
 
 // pieces the ship builder bolts together, drawn about 2 units in radius: nose near x 2.6, tail near -2
 const PARTS = {
@@ -1407,16 +628,12 @@ const KITS = {
 };
 
 // run a model function and return { data, engines }
-// The hulls drawn by hand, each in its own units. All are brought to one scale: a hull reaches just past
-// its ship's radius, as the fleet hulls do.
-const BY_HAND = new Set(Object.values(MODELS)), REACH = 1.08;
 function buildModel(fn, detail, radius = 4) {
   const m = builder(detail, radius * 0.16);
   fn(m);
   const data = m.done();
   let extent = 0;
-  if (BY_HAND.has(fn)) for (let i=0;i<data.length;i+=7) extent = Math.max(extent, Math.hypot(data[i], data[i+2]) / REACH);
-  else if (fn.draftHull) for (let i=0;i<data.length;i+=7)
+  if (fn.draftHull) for (let i=0;i<data.length;i+=7)
     extent = Math.max(extent, Math.abs(data[i]), Math.abs(data[i+2]));
   const k = extent ? radius / extent : 1;
   if (k !== 1) {
@@ -4685,7 +3902,7 @@ return {
 ;
 // Every building, made with the same kit as the ships. +y is up and a building's footprint has a radius of
 // 52, whatever its size in the game. Guns are separate shapes that point along +x.
-// Three navies share the first set, dressed differently; two alien fleets share the second.
+// The navy builds the first set, the aliens the second.
 function stationFleet({ add, sub, cross, unit, mix, mix3, clamp01, smooth, curve, rect, inset, ccw }, { hide, star, comb, jaws, eyes, fan, lattice, HORN, SPUR, SCYTHE, FIRE, TIDE }) {
 const TAU = Math.PI * 2;
 const ngon = (n, r, turn = 0.5, sx = 1, sz = 1) => Array.from({ length: n }, (_, i) => { const a = (i + turn) / n * TAU; return [Math.cos(a) * r * sx, Math.sin(a) * r * sz]; });
@@ -4693,8 +3910,8 @@ const ngon = (n, r, turn = 0.5, sx = 1, sz = 1) => Array.from({ length: n }, (_,
 const spin = (k, n, fn, turn = 0) => { for (let i = 0; i < n; i++) { const a = (i + turn) / n * TAU, c = Math.cos(a), s = Math.sin(a); k.at([0, 0, 0], [c, 0, s], [0, 1, 0], [-s, 0, c], () => fn(i)); } };
 
 // ================================================================ the navies
-// S: n sides of a platform, trim lamp material, second plate material, scrap for a fleet that welds its own
-const NAVY = { human: { n: 8, glow: 5, second: 1 }, concord: { n: 14, glow: 5, second: 1, clean: true }, corsairs: { n: 6, glow: 17, second: 1, scrap: true } };
+// S: n sides of a platform, trim lamp material, second plate material
+const NAVY = { human: { n: 8, glow: 5, second: 1 } };
 const navy = (S) => {
   const platform = (k, r, y0, y1, o = {}) => { k.hull(ngon(o.n || S.n, r, o.turn ?? 0.5, o.sx, o.sz), y0, y1, { mat: 0, bevel: [Math.min(2.2, r * 0.06), Math.min(1.6, (y1 - y0) * 0.2)], s: Math.max(3.4, r * 0.16), side: { win: 0.6 }, ...o }); };
   const tier = (k, r, y0, y1, o = {}) => k.deck(ngon(o.n || S.n, r, o.turn ?? 0.5, o.sx, o.sz), y0, y1, { side: { win: 0.7 }, ...o });
@@ -4712,11 +3929,6 @@ const navy = (S) => {
   const crates = (k, x, z, y, nx, nz, s = 3.4) => { for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const h = 1 + Math.floor(k.rnd() * 3); for (let q = 0; q < h; q++) k.box(x + i * s * 1.9, y + s * 0.45 + q * s * 0.86, z + j * s * 0.95, s * 1.75, s * 0.8, s * 0.82, k.pick([0, 1, 6, 2, 1]), 0.12); } };
   const pad = (k, x, y, z, r) => { k.turn([x, y - 1.6, z], [0, 1, 0], [[0, 0], [0, r], [1.4, r * 1.04, 0, 0.6], [1.6, r * 0.96, 9], [1.62, 0, 9]], 0, 24); k.ring([x, y + 0.1, z], [0, 1, 0], r * 0.72, 0.18, 7, 36, 4); k.beam([x - r * 0.3, y + 0.1, z - r * 0.34], [x - r * 0.3, y + 0.1, z + r * 0.34], 0.6, 0.14, 7); k.beam([x + r * 0.3, y + 0.1, z - r * 0.34], [x + r * 0.3, y + 0.1, z + r * 0.34], 0.6, 0.14, 7); k.beam([x - r * 0.3, y + 0.1, z], [x + r * 0.3, y + 0.1, z], 0.6, 0.14, 7); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; k.lamp(x + Math.cos(a) * r * 0.92, y + 0.3, z + Math.sin(a) * r * 0.92, 0.6, 0.5, 0.6, i % 2 ? 4 : S.glow); } };
   const dish = (k, x, y, z, r, dir) => { const d = unit(dir); k.beam([x, y - r * 0.9, z], [x, y, z], r * 0.22, r * 0.22, 2); k.turn([x, y, z], d, [[-r * 0.25, 0], [-r * 0.25, r * 0.3], [0, r * 0.34, 2], [r * 0.18, r * 0.72, 0], [r * 0.5, r, 0], [r * 0.52, r * 0.97, 3, 1], [r * 0.2, r * 0.66, 7], [r * 0.08, 0, 7]], 0, 28); const tip = add([x, y, z], d, r * 0.95); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU, b = unit(cross(d, [0.3, 1, 0.2])), c = cross(d, b), e = add(add(add([x, y, z], d, r * 0.46), b, Math.cos(a) * r * 0.9), c, Math.sin(a) * r * 0.9); k.rod(e, tip, r * 0.03, 3, r * 0.03, 5); } k.ball(...tip, r * 0.09, S.glow, 1, 10); };
-  // welded junk, or running lights, by who built it
-  const dress = (k, r, y) => {
-    if (S.scrap) { crates(k, -r * 0.6, r * 0.42, y, 2, 3, 2.8); crane(k, r * 0.5, y, -r * 0.5, 13, 15, 2.5); spin(k, 5, (i) => { k.plate(rect(r * 0.76, r * 0.98, -4, 3, 0.8), y - 6, y + (i % 2 ? 2.4 : 0.6), 0.4, i % 2 ? 19 : 8); k.rod([r * 0.8, y, 5], [r * 0.8, y + 7 + i, 5], 0.4, 8, 0.3, 6); }, 0.2); }
-    if (S.clean) { k.ring([0, y - 2.4, 0], [0, 1, 0], r * 1.02, 0.9, 5, 72, 6); spin(k, 7, () => { k.plate([[r * 0.7, -1.4], [r * 1.0, -0.4], [r * 1.0, 0.4], [r * 0.7, 1.4]], y, y + 6, 0.3, 7); k.lamp(r * 0.9, y + 6.3, 0, 2, 0.4, 0.5, 5); }, 0.25); }
-  };
   return {
     // four piers round an armoured city; the habitat ring turns above
     nexus(k) {
@@ -4729,7 +3941,7 @@ const navy = (S) => {
       spin(k, 4, () => { k.deck([[16, -9], [27, -6], [29, 0], [27, 6], [16, 9]], 3.6, 9, { mat: 0, side: { win: 0.8 } }); tank(k, 24, 4, 11, 3, 8); k.turn([20, 9, 0], [0, 1, 0], [[0, 4], [2, 4, 3, 1], [2, 3.2], [5, 3, 0], [6.4, 0]], 2, 14); }, 0.5);
       tier(k, 17, 3.6, 13, { mat: 1 }); tier(k, 13, 12.6, 21, { mat: 0 }); tier(k, 9.6, 20.6, 30, { mat: 0, side: { win: 0.9 } }); tier(k, 11.4, 29.6, 32.6, { mat: 1 });
       k.turn([0, 32, 0], [0, 1, 0], [[0, 6], [3, 6.4], [3, 5], [9, 4.4, 2], [9, 6, 0], [11, 6, 0, 1], [13, 2], [13, 0]], 0, 16); for (let i = 0; i < 22; i++) { const a = i / 22 * TAU; k.lamp(Math.cos(a) * 6.2, 42.2, Math.sin(a) * 6.2, 0.7, 0.8, 0.7, S.glow); }
-      k.mast(0, 45, 0, 15); k.mast(3, 44, 2, 9); k.mast(-3, 44, -2, 10); dish(k, 0, 24, 14, 4.6, [0.2, 0.5, 1]); dish(k, -13, 25, -3, 3.6, [-1, 0.5, -0.2]); dress(k, 30, 4);
+      k.mast(0, 45, 0, 15); k.mast(3, 44, 2, 9); k.mast(-3, 44, -2, 10); dish(k, 0, 24, 14, 4.6, [0.2, 0.5, 1]); dish(k, -13, 25, -3, 3.6, [-1, 0.5, -0.2]);
     },
     nexusring(k) {
       const R = 25, N = 16;
@@ -4742,7 +3954,7 @@ const navy = (S) => {
       k.at([0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1], () => { for (const [x, z] of [[-7, -7], [7, -7], [7, 7], [-7, 7]]) k.beam([x, 13, z], [x * 0.25, 48, z * 0.25], 1.4, 1.4, 6); for (let i = 0; i < 6; i++) { const q = i / 6, w = mix(7, 1.75, q), v = mix(7, 1.75, (i + 1) / 6), y = mix(13, 48, q), t = mix(13, 48, (i + 1) / 6); for (const [a, b] of [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]]) { k.beam([a[0] * w, y, a[1] * w], [b[0] * w, y, b[1] * w], 0.7, 0.7, 2); k.beam([a[0] * w, y, a[1] * w], [b[0] * v, t, b[1] * v], 0.5, 0.5, 3); } } k.box(0, 49, 0, 6, 3, 6, 0, 0.5); k.lamp(0, 51, 0, 1.4, 1, 1.4, 17); });
       // the string and the bit
       k.turn([0, 46, 0], [0, -1, 0], [[0, 1.2], [50, 1.2], [50, 5], [54, 6.4, 3, 1], [56, 6.4], [58, 5.2, 8]], 3, 14); for (let i = 0; i < 5; i++) k.turn([0, -10 - i * 5, 0], [0, -1, 0], [[0, 7.6 - i * 1.3], [1.4, 8.4 - i * 1.3, 3, 1], [4.6, 6.4 - i * 1.3, 2]], 2, 10); k.ring([0, -8, 0], [0, 1, 0], 9, 0.8, 17, 30, 6);
-      spin(k, 3, () => { k.beam([20, 5, 0], [41, 10, 0], 6, 4, 0); k.beam([41, 11, 0], [48, -20, 0], 4.6, 5, 1); k.box(41, 10, 0, 7, 7, 8, 2, 0.8); k.both(() => k.beam([48, -19, 2], [43, -32, 5], 2.2, 2.2, 3)); k.turn([24, 9, 0], [0, 1, 0], [[0, 5], [9, 6, 0], [10, 6, 3, 1], [10, 5], [4, 3, 17]], 0, 14); k.beam([14, 14, 0], [24, 20, 0], 2.4, 1, 6); k.lamp(41, 14, 3, 1.4, 0.6, 1, 4); }); tank(k, 9, 14, -10, 3, 8, 8); dress(k, 24, 10);
+      spin(k, 3, () => { k.beam([20, 5, 0], [41, 10, 0], 6, 4, 0); k.beam([41, 11, 0], [48, -20, 0], 4.6, 5, 1); k.box(41, 10, 0, 7, 7, 8, 2, 0.8); k.both(() => k.beam([48, -19, 2], [43, -32, 5], 2.2, 2.2, 3)); k.turn([24, 9, 0], [0, 1, 0], [[0, 5], [9, 6, 0], [10, 6, 3, 1], [10, 5], [4, 3, 17]], 0, 14); k.beam([14, 14, 0], [24, 20, 0], 2.4, 1, 6); k.lamp(41, 14, 3, 1.4, 0.6, 1, 4); }); tank(k, 9, 14, -10, 3, 8, 8);
     },
     // a flared intake over pressure tanks
     siphon(k) {
@@ -4750,7 +3962,7 @@ const navy = (S) => {
       spin(k, 6, (i) => { k.ball(27, 6, 0, 8, i % 2 ? 0 : 1, 1, 22); k.ring([27, 6, 0], [0, 1, 0], 8.2, 0.7, 3, 26, 5); k.beam([18, 3, 0], [27, -2, 0], 3, 3, 2); k.tube([[27, 14, 0], [24, 20, 0], [14, 21, 0], [8, 17, 0]], 1.2, 3, 16, 8); k.lamp(35.2, 6, 0, 0.6, 1, 3, S.glow); });
       tier(k, 12, 4.6, 16, { mat: 1 }); k.turn([0, 16, 0], [0, 1, 0], [[0, 8], [6, 7, 0], [6, 8.4], [8, 8.4, 3, 1], [8, 6.6], [14, 9, 2], [15, 8, 5]], 0, 20);
       spin(k, 8, () => { k.at([8, 26, 0], [0.62, 0.78, 0], [-0.78, 0.62, 0], [0, 0, 1], () => { k.plate([[0, -3], [14, -6.6], [27, -4], [30, 0], [27, 4], [14, 6.6], [0, 3]], -0.6, 0.6, 0.4, 0); k.plate([[3, -1], [25, -1.6], [25, 1.6], [3, 1]], 0.4, 1, 0.2, 5); k.beam([0, -1.4, 0], [26, -1, 0], 1.2, 1.2, 3); }); });
-      k.ball(0, 32, 0, 4.4, 5, 1, 24); k.ring([0, 32, 0], [0, 1, 0], 7.4, 0.5, 3, 40, 6); dress(k, 23, 5);
+      k.ball(0, 32, 0, 4.4, 5, 1, 24); k.ring([0, 32, 0], [0, 1, 0], 7.4, 0.5, 3, 40, 6);
     },
     // two assembly halls either side of a covered slip
     shipyard(k) {
@@ -4759,34 +3971,34 @@ const navy = (S) => {
       k.hull(rect(-50, -36, -18, 18, 2), -8, 9, { mat: 0 }); k.tower(-43, 9, 0, 1.4); k.hull(rect(-37, 40, -14, 14, 2), -10, -5, { mat: 2, g: 1, s: 7 });
       // portal gantries, and a gunship half plated on the slip
       for (const x of [-22, 2, 26]) { k.both(() => { k.beam([x, 5, 18], [x, 21, 16], 3.4, 3, 6); k.beam([x - 5, 5, 18], [x, 20, 16], 1.2, 1.2, 2); k.beam([x + 5, 5, 18], [x, 20, 16], 1.2, 1.2, 2); }); k.truss([x, 21, -17], [x, 21, 17], 3, 3, 6, 0.4); k.box(x, 18.6, x > 0 ? -4 : 5, 4, 2.6, 4, 2); k.rod([x, 18, x > 0 ? -4 : 5], [x, 5, x > 0 ? -4 : 5], 0.2, 3); }
-      k.plate([[-26, -5], [-26, 5], [-6, 7], [10, 5], [26, 0], [10, -5], [-6, -7]], -2, 0, 0.4, 2); for (let i = 0; i < 9; i++) k.ring([-23 + i * 5, -0.4, 0], [1, 0, 0], 5.6 - Math.max(0, i - 4) * 0.9, 0.4, 3, 18, 5); k.deck([[-26, -4], [-26, 4], [-8, 5.4], [-8, -5.4]], 1, 4.4, { mat: 1 }); for (const x of [-10, 6, 17]) k.lamp(x, 4.6, 2, 1.4, 1, 1.4, 17); dress(k, 32, 6);
+      k.plate([[-26, -5], [-26, 5], [-6, 7], [10, 5], [26, 0], [10, -5], [-6, -7]], -2, 0, 0.4, 2); for (let i = 0; i < 9; i++) k.ring([-23 + i * 5, -0.4, 0], [1, 0, 0], 5.6 - Math.max(0, i - 4) * 0.9, 0.4, 3, 18, 5); k.deck([[-26, -4], [-26, 4], [-8, 5.4], [-8, -5.4]], 1, 4.4, { mat: 1 }); for (const x of [-10, 6, 17]) k.lamp(x, 4.6, 2, 1.4, 1, 1.4, 17);
     },
     // grabs, bins and a furnace
     salvage(k) {
       platform(k, 27, -6, 4, { n: 6 }); under(k, 27, -6, { n: 3 });
       spin(k, 3, (i) => { k.box(25, 6, 0, 10, 8, 10, 0, 0.8); k.turn([25, 10, 0], [0, 1, 0], [[0, 5], [3, 5, 3, 1], [3, 4], [7, 3.4, 0]], 2, 16); k.beam([25, 16, 0], [38, 34, 0], 4, 3.4, 6); k.beam([38, 34, 0], [48, 16, 0], 3, 2.6, 6); k.ball(38, 34, 0, 3, 3, 1, 14); k.rod([28, 14, 2.4], [36, 29, 1.6], 0.7, 3); for (let j = 0; j < 4; j++) { const a = j / 4 * TAU + 0.4, c = Math.cos(a), s = Math.sin(a); k.beam([48, 15, 0], [48 + c * 6, 9, s * 6], 1.6, 1.2, 2); k.beam([48 + c * 6, 9, s * 6], [48 + c * 2, 1, s * 2], 1.4, 0.8, 3); } k.lamp(38, 37.4, 0, 1.2, 1, 1.2, 17); }, 0.1);
       spin(k, 3, (i) => { k.plate(rect(14, 28, -7, 7, 1), 4, 8, 0.5, 1); for (let j = 0; j < 14; j++) k.box(16 + k.rnd() * 10, 8 + k.rnd() * 2.4, -5 + k.rnd() * 10, 2 + k.rnd() * 4, 1 + k.rnd() * 2, 1 + k.rnd() * 3, k.pick([3, 8, 2, 0, 6]), 0.1); }, 0.6);
-      k.turn([0, 3, 0], [0, 1, 0], [[0, 11], [8, 12, 0], [8, 13], [11, 13, 3, 1], [11, 10], [9, 9, 23], [8, 0, 23]], 0, 22); k.beam([-9, 14, 0], [-9, 34, 0], 4, 4, 0); k.turn([-9, 30, 0], [0, 1, 0], [[0, 3], [8, 2.6, 2], [8, 3.4], [10, 3.4, 3, 1], [10, 2, 17]], 0, 14); dress(k, 26, 4);
+      k.turn([0, 3, 0], [0, 1, 0], [[0, 11], [8, 12, 0], [8, 13], [11, 13, 3, 1], [11, 10], [9, 9, 23], [8, 0, 23]], 0, 22); k.beam([-9, 14, 0], [-9, 34, 0], 4, 4, 0); k.turn([-9, 30, 0], [0, 1, 0], [[0, 3], [8, 2.6, 2], [8, 3.4], [10, 3.4, 3, 1], [10, 2, 17]], 0, 14);
     },
     // landing pads round a tower of cargo
     market(k) {
       platform(k, 22, -5, 5); under(k, 22, -5, { n: 5 });
       spin(k, 5, (i) => { k.beam([18, 0, 0], [31, 0, 0], 6, 4, 0); pad(k, 40, 3 + (i % 2) * 4, 0, 11); k.beam([31, 1, 0], [40, 1 + (i % 2) * 4, 0], 5, 3, 1); k.beam([40, 0, 0], [40, -9, 0], 4, 4, 2); if (i % 2) { k.plate([[36, -2], [45, -3.6], [47, 0], [45, 3.6], [36, 2]], 7.4, 10, 0.6, 0); k.lamp(47, 8.6, 0, 0.6, 0.8, 2, 17); } });
       spin(k, 5, () => crates(k, 14, -4, 5, 1, 3, 3.6), 0.5); tier(k, 10.5, 4.6, 22, { mat: 0, side: { win: 0.95 } }); tier(k, 14, 21.6, 26, { mat: 1 }); tier(k, 8, 25.6, 33, { mat: 0, side: { win: 0.95 } });
-      spin(k, 4, () => { k.at([14.2, 24, 0], [0, 0, 1], [0, 1, 0], [1, 0, 0], () => { k.box(0, 0, 0, 13, 5, 0.6, 2); k.box(-1.6, 0, 0.5, 8, 3, 0.2, S.glow, 0.02); k.box(4.6, 0, 0.5, 2, 3, 0.2, 17, 0.02); }); }); k.mast(0, 33, 0, 13); dish(k, 4, 37, 3, 3.4, [1, 0.8, 0.6]); dress(k, 21, 5);
+      spin(k, 4, () => { k.at([14.2, 24, 0], [0, 0, 1], [0, 1, 0], [1, 0, 0], () => { k.box(0, 0, 0, 13, 5, 0.6, 2); k.box(-1.6, 0, 0.5, 8, 3, 0.2, S.glow, 0.02); k.box(4.6, 0, 0.5, 2, 3, 0.2, 17, 0.02); }); }); k.mast(0, 33, 0, 13); dish(k, 4, 37, 3, 3.4, [1, 0.8, 0.6]);
     },
     // a caged core between cooling stacks
     reactor(k) {
       platform(k, 32, -6, 4); under(k, 32, -6);
       k.turn([0, 3, 0], [0, 1, 0], [[0, 17], [4, 17, 0], [4, 15], [6, 15, 3, 1], [6, 12]], 0, 24); k.ball(0, 19, 0, 11.4, 5, 1, 34); spin(k, 8, () => { k.tube([[13.6, 6, 0], [15, 19, 0], [13, 29, 0], [6, 34, 0]], 1.5, 0, 20, 7); k.box(15.6, 19, 0, 3, 7, 4, 2, 0.4); k.lamp(17.2, 19, 0, 0.4, 4, 1, 4); }); for (const y of [12, 26]) k.ring([0, y, 0], [0, 1, 0], 13.6, 1.4, y > 20 ? 8 : 3, 48, 8); k.turn([0, 31, 0], [0, 1, 0], [[0, 8], [3, 8, 0, 1], [3, 5], [8, 4, 2], [8, 5], [10, 5, 3, 1], [10, 3, 5]], 0, 18);
       spin(k, 4, () => { k.turn([33, -4, 0], [0, 1, 0], [[0, 9], [8, 8, 0], [8, 8.8], [10, 8.8, 3, 1], [10, 7.6], [22, 5.8, 0], [30, 6.4, 0], [30, 6.8], [31.6, 6.8, 3, 1], [31, 5.4, 2], [22, 4.6, 17]], 0, 20); k.tube([[33, 4, 0], [25, 8, 0], [16, 7, 0]], 2.4, 3, 14, 8); for (let y = 4; y < 24; y += 5) k.lamp(33 + 7.4 - y * 0.06, y, 0, 0.5, 1.2, 1.4); }, 0.5);
-      spin(k, 4, () => { for (let i = 0; i < 4; i++) k.plate(rect(24, 47, -7 + i * 4, -6.2 + i * 4), -3, 9, 0.2, 8); k.box(36, -4, -1, 26, 2, 17, 2); }); dress(k, 31, 4);
+      spin(k, 4, () => { for (let i = 0; i < 4; i++) k.plate(rect(24, 47, -7 + i * 4, -6.2 + i * 4), -3, 9, 0.2, 8); k.box(36, -4, -1, 26, 2, 17, 2); });
     },
     // domes, a great dish and long aerials
     lab(k) {
       platform(k, 32, -6, 4); under(k, 32, -6);
       spin(k, 3, (i) => { k.turn([22, 3.6, 0], [0, 1, 0], [[0, 12], [3, 12, 0], [3, 11, 3, 1]], 0, 24); k.ball(22, 6.4, 0, 10.4, i ? 5 : 7, 0.86, 28); for (let j = 0; j < 6; j++) { const a = j / 6 * Math.PI; k.ring([22, 6.4, 0], [Math.cos(a), 0, Math.sin(a)], 10.6, 0.42, 3, 36, 5, 0, 0.5); } for (const y of [3, 6.6]) k.ring([22, 6.4 + y, 0], [0, 1, 0], Math.sqrt(Math.max(1, 112 - y * y * 1.36)), 0.36, 3, 34, 5); k.hull(rect(34, 47, -6, 6, 1.4), -4, 5, { mat: 1 }); k.mast(43, 5, 0, 14); k.mast(39, 5, 4, 8); });
-      tier(k, 9, 3.6, 20, { mat: 0, side: { win: 0.9 } }); tier(k, 11, 19.6, 23, { mat: 1 }); dish(k, 0, 33, 0, 15, [0.55, 0.8, 0.25]); spin(k, 3, () => { dish(k, 26, 14, 0, 5, [1, 0.6, 0.3]); k.beam([26, 3, 0], [26, 10, 0], 2, 2, 2); tank(k, 15, 4, 5, 2.6, 9); }, 0.5); dress(k, 31, 4);
+      tier(k, 9, 3.6, 20, { mat: 0, side: { win: 0.9 } }); tier(k, 11, 19.6, 23, { mat: 1 }); dish(k, 0, 33, 0, 15, [0.55, 0.8, 0.25]); spin(k, 3, () => { dish(k, 26, 14, 0, 5, [1, 0.6, 0.3]); k.beam([26, 3, 0], [26, 10, 0], 2, 2, 2); tank(k, 15, 4, 5, 2.6, 9); }, 0.5);
     },
     // a foundry: crucible, press and racked barrels
     forge(k) {
@@ -4794,7 +4006,7 @@ const navy = (S) => {
       k.hull(rect(-40, -8, -20, 20, 3), -5, 15, { mat: 0, side: { win: 0.7 } }); k.deck(rect(-36, -12, -15, 15, 2), 14.6, 20, { mat: 1 });
       for (const [x, z, h] of [[-32, -9, 26], [-32, 0, 31], [-32, 9, 26]]) { k.turn([x, 19, z], [0, 1, 0], [[0, 4.2], [h * 0.4, 3.4, 0], [h * 0.4, 4], [h * 0.46, 4, 6, 1], [h * 0.46, 3.3], [h * 0.9, 3, 0], [h * 0.9, 3.8], [h, 3.8, 3, 1], [h * 0.96, 2.6, 17]], 0, 16); }
       k.turn([16, 2, 0], [0, 1, 0], [[0, 13], [12, 15, 0], [12, 16.4], [15, 16.4, 3, 1], [15, 13.4], [12, 12.4, 23], [11, 0, 23]], 0, 28); spin(k, 1, () => k.both(() => { k.beam([16, 3, 18], [16, 33, 18], 5, 5, 6); k.beam([8, 3, 18], [16, 28, 18], 2, 2, 2); k.beam([24, 3, 18], [16, 28, 18], 2, 2, 2); })); k.hull(rect(10, 22, -21, 21, 1.6), 31, 38, { mat: 0, s: 4 }); k.turn([16, 31, 0], [0, -1, 0], [[0, 5], [5, 5, 3], [5, 8], [9, 8, 2, 1], [9, 0]], 3, 20);
-      k.both(() => { for (let i = 0; i < 4; i++) k.turn([-2, 6 + (i % 2) * 4, 26 + Math.floor(i / 2) * 4.4], [1, 0, 0], [[0, 0], [0, 1.9], [30, 1.7, 3], [30, 2.3], [33, 2.3, 24, 1], [33, 1.1], [31, 0]], 2, 12); k.box(4, 4, 28, 3, 3, 12, 6, 0.3); k.box(22, 4, 28, 3, 3, 12, 6, 0.3); k.hangar(-34, -16, -3, 7, 20, 4); }); k.hull(rect(34, 49, -9, 9, 2), -6, 5, { mat: 1 }); k.beam([30, 14, 0], [42, 6, 0], 5, 1.4, 17); dress(k, 32, 4);
+      k.both(() => { for (let i = 0; i < 4; i++) k.turn([-2, 6 + (i % 2) * 4, 26 + Math.floor(i / 2) * 4.4], [1, 0, 0], [[0, 0], [0, 1.9], [30, 1.7, 3], [30, 2.3], [33, 2.3, 24, 1], [33, 1.1], [31, 0]], 2, 12); k.box(4, 4, 28, 3, 3, 12, 6, 0.3); k.box(22, 4, 28, 3, 3, 12, 6, 0.3); k.hangar(-34, -16, -3, 7, 20, 4); }); k.hull(rect(34, 49, -9, 9, 2), -6, 5, { mat: 1 }); k.beam([30, 14, 0], [42, 6, 0], 5, 1.4, 17);
     },
     // an open repair hall with a gantry under its roof
     bay(k) {
@@ -4802,10 +4014,10 @@ const navy = (S) => {
       spin(k, 6, (i) => { k.beam([30, 1, 0], [28, 23, 0], 6, 5, i % 2 ? 1 : 0); k.box(31, 4, 0, 9, 7, 9, 0, 0.8); k.lamp(34.6, 6, 0, 1, 2, 4, i % 2 ? 4 : S.glow); k.beam([33, 7, 0], [30, 20, 0], 1.4, 7, 2); });
       k.plate(ngon(6, 33, 0), 22, 26, [1.6, 1.2], 0); k.greeb(inset(ccw(ngon(6, 33, 0)), 3), 26, { h: 1, s: 6, d: 0.7, mats: [0, 1, 2], skip: [[-15, 15, -15, 15]] }); tier(k, 16, 25.6, 32, { n: 6, turn: 0, mat: 1 }); k.ring([0, 32.4, 0], [0, 1, 0], 9, 1.1, 5, 40, 7); tier(k, 7, 31.6, 38, { n: 6, turn: 0 }); k.mast(0, 38, 0, 11); k.mast(3, 38, 2, 7);
       k.truss([-24, 17, 0], [24, 17, 0], 3, 3, 6, 0.4); k.rod([6, 16, 0], [6, 8, 0], 0.4, 3); k.plate([[-20, -5], [-20, 5], [-4, 8], [10, 6], [24, 0], [10, -6], [-4, -8]], 4, 8, [1, 0.8], 1); k.deck([[-18, -4], [-18, 4], [-4, 5], [-4, -5]], 7.6, 11, { mat: 0 }); for (const [x, z] of [[-12, 9], [4, -9], [14, 6]]) { k.beam([x, 2, z], [x, 9, z], 1.2, 1.2, 6); k.beam([x, 9, z], [x + 3, 8, z * 0.4], 0.8, 0.8, 6); k.lamp(x + 3, 7.8, z * 0.4, 1, 1, 1, 17); }
-      spin(k, 3, () => { k.hull(rect(36, 50, -8, 8, 2), -6, 3, { mat: 1 }); pad(k, 43, 4.6, 0, 6.2); }, 0.5); dress(k, 35, 2);
+      spin(k, 3, () => { k.hull(rect(36, 50, -8, 8, 2), -6, 3, { mat: 1 }); pad(k, 43, 4.6, 0, 6.2); }, 0.5);
     },
     battery(k) {
-      platform(k, 32, -12, 2, { s: 6 }); under(k, 32, -12); spin(k, 4, () => { k.plate([[24, -11], [46, -7], [50, 0], [46, 7], [24, 11]], -9, 3, [1.6, 1.4], 1); k.greeb([[27, -8], [44, -5], [46, 0], [44, 5], [27, 8]], 3, { s: 4, h: 0.9 }); for (let i = 0; i < 3; i++) k.turn([32 + i * 5, 3, 0], [0, 1, 0], [[0, 2], [6, 2, 6], [9, 0.2, 7]], 2, 10); k.box(48, -4, 0, 5, 4, 8, 2, 0.5); }, 0.5); k.turn([0, 1, 0], [0, 1, 0], [[0, 22], [4, 22, 0], [4, 20], [7, 20, 3, 1], [7, 15], [18, 13, 2], [18, 16], [21, 16, 3, 1]], 0, 26); spin(k, 12, () => k.lamp(21.4, 5.4, 0, 0.6, 1.2, 2, 4)); dress(k, 31, 2);
+      platform(k, 32, -12, 2, { s: 6 }); under(k, 32, -12); spin(k, 4, () => { k.plate([[24, -11], [46, -7], [50, 0], [46, 7], [24, 11]], -9, 3, [1.6, 1.4], 1); k.greeb([[27, -8], [44, -5], [46, 0], [44, 5], [27, 8]], 3, { s: 4, h: 0.9 }); for (let i = 0; i < 3; i++) k.turn([32 + i * 5, 3, 0], [0, 1, 0], [[0, 2], [6, 2, 6], [9, 0.2, 7]], 2, 10); k.box(48, -4, 0, 5, 4, 8, 2, 0.5); }, 0.5); k.turn([0, 1, 0], [0, 1, 0], [[0, 22], [4, 22, 0], [4, 20], [7, 20, 3, 1], [7, 15], [18, 13, 2], [18, 16], [21, 16, 3, 1]], 0, 26); spin(k, 12, () => k.lamp(21.4, 5.4, 0, 0.6, 1.2, 2, 4));
     },
     battery_head(k) {
       k.hull([[-20, -11], [8, -11], [12, -7], [12, 7], [8, 11], [-20, 11]], 22, 32, { mat: 0, s: 4 }); k.box(-14, 36, 0, 10, 10, 10, 1, 1); k.turn([-12, 40, 0], [0, 1, 0], [[0, 2], [4, 1.6, 2], [4, 5], [5.4, 5, 3, 1]], 2, 12); dish(k, -13, 49, 0, 6, [1, 0.25, 0]);
@@ -4814,12 +4026,12 @@ const navy = (S) => {
     // a coil column under a shield emitter
     pylon(k) {
       platform(k, 27, -14, -2, { s: 6 }); under(k, 27, -14); spin(k, 4, () => { k.beam([25, -5, 0], [9, 24, 0], 5, 3.4, 0); k.box(29, -4, 0, 13, 7, 13, 1, 1); k.lamp(35.8, -3, 0, 0.5, 2, 6, S.glow); k.box(18, 8, 0, 4, 5, 6, 2, 0.4); }, 0.5);
-      k.turn([0, -3, 0], [0, 1, 0], [[0, 13], [6, 12, 0], [6, 8], [50, 5, 2]], 0, 18); for (let i = 0; i < 6; i++) k.ring([0, 8 + i * 7.2, 0], [0, 1, 0], 11 - i * 0.9, 1.7, i % 2 ? 8 : 5, 40, 8); k.turn([0, 47, 0], [0, 1, 0], [[0, 6], [3, 9, 0], [5, 9, 3, 1], [5, 6]], 0, 20); k.ball(0, 63, 0, 9.4, 5, 1, 32); spin(k, 5, () => { k.tube([[8, 51, 0], [15, 58, 0], [14.6, 68, 0], [7, 77, 0]], (u) => mix(1.7, 0.6, u), 0, 20, 7); k.box(15.4, 62, 0, 2.6, 6, 3, 3, 0.4); }); dress(k, 26, -2);
+      k.turn([0, -3, 0], [0, 1, 0], [[0, 13], [6, 12, 0], [6, 8], [50, 5, 2]], 0, 18); for (let i = 0; i < 6; i++) k.ring([0, 8 + i * 7.2, 0], [0, 1, 0], 11 - i * 0.9, 1.7, i % 2 ? 8 : 5, 40, 8); k.turn([0, 47, 0], [0, 1, 0], [[0, 6], [3, 9, 0], [5, 9, 3, 1], [5, 6]], 0, 20); k.ball(0, 63, 0, 9.4, 5, 1, 32); spin(k, 5, () => { k.tube([[8, 51, 0], [15, 58, 0], [14.6, 68, 0], [7, 77, 0]], (u) => mix(1.7, 0.6, u), 0, 20, 7); k.box(15.4, 62, 0, 2.6, 6, 3, 3, 0.4); });
     },
     // a tall tuning fork wound with cable
     disruptor(k) {
       platform(k, 27, -14, -2, { s: 6 }); under(k, 27, -14); spin(k, 4, () => { k.plate([[20, -9], [40, -6], [44, 0], [40, 6], [20, 9]], -11, 2, [1.4, 1.2], 1); k.turn([34, 2, 0], [0, 1, 0], [[0, 4], [9, 3.4, 8], [9, 4.4], [11, 4.4, 3, 1], [11, 2], [13, 0, 18]], 2, 14); k.tube([[34, 12, 0], [28, 20, 0], [14, 16, 0]], 0.8, 8, 14, 6); });
-      tier(k, 16, -2.4, 10, { mat: 0 }); tier(k, 11, 9.6, 20, { mat: 1 }); k.both(() => { k.plate([[-7, 5], [7, 5], [6, 13], [-6, 13]], 18, 30, 1, 0); k.beam([0, 28, 9], [0, 76, 12], 8, 5, 0); k.beam([0, 30, 5.6], [0, 74, 8.6], 3.4, 0.8, 18); for (let i = 0; i < 7; i++) k.box(0, 34 + i * 6, 9.4 + i * 0.4, 10, 1.8, 7, i % 2 ? 8 : 3, 0.4); k.turn([0, 76, 12], [0, 1, 0], [[0, 4], [2, 5, 3, 1], [8, 0.4, 0]], 0, 12); }); k.ball(0, 60, 0, 5, 18, 1, 24); for (let i = 0; i < 3; i++) k.ring([0, 60, 0], unit([i - 1, 1.4, 0.3 * i]), 7 + i * 0.3, 0.35, 3, 36, 5); dress(k, 26, -2);
+      tier(k, 16, -2.4, 10, { mat: 0 }); tier(k, 11, 9.6, 20, { mat: 1 }); k.both(() => { k.plate([[-7, 5], [7, 5], [6, 13], [-6, 13]], 18, 30, 1, 0); k.beam([0, 28, 9], [0, 76, 12], 8, 5, 0); k.beam([0, 30, 5.6], [0, 74, 8.6], 3.4, 0.8, 18); for (let i = 0; i < 7; i++) k.box(0, 34 + i * 6, 9.4 + i * 0.4, 10, 1.8, 7, i % 2 ? 8 : 3, 0.4); k.turn([0, 76, 12], [0, 1, 0], [[0, 4], [2, 5, 3, 1], [8, 0.4, 0]], 0, 12); }); k.ball(0, 60, 0, 5, 18, 1, 24); for (let i = 0; i < 3; i++) k.ring([0, 60, 0], unit([i - 1, 1.4, 0.3 * i]), 7 + i * 0.3, 0.35, 3, 36, 5);
     },
     // two long hulls with four portal gantries over a slip wide enough for a capital ship
     drydock(k) {
@@ -4828,7 +4040,7 @@ const navy = (S) => {
         for (const x of [-34, -14, 6]) k.hangar(x, x + 14, -8, 0.6, 46, 4); for (let i = 0; i < 13; i++) k.lamp(-44 + i * 7.4, 5.4, 27.4, 1.4, 0.5, 0.6, i % 2 ? 4 : S.glow); crane(k, 12, 5, 36, 22, 24, -1.9); crane(k, 40, 5, 34, 17, 18, -2.4); tank(k, 22, 5, 41, 2.6, 7); tank(k, 28, 5, 41, 2.6, 7); k.engine(-51, -3, 35, 3.6, { plume: 0.1 }); k.stripe(-14, 26, 47, 0.3, 1.6);
       });
       k.hull(rect(-53, -40, -28, 28, 2.4), -9, 10, { mat: 0, s: 6 }); k.deck(rect(-51, -42, -16, 16, 2), 9.6, 17, { mat: 1, side: { win: 0.9 } }); k.tower(-47, 17, 0, 1.5); k.both(() => { k.mast(-47, 10, 23, 10); k.box(-39.6, 0, 13, 1, 10, 14, 17, 0.05); });
-      k.hull(rect(-40, 44, -5, 5, 1), -13, -8, { mat: 2, g: 1 }); for (const x of [-26, -4, 18, 38]) { k.box(x, -10, 0, 5, 3.4, 54, 2, 0.5); k.both(() => { k.beam([x, 4, 30], [x, 27, 27], 4.4, 4, 6); k.beam([x - 7, 4, 30], [x, 25, 27], 1.5, 1.5, 2); k.beam([x + 7, 4, 30], [x, 25, 27], 1.5, 1.5, 2); k.box(x, 27, 27, 7, 5, 6, 0, 0.6); k.lamp(x, 30, 27, 1.6, 0.8, 1.6, 17); k.beam([x, -7, 26], [x, -2, 13], 2, 1.6, 3); k.box(x, -1, 12, 5, 2, 2.4, 6, 0.3); }); k.truss([x, 27.5, -26], [x, 27.5, 26], 4, 4, 6, 0.5); k.box(x, 24, x % 4 ? 9 : -8, 6, 3.4, 6, 2, 0.4); k.rod([x, 23, x % 4 ? 9 : -8], [x, 10, x % 4 ? 9 : -8], 0.3, 3); } dress(k, 34, 5);
+      k.hull(rect(-40, 44, -5, 5, 1), -13, -8, { mat: 2, g: 1 }); for (const x of [-26, -4, 18, 38]) { k.box(x, -10, 0, 5, 3.4, 54, 2, 0.5); k.both(() => { k.beam([x, 4, 30], [x, 27, 27], 4.4, 4, 6); k.beam([x - 7, 4, 30], [x, 25, 27], 1.5, 1.5, 2); k.beam([x + 7, 4, 30], [x, 25, 27], 1.5, 1.5, 2); k.box(x, 27, 27, 7, 5, 6, 0, 0.6); k.lamp(x, 30, 27, 1.6, 0.8, 1.6, 17); k.beam([x, -7, 26], [x, -2, 13], 2, 1.6, 3); k.box(x, -1, 12, 5, 2, 2.4, 6, 0.3); }); k.truss([x, 27.5, -26], [x, 27.5, 26], 4, 4, 6, 0.5); k.box(x, 24, x % 4 ? 9 : -8, 6, 3.4, 6, 2, 0.4); k.rod([x, 23, x % 4 ? 9 : -8], [x, 10, x % 4 ? 9 : -8], 0.3, 3); }
     },
     // an upright ring that throws ships: armoured segments round a glowing throat, on four drive towers
     gate(k) {
@@ -4842,14 +4054,24 @@ const navy = (S) => {
       if (k.lod > 1) for (let i = 0; i < 12; i++) k.beam(on(i / 12 * TAU, R), on((i + 1) / 12 * TAU, R), 8, 7, 0);
       k.halo(0, Y, 0, 40);
     },
-    pdturret(k) { platform(k, 34, -16, 0, { s: 8 }); under(k, 34, -16); spin(k, 4, () => { k.plate([[26, -12], [46, -8], [50, 0], [46, 8], [26, 12]], -13, 4, [2, 1.8], 1); k.box(38, 7, 0, 12, 7, 11, 0, 1); k.lamp(50.4, -3, 0, 0.6, 2.4, 8, 4); }, 0.5); k.turn([0, 0, 0], [0, 1, 0], [[0, 25], [6, 25, 0], [6, 22], [10, 22, 3, 1], [10, 15], [30, 13, 2], [30, 17], [34, 17, 3, 1]], 0, 24); dress(k, 33, 0); },
+    pdturret(k) { platform(k, 34, -16, 0, { s: 8 }); under(k, 34, -16); spin(k, 4, () => { k.plate([[26, -12], [46, -8], [50, 0], [46, 8], [26, 12]], -13, 4, [2, 1.8], 1); k.box(38, 7, 0, 12, 7, 11, 0, 1); k.lamp(50.4, -3, 0, 0.6, 2.4, 8, 4); }, 0.5); k.turn([0, 0, 0], [0, 1, 0], [[0, 25], [6, 25, 0], [6, 22], [10, 22, 3, 1], [10, 15], [30, 13, 2], [30, 17], [34, 17, 3, 1]], 0, 24); },
+    // a gunhouse between two rotary guns; the barrels are a piece of their own that spins
     pdturret_head(k) {
-      k.plate([[-22, -10], [-14, -16], [6, -16], [14, -10], [14, 10], [6, 16], [-14, 16], [-22, 10]], 34, 58, [3, 3], 0); k.plate([[-16, -9], [4, -9], [4, 9], [-16, 9]], 57, 62, 1.2, 1); k.box(-22, 46, 0, 6, 16, 20, 2, 1); dish(k, -8, 72, 0, 8, [1, 0.4, 0]);
-      k.both(() => { for (const [y, z] of [[52, 6], [44, 6], [48, 13.4]]) { k.turn([8, y, z], [1, 0, 0], [[0, 3], [6, 3, 3], [6, 2], [24, 1.7, 2], [24, 2.6], [30, 2.6, 24, 1], [30, 1.2], [26, 0]], 2, 12); } k.box(-4, 46, 19, 18, 16, 6, 1, 1.2); k.lamp(5.4, 50, 19, 0.6, 3, 3, 17); for (let i = 0; i < 4; i++) k.box(-10 + i * 4, 46, 22.4, 2, 12, 1.2, 6, 0.2); });
+      k.plate([[-24, -7], [-17, -11], [6, -11], [12, -7], [12, 7], [6, 11], [-17, 11], [-24, 7]], 34, 60, [3, 3], 0); k.plate([[-18, -7], [2, -7], [7, -4], [7, 4], [2, 7], [-18, 7]], 59, 65, 1.4, 1); k.box(-24, 46, 0, 6, 14, 14, 2, 1); dish(k, -10, 75, 0, 7, [1, 0.4, 0]); k.lamp(12.4, 54, 0, 0.6, 3, 7, 17);
+      k.both(() => {
+        k.turn([-14, 47, 17], [1, 0, 0], [[0, 0], [0, 5.4], [2, 6.6], [9, 6.6, 3, 1], [9, 5.6], [17, 5.6, 2], [17, 7], [21, 7, 3, 1], [21, 3.4], [22, 0]], 1, 20); k.box(-6, 47, 11, 14, 8, 5, 2, 0.8);
+        k.turn([-10, 34, 18], [0, 0, 1], [[-5, 0], [-5, 8.4], [-4, 9.2], [4, 9.2, 0, 0.6], [5, 8.4], [5, 0]], 6, 22); for (let i = 0; i < 6; i++) k.box(-10 + 3.4 * i, 39 + i * 0.7, 19 - i * 0.3, 2.6, 3.4, 5.4, i % 2 ? 8 : 7, 0.4);
+        k.beam([14, 38, 17], [30, 43, 17], 2.2, 2.2, 2); k.ring([30, 47, 17], [1, 0, 0], 6.6, 1.1, 3, 26, 6); k.lamp(-5, 54.4, 17, 5, 0.6, 1.6, 5);
+      });
+    },
+    pdturret_spin(k) {
+      const N = 6; k.turn([0, 0, 0], [1, 0, 0], [[-1, 0], [-1, 4.6], [3, 4.6, 2, 0.6], [3, 1.5], [38, 1.2, 3], [38, 0]], 2, 18);
+      for (let i = 0; i < N; i++) { const a = i / N * TAU, y = Math.cos(a) * 3.7, z = Math.sin(a) * 3.7; k.turn([2, y, z], [1, 0, 0], [[0, 1.35], [26, 1.25, 3], [26, 1.25, 24], [39, 1.25, 24], [39, 1.6, 24, 1], [42, 1.6, 24], [42, 0.8, 24], [38, 0, 24]], 3, 9); }
+      for (const [x, R] of [[13, 5.3], [24, 5.3], [36, 5.5]]) k.turn([x, 0, 0], [1, 0, 0], [[0, 0], [0, R], [2, R, 2, 0.6], [2, 0]], 2, 20);
     },
     bastion(k) {
       platform(k, 36, -14, 2, { s: 6 }); under(k, 36, -14); spin(k, 6, (i) => { k.plate([[28, -9], [45, -8], [51, -3], [51, 3], [45, 8], [28, 9]], -12, 5, [2, 1.8], i % 2 ? 1 : 0); k.greeb([[31, -7], [44, -6], [48, 0], [44, 6], [31, 7]], 5, { s: 4, h: 1 }); k.box(50.6, -4, 0, 2, 6, 7, 2, 0.4); k.lamp(51.8, -3, 0, 0.4, 1.4, 4, i % 2 ? 4 : 17); });
-      k.turn([0, 1, 0], [0, 1, 0], [[0, 28], [5, 28, 0], [5, 25], [9, 25, 3, 1], [9, 21], [15, 20, 2], [15, 23], [19, 23, 3, 1]], 0, 30); spin(k, 16, () => k.box(25.6, 6, 0, 2, 4, 5, 2, 0.3)); dress(k, 35, 2);
+      k.turn([0, 1, 0], [0, 1, 0], [[0, 28], [5, 28, 0], [5, 25], [9, 25, 3, 1], [9, 21], [15, 20, 2], [15, 23], [19, 23, 3, 1]], 0, 30); spin(k, 16, () => k.box(25.6, 6, 0, 2, 4, 5, 2, 0.3));
     },
     bastion_head(k) {
       k.hull([[-30, -13], [-20, -20], [8, -20], [20, -12], [20, 12], [8, 20], [-20, 20], [-30, 13]], 19, 34, { mat: 0, s: 5, bevel: [2, 2] }); k.plate([[-26, -10], [-18, -15], [4, -15], [17, -8], [17, 8], [4, 15], [-18, 15], [-26, 10]], 33, (x) => 48 - Math.max(-10, x) * 0.24, [2.4, 2.4], 1); k.deck(rect(-22, -8, -6, 6, 1), 49, 54, { mat: 0 }); k.tower(-15, 53, 0, 0.8); k.box(-31, 30, 0, 8, 16, 22, 2, 1.4);
@@ -4860,7 +4082,7 @@ const navy = (S) => {
 
 // ================================================================ the brood
 // A: colour of the fire, and how thickly it is thorned
-const BROOD = { alien: { glow: FIRE, thorn: 1 }, dominion: { glow: [0.72, 0.16, 1], thorn: 1.5 } };
+const BROOD = { alien: { glow: FIRE, thorn: 1 } };
 const brood = (A) => {
   const up = (k, y, fn) => k.at([0, y, 0], [0, 1, 0], [-1, 0, 0], [0, 0, 1], fn);   // what is drawn lying down stands on its tail
   const LEG = { ...HORN, plates: 6, teeth: 8, tooth: 1.6 };
@@ -4869,7 +4091,7 @@ const brood = (A) => {
     const n = o.n ?? 6;
     up(k, y, () => hide(k, [[-h * 0.9, r * 0.12, r * 0.12], [-h * 0.55, r * 0.5, r * 0.5], [0, r * 0.74, r * 0.74], [h * 0.5, r * 0.6, r * 0.6], [h, r * (o.top ?? 0.3), r * (o.top ?? 0.3)]], { size: r * 0.2, th: r * 0.034, mirror: false, wound: o.wound || ((u, a) => 0.75 - Math.abs(Math.sin(a * n / 2)) * 1.1), core: o.core }));
     if (o.legs !== 0) spin(k, n, (i) => { const L = r * (i % 2 ? 1 : 1.12); k.blade([[r * 0.5, y + h * 0.3, 0], [L * 0.84, y + h * 0.62, 0], [L * 1.18, y - h * 0.1, 0], [L * 1.08, y - h * 1.15, 0]], r * 0.13, { ...LEG, up: [0, 0, 1] }); }, o.turn ?? 0.25);
-    if (!k.lod || A.thorn > 1) spin(k, Math.round(n * A.thorn), (i) => k.thorn([[r * 0.56, y + h * 0.5, 0], [r * 0.8, y + h * 1.05, 0], [r * 0.72, y + h * (1.5 + 0.3 * (i % 2)), 0]], r * 0.055, { ...SPUR, up: [0, 0, 1] }), 0.7);
+    if (!k.lod) spin(k, n, (i) => k.thorn([[r * 0.56, y + h * 0.5, 0], [r * 0.8, y + h * 1.05, 0], [r * 0.72, y + h * (1.5 + 0.3 * (i % 2)), 0]], r * 0.055, { ...SPUR, up: [0, 0, 1] }), 0.7);
   };
   const crownOf = (k, n, y, r0, r1, h, w, o = {}) => spin(k, n, () => k.blade([[r0, y, 0], [mix(r0, r1, 1.05), y + h * 0.3, 0], [r1 * 1.04, y + h * 0.7, 0], [r1 * (o.close ?? 0.45), y + h, 0]], w, { ...HORN, plates: o.plates ?? 7, teeth: o.teeth ?? 9, tooth: w * 0.45, up: [0, 0, 1], ...o.blade }), o.turn ?? 0);
   return {
@@ -4930,7 +4152,19 @@ const brood = (A) => {
       k.ring([0, Y, 0], [1, 0, 0], 36.5, 1, 26, 84, 6); k.ring([0, Y, 0], [1, 0, 0], 40, 1.8, 22, 60, 7); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; k.thorn([on(a, 36), on(a + 0.05, 32), on(a + 0.16, 29)], 0.9, SPUR); } k.halo(0, Y, 0, 40);
     },
     pdturret(k) { k.glow(...A.glow); mound(k, 42, -12, 17, { n: 5, top: 0.42 }); k.turn([0, 2, 0], [0, 1, 0], [[0, 15], [14, 10, 22], [28, 11, 22], [34, 13, 12, 1]], 22, 14); },
-    pdturret_head(k) { k.glow(...A.glow); star(k, [-6, 46, 0], 14, 30, (s) => 0.55 - s[0] * 0.5); k.halo(-6, 46, 0, 24); k.both(() => { k.blade([[-14, 48, 10], [4, 54, 18], [22, 50, 15], [40, 47, 8]], 4.4, { ...HORN, plates: 6, teeth: 7, tooth: 1.8 }); k.blade([[-10, 38, 9], [6, 34, 15], [22, 40, 12], [36, 45, 8]], 3.4, { ...SPUR, plates: 5 }); k.turn([4, 47, 8], [1, 0, 0], [[0, 4], [16, 2.6, 26], [30, 0.3, 26]], 26, 10); k.blade([[-16, 52, 7], [-26, 66, 10], [-22, 80, 6]], 3.4, { ...SPUR, plates: 4, up: [0, 0, 1] }); }); },
+    // two jaws, each closed on a wheel of hollow bone barrels
+    pdturret_head(k) {
+      k.glow(...A.glow); star(k, [-8, 47, 0], 11, 28, (s) => 0.55 - s[0] * 0.5); k.halo(-8, 47, 0, 22); k.ring([-8, 47, 0], [1, 0, 0], 13, 1, 26, 40, 6);
+      k.both(() => {
+        k.blade([[-22, 50, 8], [-8, 60, 18], [12, 58, 22], [32, 52, 19]], 4.2, { ...HORN, plates: 7, teeth: 8, tooth: 1.7 }); k.blade([[-20, 42, 8], [-6, 34, 18], [12, 36, 22], [30, 42, 19]], 3.6, { ...SPUR, plates: 6 }); k.blade([[-14, 47, 12], [0, 47, 27], [16, 47, 27], [30, 47, 24]], 3, { ...SPUR, plates: 5 });
+        k.turn([-14, 47, 17], [1, 0, 0], [[0, 0], [1, 4.6], [6, 6.4, 22], [14, 6, 22], [17, 7, 14, 1], [21, 6.2, 12], [22, 0]], 22, 16); k.blade([[-18, 54, 7], [-30, 68, 10], [-24, 84, 6]], 3.4, { ...SPUR, plates: 4, up: [0, 0, 1] }); k.halo(4, 47, 17, 10);
+      });
+    },
+    pdturret_spin(k) {
+      const N = 5; k.glow(...A.glow); k.turn([0, 0, 0], [1, 0, 0], [[-1, 0], [-1, 4.4], [4, 4.8, 22], [6, 1.8], [30, 1.3, 26], [36, 0, 26]], 22, 14);
+      for (let i = 0; i < N; i++) { const a = i / N * TAU, on = (r, t = 0) => [Math.cos(a + t) * r, Math.sin(a + t) * r], q = (x, r, t) => [x, ...on(r, t)]; k.tube([q(2, 3.4), q(16, 4.4, 0.12), q(30, 4, 0.2), q(40, 3.4, 0.24)], (u) => mix(1.7, 1.25, u), 14, 14, 8); k.turn(q(39, 3.4, 0.24), [1, 0, 0], [[0, 1.3], [2, 1.7, 12, 1], [3, 1, 26], [1, 0, 26]], 14, 8); }
+      for (const [x, R] of [[12, 5.4], [25, 5.6]]) k.ring([x, 0, 0], [1, 0, 0], R - 0.6, 0.9, 12, 24, 6);
+    },
     bastion(k) { k.glow(...A.glow); mound(k, 42, -9, 17, { n: 8, top: 0.55 }); spin(k, 4, () => { k.blade([[30, 0, -9], [44, 14, -8], [54, 6, 0], [52, -12, 6]], 5, { ...HORN, plates: 7, teeth: 9, tooth: 1.8 }); }, 0.5); k.turn([0, 4, 0], [0, 1, 0], [[0, 24], [6, 22, 22], [12, 18, 22], [15, 20, 12, 1]], 22, 22); },
     // a scorpion's tail bent over a single long lance
     bastion_head(k) {
@@ -4971,6 +4205,8 @@ const FIT = { siphon: 1.36, pylon: 1.32, disruptor: 1.15, lab: 1.06 };
 const out = {};
 for (const [f, S] of Object.entries(NAVY)) for (const [n, fn] of Object.entries(navy(S))) out[`${n}_${f}`] = FIT[n] ? (k) => k.move(0, 0, 0, () => fn(k), FIT[n]) : fn;
 for (const [f, A] of Object.entries(BROOD)) for (const [n, fn] of Object.entries(brood(A))) out[`${n}_${f}`] = fn;
+// the barrels in place, for pictures of a tower that is not firing
+for (const f of ['human', 'alien']) out[`pdturret_still_${f}`] = (k) => k.both(() => k.at([8, 47, 17], [1, 0, 0], [0, 1, 0], [0, 0, 1], () => out[`pdturret_spin_${f}`](k)));
 return Object.assign(out, BRANCH);
 }
 ;
@@ -5265,10 +4501,10 @@ function stationKey(part, { faction, sub }) {
   const own = `${part}_${STATION_LOOK[subKey(DATA, faction, sub)]}`;
   return FLEET_HULLS.has(own) ? own : `${part}_${faction}`;
 }
-const stationsOf = (player) => FLEET_HULLS.stations.filter((k) => k.endsWith(`_${player.faction}`)).map((k) => stationKey(k.slice(0, k.lastIndexOf('_')), player));
-const stationRadius = (key) => DATA.structures[key.slice(0, key.lastIndexOf('_')).replace(/_head$|ring$/, '')]?.radius || 10;
+const stationsOf = (player) => FLEET_HULLS.stations.filter((k) => k.endsWith(`_${player.faction}`) && !k.includes('_still_')).map((k) => stationKey(k.slice(0, k.lastIndexOf('_')), player));
+const stationRadius = (key) => DATA.structures[key.slice(0, key.lastIndexOf('_')).replace(/_(head|spin|still)$|ring$/, '')]?.radius || 10;
 // the alien ring floats outside the claws, the others' inside the piers
-const stationScale = (key) => stationRadius(key) / HULL_HALF * (/^nexusring_(alien|dominion)$/.test(key) ? 1.28 : 1);
+const stationScale = (key) => stationRadius(key) / HULL_HALF * (key === 'nexusring_alien' ? 1.28 : 1);
 function stationMesh(key) {
   const r = G.renderer, made = r.meshes.get(key);
   if (made || !FLEET_HULLS.has(key)) return made;
@@ -5291,8 +4527,7 @@ async function wantStations(players) {
   Promise.all(near).then(() => keys.forEach((k) => hullStore.want(k, 0)));
 }
 // the finish and paint a side's buildings wear
-const STATION_FINISH = { concord: 4, corsairs: 3, dominion: 7 };
-const stationPaint = (player, hull) => { const own = FLEET_FINISH[player?.sub]; return own && (player.faction === 'human' || player.faction === 'alien') ? own : [STATION_FINISH[player?.faction] || 0, hull]; };
+const stationPaint = (player, hull) => FLEET_FINISH[player?.sub] || [0, hull];
 
 // turrets as the hull lists them, the same at every level
 const mountLists = new Map();
@@ -5445,7 +4680,7 @@ const ships=Object.values(CONCEPTS).map(b=>{
  const d=stockDesign(b.id);
  return {...b,alien,role,name:s?.name||b.name,look:alien?n>12?'thorn':'acore':'iron',model:yardModel(d,50)};
 });
-for(const [id,s] of Object.entries(DATA.ships))if(!CONCEPT_BY_UNIT[id])ships.push({id,name:s.name,role:s.role,look:({dominion:'acore',concord:'core',corsairs:'militia'})[s.faction],model:MODELS[s.model],features:s.faction,legacy:true});
+for(const [id,s] of Object.entries(DATA.ships))if(!CONCEPT_BY_UNIT[id])ships.push({id,name:s.name,role:s.role,look:'core',model:MODELS[s.model],features:s.faction,legacy:true});
 const angles={angle:[.51,.68],top:[0,Math.PI/2],bottom:[0,-Math.PI/2],side:[0,0],front:[-Math.PI/2,0],rear:[Math.PI/2,0]};
 let selected,active,yaw,pitch,zoom,spin,wire=false,thrust=false,fire=false,shown=ships,favorites=new Set();
 try{favorites=new Set(JSON.parse(localStorage.hangarStars||'[]'))}catch{}

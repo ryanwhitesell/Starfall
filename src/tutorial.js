@@ -45,7 +45,7 @@ const TUTORIAL_STEPS = [
   },
   {
     title: 'Launch a squadron',
-    text: () => `${press()} your Shipyard, then <b>${esc(G.sim.def(G.me, DATA.factions.concord.units[0]).name)}</b> to build another fighter squadron.`,
+    text: () => `${press()} your Shipyard, then <b>${esc(G.sim.def(G.me, DATA.factions.human.units[0]).name)}</b> to build another fighter squadron.`,
     enter: (t) => { atLeast('alloy', 500); t.count = fighters().length; },
     target: () => ownAll('shipyard')[0],
     done: (t) => fighters().length > t.count,
@@ -66,14 +66,14 @@ const TUTORIAL_STEPS = [
   },
   {
     title: 'Defend the base',
-    text: () => 'Build a <b>Point Defence</b> turret, under <b>Defenses</b>. Towers fight on their own, and draw Power from your Nexus and Reactors.',
+    text: () => 'Build a <b>Point Defence</b> minigun, under <b>Defenses</b>. Towers fight on their own, and draw Power from your Nexus and Reactors.',
     enter: () => atLeast('alloy', 500),
     done: () => built('pdturret'),
     waiting: () => ownAll('pdturret').length > 0 && 'Under construction…',
   },
   {
     title: 'Use your commander ability',
-    text: () => `Your sub-faction gives you <b>Bulwark</b>, a dome that stops incoming fire. ${press()} it under <b>Powers</b> in the panel${G.touch ? '' : ' (or press <b>R</b>)'}, then ${press()} near your base.`,
+    text: () => `Your sub-faction gives you <b>Deploy repair field</b>, which mends everything of yours in reach for 15 seconds. ${press()} it under <b>Powers</b> in the panel${G.touch ? '' : ' (or press <b>R</b>)'}, then ${press()} near your base.`,
     enter: () => { atLeast('flux', 300); G.sim.players[G.me].abilityReady = 0; },
     done: () => G.sim.players[G.me].abilityReady > G.sim.time,
   },
@@ -82,7 +82,7 @@ const TUTORIAL_STEPS = [
     text: () => `Reinforcements have arrived. ${G.touch ? 'Press <b>All ships</b>, then <b>Attack-move</b>, then tap the enemy base.' : 'Press <b>Z</b> to select your fleet, <b>F</b>, then click the enemy base.'}`,
     enter: () => {
       const home = homeBase(), heading = G.sim.facing(G.me);
-      const types = DATA.factions.concord.units;
+      const types = DATA.factions.human.units;
       for (let i = 0; i < 6; i++) G.sim.spawn(G.me, types[i < 4 ? 2 : 1], home.x + Math.cos(heading) * 80, home.z + (i - 2.5) * 16, heading);
       const nexus = enemyNexus();
       if (nexus) { nexus.hull = nexus.def.hull * 0.3; nexus.armor = nexus.def.armor * 0.2; nexus.shield = 0; }
@@ -99,8 +99,8 @@ function tutorialSetup() {
   return {
     mode: 'war', map, cap: 100, seed: 41, tutorial: true, rules: { short: 1 },
     players: [
-      { faction: 'concord', sub: 'aegis', team: 0, color: 0, control: 'human', name: 'You' },
-      { faction: 'dominion', sub: 'blight', team: 1, color: 1, control: 'none', name: 'Training target' },
+      { faction: 'human', sub: 'engineers', team: 0, color: 0, control: 'human', name: 'You' },
+      { faction: 'alien', sub: 'vassal', team: 1, color: 1, control: 'none', name: 'Training target' },
     ],
   };
 }

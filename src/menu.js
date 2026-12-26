@@ -10,12 +10,14 @@ function showScreen(name) {
   currentScreen = name;
   const root = $('menu');
   root.hidden = !name;
+  if (!name && $('sizeLabels')) $('sizeLabels').hidden = true;
   if (!name) return;
   const screen = screens[name];
   const kept = root.dataset.screen === name ? root.firstElementChild?.scrollTop : 0;
   // redrawing a screen (someone joined, say) must not wipe what is being typed
   const typed = root.dataset.screen === name ? [...root.querySelectorAll('textarea[id]:not([readonly]), input[type=text][id], input:not([type])[id]')].map((el) => [el.id, el.value, el === document.activeElement]) : [];
   root.dataset.screen = name;
+  if ($('sizeLabels')) $('sizeLabels').hidden = name !== 'sizes';
   // editor panels sit to one side so the live preview stays visible
   root.classList.toggle('side', !!screen.side);
   root.innerHTML = `<div class="box panel ${screen.wide ? 'wide' : ''}">${screen.html()}</div>`;
@@ -70,9 +72,11 @@ const allMaps = () => ({ ...DATA.maps, ...store.get('maps', {}) });
 const customContent = () => store.get('custom', { ships: {}, weapons: {} });
 
 function defaultSlots(map, old) {
-  const slots = map.starts.map((_, i) => old?.[i] || { control: i === 0 ? 'human' : 'ai', level: 'normal', faction: FACTION_IDS()[i % 3], team: i, color: i });
+  const slots = map.starts.map((_, i) => old?.[i] || { control: i === 0 ? 'human' : 'ai', level: 'normal', faction: FACTION_IDS()[i % 2], team: i, color: i });
   // every player has their own start spot and colour; anything that does not fit the map goes back to the default
   const n = slots.length;
+  // a setup saved before a faction was retired
+  slots.forEach((s, i) => { if (!DATA.factions[s.faction]) { s.faction = FACTION_IDS()[i % 2]; s.sub = undefined; s.fleet = undefined; } });
   if (new Set(slots.map((s) => s.place)).size !== n || slots.some((s) => !(s.place >= 0 && s.place < n))) slots.forEach((s, i) => { s.place = i; });
   if (new Set(slots.map((s) => s.color)).size !== n || slots.some((s) => !PLAYER_COLORS[s.color])) slots.forEach((s, i) => { s.color = i; });
   return slots;
@@ -370,7 +374,7 @@ function makeSetup(d, online = false) {
   d.mapName = map.name;
   return configureMatch({
     mode: d.mode === 'fleet' ? 'fleet' : 'war', map: { ...map, starts: map.starts.map((_, i) => map.starts[d.slots[i].place ?? i]) }, cap: d.cap, fleetSize: d.cap,
-    seed: (Math.random() * 1e9) | 0, custom, balance: cleanBalance(store.get('balance', null)), tier: d.mode === 'fleet' ? d.tier || 0 : 0,
+    seed: (Math.random() * 1e9) | 0, custom, balance: matchBalance(), tier: d.mode === 'fleet' ? d.tier || 0 : 0,
     ...(d.mode === 'fleet' ? {} : { rules: { ...STANDARD_RULES, ...d.rules, bonus: map.starts.map((_, i) => d.slots[i].bonus || 100) } }),
     players: map.starts.map((_, i) => {
       const s = d.slots[i];

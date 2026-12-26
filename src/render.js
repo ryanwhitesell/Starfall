@@ -3,7 +3,7 @@
 // ============================================================================
 const MAX_INSTANCES = 16000, MAX_SPRITES = 70000, MAX_SHIELDS = 500, MAX_LIGHTS = 32;
 const INST_FLOATS = 24, SPRITE_FLOATS = 12, SHIELD_FLOATS = 12;
-const LIGHT_BASE = 64, FRAME_FLOATS = LIGHT_BASE + MAX_LIGHTS * 8;
+const LIGHT_BASE = 68, FRAME_FLOATS = LIGHT_BASE + MAX_LIGHTS * 8;
 const HDR = 'rgba16float';
 
 // what each quality level costs

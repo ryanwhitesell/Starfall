@@ -187,8 +187,6 @@ function createCommander(sim, p, level) {
   }
 
   function study() {
-    const doctrine = faction.doctrine;
-    if (doctrine && !sim.nextResearch(p, doctrine).reason && (me.levels[doctrine] || 0) < skill.research) sim.command({ kind: 'research', p, type: doctrine });
     const types = new Set(mine.map((s) => s.type));
     for (let tier = 0; tier < skill.research; tier++) {
       for (const type of research) {
@@ -254,18 +252,11 @@ function createCommander(sim, p, level) {
     const power = subOf(sim.data, me.faction, me.sub).ability;
     if (level === 'easy' || sim.time < me.abilityReady || me.flux < power.flux) return;
     const hurt = (s) => sim.time - s.lastHit < 2;
-    const offensive = ['mark', 'weaken', 'plague', 'silence', 'orbital'].includes(power.effect);
-    let pool, anchors;
-    if (power.effect === 'juryrig') {
-      pool = sim.wrecks.filter((w) => w.type);
-      anchors = pool;
-    } else {
-      pool = offensive ? theirs.filter((s) => mine.some((m) => dist(m, s) < 130)) : mine.filter(hurt);
-      anchors = pool;
-    }
-    let best = null, most = power.effect === 'juryrig' ? 3 : 4;
-    for (let i = 0; i < anchors.length; i += 1 + (anchors.length >> 5)) {
-      const a = anchors[i];
+    const offensive = power.effect === 'orbital';
+    const pool = offensive ? theirs.filter((s) => mine.some((m) => dist(m, s) < 130)) : mine.filter(hurt);
+    let best = null, most = 4;
+    for (let i = 0; i < pool.length; i += 1 + (pool.length >> 5)) {
+      const a = pool[i];
       let n = 0;
       for (const s of pool) if (dist(s, a) < power.radius) n += s.def?.cls >= 2 ? 3 : 1;
       if (n > most) { most = n; best = a; }

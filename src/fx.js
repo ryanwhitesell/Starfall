@@ -143,7 +143,7 @@ function createFx(renderer) {
     // a first hit tears it open
     explode(e.x, e.y, e.z, small ? 0.9 : Math.min(3, e.radius * 0.22), col, carry);
     hulks.push({
-      model: e.model, x: e.x, y: e.y, z: e.z, cls: e.cls, radius: e.radius, col, hull, mark,
+      model: e.model, x: e.x, y: e.y, z: e.z, cls: e.cls, radius: e.radius, scale: e.scale || 1, col, hull, mark,
       vx: carry[0] * (small ? 2.4 : 0.9) + rand(-2, 2), vy: small ? rand(-7, 3) : rand(-1.2, 0.4), vz: carry[1] * (small ? 2.4 : 0.9) + rand(-2, 2),
       yaw: e.heading, pitch: 0, roll: 0, wy: rand(-0.4, 0.4) * spin, wp: rand(-0.5, 0.5) * spin, wr: (Math.random() < 0.5 ? -1 : 1) * rand(0.5, 1) * spin,
       age: 0, life: small ? rand(0.45, 1.0) : e.cls === 1 ? rand(0.8, 1.4) : e.cls === 2 ? rand(1.6, 2.2) : rand(2.8, 3.6), next: 0.15,
@@ -164,7 +164,7 @@ function createFx(renderer) {
       h.yaw += h.wy * dt; h.pitch += h.wp * dt; h.roll += h.wr * dt;
       // engines out, hull glowing where it is torn
       const whole = renderer.meshes.get(h.model), mesh = renderer.meshes.get(fx.focus.r < 520 ? h.model : `${h.model}:far`) || whole;
-      writeInstance(whole.hull && fx.focus.r < 520 ? whole.medium : mesh, h.x, h.y, h.z, h.yaw, h.pitch, h.roll, 1, h.hull, 0.58, [1.0, 0.4, 0.1], 0, 0, h.mark);
+      writeInstance(whole.hull && fx.focus.r < 520 ? whole.medium : mesh, h.x, h.y, h.z, h.yaw, h.pitch, h.roll, h.scale, h.hull, 0.58, [1.0, 0.4, 0.1], 0, 0, h.mark);
       if (whole.hull && fx.focus.r < 520) wreckGuns(whole, h);
       const c = Math.cos(h.yaw), s = Math.sin(h.yaw);
       const along = () => {

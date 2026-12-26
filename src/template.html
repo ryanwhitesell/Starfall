@@ -188,7 +188,14 @@ details.fleet td.count button { padding: 1px 0; width: 30px; }
 #top.floating { right: auto; width: max-content; max-width: calc(100vw - 8px); border-width: 1px; }
 #barTools label { display: inline-flex; align-items: center; gap: 6px; }
 #barTools { max-width: calc(100vw - 16px); box-sizing: border-box; flex-wrap: wrap; position: fixed; left: 8px; z-index: 3; display: flex; align-items: center; gap: 6px; padding: 2px 6px; font-size: 11px; color: var(--dim); background: var(--barSurface); border: 1px solid var(--line); }
-#barTools input { width: 70px; padding: 0; } #barTools button { padding: 1px 8px; font-size: 11px; }
+#barTools input { width: 70px; padding: 0; } #barTools output { min-width: 22px; font-variant-numeric: tabular-nums; }
+#sizeLabels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+#sizeLabels button { position: absolute; transform: translate(-50%, 0); pointer-events: auto; padding: 1px 6px; font-size: 11px; line-height: 1.25; text-align: center; background: rgba(10,13,20,.72); border-color: transparent; white-space: nowrap; }
+#sizeLabels button.active { border-color: var(--amber); }
+#sizeLabels small { display: block; color: var(--dim); }
+.sizeRow { display: grid; grid-template-columns: 118px minmax(0, 1fr) 58px; gap: 8px; align-items: center; margin: 3px 0; padding: 1px 4px; font-size: 13px; text-align: left; }
+.sizeRow.active { background: rgba(58,43,18,.8); } .sizeRow.changed span { color: var(--amber); } .sizeRow.whole { color: var(--dim); font-size: 12px; }
+.sizeRow input[type=range] { width: 100%; } .sizeRow input[type=number] { width: 58px; padding: 1px 4px; } #barTools button { padding: 1px 8px; font-size: 11px; }
 #growBar { width: 16px; height: 16px; background: linear-gradient(135deg, transparent 50%, var(--dim) 50%); cursor: default; touch-action: none; }
 body.unlocked #growBar { cursor: ns-resize; background: linear-gradient(135deg, transparent 50%, var(--amber) 50%); }
 .grip { position: fixed; z-index: 3; width: 28px; height: 14px; display: none; cursor: grab; background: rgba(240, 168, 58, .28); border: 1px solid rgba(240, 168, 58, .6); touch-action: none; }
@@ -331,6 +338,7 @@ button.tier { font-size: 11.5px; background: #10283a; color: var(--ink); border-
   <div id="barTools" title="Locked windows stay where they are">
     <label>Transparency<input type="range" id="barAlpha" min="0" max="0.85" step="0.05"></label>
     <label title="Dim rings around units and structures">Line brightness<input type="range" id="lineBrightness" min="0" max="1" step="0.05"></label>
+    <label title="Distance between the lines of the battlefield grid">Grid size<input type="range" id="gridSize" min="10" max="200" step="5"><output id="gridSizeValue"></output></label>
     <label>Top bar size<input type="range" id="topScale" min="0.6" max="1.6" step="0.05"></label>
     <button id="lockBar">Unlock</button><button id="dockBar" hidden>Dock</button><i id="growBar" title="Unlock, then drag up or down to make the windows larger or smaller"></i></div>
   <div class="grip" data-i="0" title="Drag to move"><b></b></div><div class="grip" data-i="1" title="Drag to move"><b></b></div><div class="grip" data-i="2" title="Drag to move"><b></b></div><div class="grip" data-i="3" title="Drag the resource bar"><b></b></div>

@@ -26,8 +26,8 @@ function openBlueprint(raw,carry=false){
 screens.conceptHangar={
   wide:true,
   html(){
-    const FLEETS={human:'Human Navy',alien:'Alien Conclave',concord:'Lumen Concord',dominion:'Hollow Dominion',corsairs:'Corsairs'};
-    const yards=FLEET_HULLS.stations.filter(k=>!/_head_|ring_/.test(k)).map(k=>{
+    const FLEETS={human:'Human Navy',alien:'Alien Conclave'};
+    const yards=FLEET_HULLS.stations.filter(k=>!/_(head|spin|still)_|ring_/.test(k)).map(k=>{
       const i=k.lastIndexOf('_'),of=k.slice(i+1),kind=k.slice(0,i),fleet=stationFaction(of), branches=Object.entries(DATA.factions[fleet].subs).filter(([id])=>STATION_LOOK[id]===of).map(([,s])=>s.name);
       return '<button data-station="'+k+'" title="Click to enlarge"><canvas width="520" height="280" style="width:100%"></canvas>'+(DATA.structures[kind]?.name||kind)+'<br><small>'+[FLEETS[fleet],...(branches.length?[branches.join(', ')]:[]),'Building'].join(' / ')+'</small></button>';
     }).join('');

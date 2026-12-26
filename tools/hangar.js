@@ -10,7 +10,7 @@ const ships=Object.values(CONCEPTS).map(b=>{
  const d=stockDesign(b.id);
  return {...b,alien,role,name:s?.name||b.name,look:alien?n>12?'thorn':'acore':'iron',model:yardModel(d,50)};
 });
-for(const [id,s] of Object.entries(DATA.ships))if(!CONCEPT_BY_UNIT[id])ships.push({id,name:s.name,role:s.role,look:({dominion:'acore',concord:'core',corsairs:'militia'})[s.faction],model:MODELS[s.model],features:s.faction,legacy:true});
+for(const [id,s] of Object.entries(DATA.ships))if(!CONCEPT_BY_UNIT[id])ships.push({id,name:s.name,role:s.role,look:'core',model:MODELS[s.model],features:s.faction,legacy:true});
 const angles={angle:[.51,.68],top:[0,Math.PI/2],bottom:[0,-Math.PI/2],side:[0,0],front:[-Math.PI/2,0],rear:[Math.PI/2,0]};
 let selected,active,yaw,pitch,zoom,spin,wire=false,thrust=false,fire=false,shown=ships,favorites=new Set();
 try{favorites=new Set(JSON.parse(localStorage.hangarStars||'[]'))}catch{}

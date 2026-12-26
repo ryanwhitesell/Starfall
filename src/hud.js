@@ -293,12 +293,11 @@ function updateResearch() {
   const panel = $('research'), sim = G.sim;
   if (panel.hidden || sim.mode !== 'war') { hud.cache.researchRows = ''; return; }
   const me = sim.players[G.me], faction = myFaction();
-  const rows = [...(faction.doctrine ? [faction.doctrine] : []), ...me.roster, ...Object.keys(DATA.structures)];
+  const rows = [...me.roster, ...Object.keys(DATA.structures)];
   const slots = sim.slots(G.me);
-  let html = `<small>${slots ? `${me.projects.length} of ${slots} laboratory slots in use. Choose a running project to cancel it.` : 'Build a Laboratory to research.' + (faction.doctrine ? ' Faction doctrines cost Data only.' : '')}</small>`;
+  let html = `<small>${slots ? `${me.projects.length} of ${slots} laboratory slots in use. Choose a running project to cancel it.` : 'Build a Laboratory to research.'}</small>`;
   for (const type of rows) {
-    const doctrine = type.startsWith('doctrine_');
-    html += `<div class="track"><b>${doctrine ? 'Faction doctrine' : sim.def(G.me, type).name}</b>`;
+    html += `<div class="track"><b>${sim.def(G.me, type).name}</b>`;
     const next = sim.nextResearch(G.me, type);
     DATA.upgrades[type].forEach((tier, i) => {
       const text = `${tier.name}<small>${tier.text}</small>`;
@@ -350,7 +349,7 @@ function updateCards() {
 
 // ---------------------------------------------------------------- the command windows
 // minimap, selection and build menu: docked along the bottom, or (unlocked) dragged anywhere
-const hudLayout = { alpha: 0.94, lineBrightness: 1, locked: true, floating: false, pos: [null, null, null], topPos: null, topScale: 1, ...store.get('hudLayout', {}) };
+const hudLayout = { alpha: 0.94, lineBrightness: 1, gridSize: 50, locked: true, floating: false, pos: [null, null, null], topPos: null, topScale: 1, ...store.get('hudLayout', {}) };
 const BAR_PANELS = ['mini', 'cards', 'side'], BAR_TITLES = ['Map', 'Selection', 'Build'];
 const saveLayout = () => store.set('hudLayout', hudLayout);
 function setMenuSize(v) { store.set('menuSize', Math.round(clamp(v, 0.6, 1.8) * 100) / 100); hud.timer = 0; }
@@ -385,6 +384,8 @@ function applyLayout() {
   tools.querySelector('#dockBar').hidden = !hudLayout.floating && !hudLayout.topPos;
   tools.querySelector('#barAlpha').value = Math.round((1 - hudLayout.alpha) * 100) / 100;
   tools.querySelector('#lineBrightness').value = hudLayout.lineBrightness;
+  tools.querySelector('#gridSize').value = hudLayout.gridSize;
+  tools.querySelector('#gridSizeValue').textContent = hudLayout.gridSize;
   // the little toolbar rides on the top edge of the bar, or sits low on the left when the windows float
   const toolsTop = (hudLayout.floating ? innerHeight - 6 : $('bar').getBoundingClientRect().top) - tools.offsetHeight;
   tools.style.top = `${Math.max(40, toolsTop)}px`;
@@ -403,6 +404,7 @@ function wireLayout() {
     $('hud').style.setProperty('--barAlpha', hudLayout.alpha);
     saveLayout();
   };
+  tools.querySelector('#gridSize').oninput = (e) => { hudLayout.gridSize = +e.target.value; saveLayout(); };
   tools.querySelector('#lineBrightness').oninput = (e) => { hudLayout.lineBrightness = +e.target.value; saveLayout(); };
   // dragging the corner up or down makes every window larger or smaller
   const grow = tools.querySelector('#growBar');

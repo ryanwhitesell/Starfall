@@ -5,7 +5,7 @@
 const VOLUME_DEFAULTS = { master: 0.8, effects: 0.8, music: 0.5 };
 const MAX_VOICES = 28;
 // shortest time between two sounds of one kind, in seconds
-const GAPS = { cannon: 0.12, pulse: 0.055, plasma: 0.07, bullet: 0.045, beam: 0.25, missile: 0.14, bomb: 0.14, shield: 0.07, hull: 0.06, boom: 0.07, big: 0.2, alert: 7, intercept: 0.12, click: 0.04, final: 0.4 };
+const GAPS = { cannon: 0.12, pulse: 0.055, plasma: 0.07, bullet: 0.045, minigun: 0.05, beam: 0.25, missile: 0.14, bomb: 0.14, shield: 0.07, hull: 0.06, boom: 0.07, big: 0.2, alert: 7, intercept: 0.12, click: 0.04, final: 0.4 };
 // Piano and solo violin. Each bar has four piano pitches followed by a
 // violin phrase in MIDI notes and beat lengths. Zero is a written rest.
 const TRACKS = [
@@ -187,6 +187,8 @@ function createSound() {
     pulse: (g, pan) => { voice({ wave: 'sawtooth', from: 1500, to: 260, dur: 0.1, gain: 0.08 * g, filter: 'lowpass', cutoff: 3200, cutoffTo: 700, pan }); voice({ wave: 'sine', from: 150, to: 52, dur: 0.2, gain: 0.2 * g, pan }); },
     plasma: (g, pan) => { voice({ wave: 'sine', from: 380, to: 60, dur: 0.32, gain: 0.26 * g, pan }); voice({ wave: 'sine', from: 90, to: 36, dur: 0.4, gain: 0.22 * g, pan }); voice({ wave: 'noise', dur: 0.14, gain: 0.07 * g, filter: 'lowpass', cutoff: 900, pan }); },
     bullet: (g, pan) => { voice({ wave: 'noise', dur: 0.07, gain: 0.14 * g, filter: 'bandpass', cutoff: 1800, cutoffTo: 600, q: 0.9, pan }); voice({ wave: 'sine', from: 120, to: 42, dur: 0.18, gain: 0.26 * g, pan }); voice({ wave: 'noise', dur: 0.12, gain: 0.12 * g, filter: 'lowpass', cutoff: 520, pan }); },
+    // one round of a long tearing burst: short, dry and slightly uneven
+    minigun: (g, pan) => { voice({ wave: 'noise', dur: 0.045, gain: 0.15 * g, filter: 'bandpass', cutoff: 1500 + Math.random() * 500, cutoffTo: 700, q: 0.8, pan }); voice({ wave: 'sawtooth', from: 150 + Math.random() * 20, to: 70, dur: 0.055, gain: 0.09 * g, filter: 'lowpass', cutoff: 900, pan }); },
     missile: (g, pan) => { voice({ wave: 'noise', dur: 0.5, gain: 0.1 * g, attack: 0.08, filter: 'bandpass', cutoff: 420, cutoffTo: 2200, q: 1.2, pan }); voice({ wave: 'sine', from: 78, to: 38, dur: 0.55, gain: 0.2 * g, attack: 0.05, pan }); },
     bomb: (g, pan) => { voice({ wave: 'sine', from: 130, to: 34, dur: 0.5, gain: 0.34 * g, pan }); voice({ wave: 'noise', dur: 0.3, gain: 0.14 * g, filter: 'lowpass', cutoff: 380, cutoffTo: 70, pan }); },
   };
@@ -216,7 +218,7 @@ function createSound() {
     let booms = 0;
     for (const e of events) {
       if (e.t === 'fire' || e.t === 'beam') {
-        const w = e.weapon, kind = e.t === 'beam' ? 'beam' : w.type;
+        const w = e.weapon, kind = e.t === 'beam' ? 'beam' : w.minigun ? 'minigun' : w.type;
         const { g, pan } = place(e);
         // spinal guns and siege barrels: a crack, then a slam you feel
         if (g >= 0.04 && e.caliber !== undefined && kind !== 'plasma' && (w.visual.width > 1 || e.caliber > 1) && ready('cannon')) {

@@ -35,6 +35,7 @@ const shape = (s) => {
   const k = kit(seedOf(s.id)); SHAPES[s.id](k);
   const gun = SHAPES[s.id.replace('_', '_head_')] || (/_(silver|keep)$/.test(s.id) && SHAPES[s.id.replace('_', 'ring_')]);   // turning parts are meshes of their own
   if (s.cls === 'Building' && gun) gun(k);
+  SHAPES[s.id.replace('_', '_still_')]?.(k);
   const built = k.done();
   for (let i = 6; i < built.data.length; i += STRIDE) if (built.data[i] === 24) built.data[i] = 3;   // barrels are cold here
   return built;
