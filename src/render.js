@@ -8,7 +8,7 @@ const HDR = 'rgba16float';
 
 // what each quality level costs
 const QUALITY = {
-  low: { level: 0, scale: 0.75, maxWidth: 1280, samples: 1, bloom: 4, sky: 1024, planet: 1024, sprites: 16000, particles: 0.35, shields: 80, lodPx: 34, midPx: 130, hullPx: 1e9, rocks: 0.35, lite: true },
+  low: { level: 0, scale: 0.75, maxWidth: 1280, samples: 1, bloom: 4, sky: 1024, planet: 1024, sprites: 16000, particles: 0.35, shields: 80, lodPx: 44, midPx: 130, hullPx: 1e9, rocks: 0.35, lite: true },
   medium: { level: 1, scale: 0.9, maxWidth: 1920, samples: 1, bloom: 5, sky: 2048, planet: 1536, sprites: 36000, particles: 0.65, shields: 200, lodPx: 18, midPx: 44, hullPx: 150, rocks: 0.65 },
   high: { level: 2, scale: 1.0, maxWidth: 2560, samples: 4, bloom: 6, sky: 4096, planet: 2048, sprites: MAX_SPRITES, particles: 1.0, shields: MAX_SHIELDS, lodPx: 13, midPx: 44, hullPx: 120, rocks: 1.0 },
 };
@@ -143,10 +143,21 @@ async function createRenderer(canvas, qualityName) {
     entries: [{ binding: 0, visibility: stages, buffer: {} }, ...extra.map(([binding, kind]) => ({ binding, visibility: GPUShaderStage.FRAGMENT, [kind]: {} }))],
   });
   const skyLayout = layoutFor([[1, 'texture'], [2, 'sampler'], [3, 'texture'], [4, 'texture']]);
-  const meshLayout = layoutFor([[1, 'texture'], [2, 'sampler'], [3, 'texture']]);
+  const meshLayout = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: stages, buffer: {} },
+    ...[{ texture: {} }, { sampler: {} }, { texture: {} }, { texture: { viewDimension: '3d' } }, { sampler: {} }].map((kind, i) => ({ binding: i + 1, visibility: GPUShaderStage.FRAGMENT, ...kind }))] });
   const plainLayout = layoutFor([]);
   const bind = (layout, list) => device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer: frameBuffer } }, ...list] });
   const view = (t) => t.createView();
+  // Low reads the hulls' weathering from this block; the numbers are those hash3 gives in the shader.
+  const GRAIN = Q.lite ? 64 : 1, grain = device.createTexture({ size: [GRAIN, GRAIN, GRAIN], dimension: '3d', format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
+  {
+    const data = new Uint8Array(GRAIN ** 3), fract = (v) => v - Math.floor(v), axis = [0.1, 0.2, 0.3].map((add) => Array.from({ length: GRAIN }, (_, i) => fract(i * 0.3183099 + add) * 17));
+    let o = 0;
+    for (const z of axis[2]) for (const y of axis[1]) for (const x of axis[0]) data[o++] = fract(x * y * z * (x + y + z)) * 255;
+    device.queue.writeTexture({ texture: grain }, data, { bytesPerRow: GRAIN, rowsPerImage: GRAIN }, [GRAIN, GRAIN, GRAIN]);
+  }
+  const grainEntries = [{ binding: 4, resource: grain.createView({ dimension: '3d' }) },
+    { binding: 5, resource: device.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat', addressModeW: 'repeat' }) }];
   const skyBind = bind(skyLayout, [{ binding: 1, resource: view(textures.sky) }, { binding: 2, resource: sampler }, { binding: 3, resource: view(textures.surface) }, { binding: 4, resource: view(textures.clouds) }]);
   // A separate, reusable low-resolution bake keeps the menu battle untouched.
   function createPlanetPreview() {
@@ -199,7 +210,7 @@ async function createRenderer(canvas, qualityName) {
     lastGlobe.dataset.world = key;
     return lastGlobe;
   }
-  const meshBind = bind(meshLayout, [{ binding: 1, resource: view(textures.sky) }, { binding: 2, resource: sampler }, { binding: 3, resource: view(textures.ambient) }]);
+  const meshBind = bind(meshLayout, [{ binding: 1, resource: view(textures.sky) }, { binding: 2, resource: sampler }, { binding: 3, resource: view(textures.ambient) }, ...grainEntries]);
   const plainBind = bind(plainLayout, []);
 
   const additive = { color: { srcFactor: 'one', dstFactor: 'one' }, alpha: { srcFactor: 'one', dstFactor: 'one' } };
@@ -360,7 +371,7 @@ async function createRenderer(canvas, qualityName) {
       context.configure({ device, format, alphaMode: 'opaque' });
       const uniform = buffer(FRAME_FLOATS * 4, GPUBufferUsage.UNIFORM), instance = buffer(INST_FLOATS * 4, GPUBufferUsage.VERTEX);
       studio = { picture, context, uniform, instance, w: 0, h: 0,
-        mesh: device.createBindGroup({ layout: meshLayout, entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: view(textures.sky) }, { binding: 2, resource: sampler }, { binding: 3, resource: view(textures.ambient) }] }) };
+        mesh: device.createBindGroup({ layout: meshLayout, entries: [{ binding: 0, resource: { buffer: uniform } }, { binding: 1, resource: view(textures.sky) }, { binding: 2, resource: sampler }, { binding: 3, resource: view(textures.ambient) }, ...grainEntries] }) };
     }
     const S = studio;
     if (S.w !== w || S.h !== h) {

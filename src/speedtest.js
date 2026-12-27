@@ -37,7 +37,9 @@ async function speedTest() {
       if (i % 20 === 19) await wait(0);
     }
     const ships = G.sim.ships, x = ships.reduce((a, s) => a + s.x, 0) / ships.length, z = ships.reduce((a, s) => a + s.z, 0) / ships.length;
-    await wait(1500);
+    // look close once first, so that loading the detailed ships is not measured
+    run.view = { x, z, dist: 120, wantDist: 120, yaw: 0.9, pitch: 0.75 };
+    await wait(2500);
     for (const [name, dist, change = {}] of SPEED_STAGES) {
       if (run.stopped) break;
       $('speedStage').textContent = `Speed test ${stages.length + 1} of ${SPEED_STAGES.length}: ${name}`;

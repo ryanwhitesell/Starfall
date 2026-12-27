@@ -394,7 +394,7 @@ function createFx(renderer) {
     }
     flashes.length = n;
     // newest flashes win the limited light slots
-    const slots = [8, 16, 32][Q.level];
+    const slots = [4, 16, 32][Q.level];
     let nl = 0;
     for (let i = flashes.length - 1; i >= 0 && nl < slots; i--) {
       const f = flashes[i];

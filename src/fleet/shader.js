@@ -4,6 +4,8 @@ const WGSL_FLEET = WGSL_COMMON + /*wgsl*/`
 @group(0) @binding(1) var skyTex: texture_2d<f32>;
 @group(0) @binding(2) var samp: sampler;
 @group(0) @binding(3) var ambientTex: texture_2d<f32>;
+@group(0) @binding(4) var grainTex: texture_3d<f32>;
+@group(0) @binding(5) var grainSamp: sampler;
 override WARP: bool = true;
 override LITE: bool = false;      // weak devices: the same paints with less texture in them
 struct Hull {
@@ -45,11 +47,17 @@ struct VOut {
   return o;
 }
 
+// the same noise read from a small ready-made block on weak devices, instead of worked out for every pixel
+fn grain(p: vec3f) -> f32 {
+  if (!LITE) { return noise3(p); }
+  let f = fract(p);
+  return textureSampleLevel(grainTex, grainSamp, (floor(p) + f * f * (3.0 - 2.0 * f) + 0.5) / 64.0, 0.0).r;
+}
 // layered noise; a weak device gets one layer or two, at the same average
 fn layers(p: vec3f, n: i32) -> f32 {
   if (!LITE) { return fbm(p, n); }
-  if (n < 4) { return noise3(p) * (1.0 - exp2(-f32(n))); }
-  return (noise3(p) * 0.67 + noise3(p * 2.03 + vec3f(17.1, 31.7, 5.3)) * 0.33) * 0.9375;
+  if (n < 4) { return grain(p) * (1.0 - exp2(-f32(n))); }
+  return (grain(p) * 0.67 + grain(p * 2.03 + vec3f(17.1, 31.7, 5.3)) * 0.33) * 0.9375;
 }
 fn h2(p0: vec2f) -> f32 {
   var p = fract(p0 * vec2f(0.1031, 0.1030) + 0.07);
@@ -132,7 +140,7 @@ const THIRD = array<vec3f, 10>(vec3f(0.5), vec3f(0.51, 0.51, 0.46), vec3f(0.52, 
   let lit = dot(H.tone.yzw, vec3f(1.0)) > 0.0 && !ghost;
   let G = select(vec3f(1.0, 0.18, 0.015), H.tone.yzw, lit);
   let T = F.eye.w;
-  if (detail > 0.0) { fine = mix(0.5, noise3(P * 5.0), clamp(1.5 - px * 5.0, 0.0, 1.0)); }
+  if (detail > 0.0) { fine = mix(0.5, grain(P * 5.0), clamp(1.5 - px * 5.0, 0.0, 1.0)); }
 
   if (m <= 3 || (m >= 6 && m <= 9) || m == 19 || m == 24) {
     let fin0 = base * H.tone.x;
@@ -174,9 +182,9 @@ const THIRD = array<vec3f, 10>(vec3f(0.5), vec3f(0.51, 0.51, 0.46), vec3f(0.52, 
         c = mix(c, i.accent.rgb * 0.55 + 0.03, smoothstep(w, w - soft, abs(u - w * 3.1)) * chip);
       }
     }
-    let run = noise3(vec3f(P.x * 3.0, P.y * 0.5, P.z * 3.0));
+    let run = grain(vec3f(P.x * 3.0, P.y * 0.5, P.z * 3.0));
     c *= mix(1.0, 0.55 + 0.5 * run, smoothstep(0.42, 0.75, grime) * 0.75);
-    let bareEdge = wear * smoothstep(0.30, 0.62, fine * 0.55 + noise3(P * 1.3) * 0.6);
+    let bareEdge = wear * smoothstep(0.30, 0.62, fine * 0.55 + grain(P * 1.3) * 0.6);
     c = mix(c, vec3f(0.27, 0.27, 0.265), bareEdge * 0.55);
     metal = mix(metal, 0.8, bareEdge * 0.6);
     rough = mix(rough, 0.36, bareEdge * 0.6);
@@ -207,16 +215,16 @@ const THIRD = array<vec3f, 10>(vec3f(0.5), vec3f(0.51, 0.51, 0.46), vec3f(0.52, 
   } else if (m == 12) { c = mix(vec3f(0.50, 0.36, 0.40), THIRD[finish] * 2.0, 0.45) * (0.7 + 0.5 * fine); metal = 0.85; rough = 0.30; }
   else if (m == 14) {
     // engraved silver
-    let br = noise3(vec3f(P.x * 0.9, P.y * 7.0, P.z * 7.0));
+    let br = grain(vec3f(P.x * 0.9, P.y * 7.0, P.z * 7.0));
     c = THIRD[finish] * 1.6 * (0.55 + 0.35 * br + 0.35 * grime) * (0.8 + 0.35 * fract(sd * 5.0));
     if (detail > 0.0) { let w = plates(q * vec2f(1.0, 1.6) + layers(P * 0.3, 2) * 2.0, 7.0, 2.0); c *= 1.0 - 0.45 * line(w.x, 0.03, px) * detail; }
     c *= 1.0 - 0.8 * smoothstep(0.13, 0.0, wear) * step(0.003, wear);
     c = mix(c, vec3f(0.55, 0.50, 0.44), smoothstep(0.88, 1.0, wear) * 0.8);
     c = mix(c, c * vec3f(0.50, 0.40, 0.31), smoothstep(0.44, 0.68, grime) * 0.8);
-    if (detail > 0.0) { n = normalize(n + (vec3f(noise3(P * 3.0), noise3(P * 3.0 + 9.0), noise3(P * 3.0 + 19.0)) - 0.5) * 0.3 * detail); }
+    if (detail > 0.0) { n = normalize(n + (vec3f(grain(P * 3.0), grain(P * 3.0 + 9.0), grain(P * 3.0 + 19.0)) - 0.5) * 0.3 * detail); }
     metal = 0.85;
     rough = 0.40 + 0.22 * fine;
-  } else if (m == 15) { c = vec3f(0.40, 0.27, 0.155) * (0.6 + 0.8 * noise3(P * 2.0)); metal = 0.9; rough = 0.36; }
+  } else if (m == 15) { c = vec3f(0.40, 0.27, 0.155) * (0.6 + 0.8 * grain(P * 2.0)); metal = 0.9; rough = 0.36; }
   else if (m == 13) {
     // cut crystal lit from within
     let w = plates(P.xz + P.y * 0.6, 3.2, 1.0);
@@ -228,9 +236,9 @@ const THIRD = array<vec3f, 10>(vec3f(0.5), vec3f(0.51, 0.51, 0.46), vec3f(0.52, 
     rough = 0.09;
   } else if (m == 22) {
     // rough chitin
-    let r = noise3(vec3f(P.x * 1.2, P.y * 4.0, P.z * 4.0));
+    let r = grain(vec3f(P.x * 1.2, P.y * 4.0, P.z * 4.0));
     let z = layers(P * 0.4 + sd * 7.0, 3);
-    if (detail > 0.0) { n = normalize(n + (vec3f(noise3(P * 2.6), noise3(P * 2.6 + 9.0), noise3(P * 2.6 + 19.0)) - 0.5) * 0.75 * detail * clamp(1.6 - px * 2.6, 0.0, 1.0)); }
+    if (detail > 0.0) { n = normalize(n + (vec3f(grain(P * 2.6), grain(P * 2.6 + 9.0), grain(P * 2.6 + 19.0)) - 0.5) * 0.75 * detail * clamp(1.6 - px * 2.6, 0.0, 1.0)); }
     c = mix(vec3f(0.022, 0.016, 0.026), base * 0.75, smoothstep(0.35, 0.8, z)) * (0.55 + 0.8 * r) * (0.7 + 0.6 * fract(sd * 9.0));
     c += SECOND[finish] * pow(1.0 - ndv, 3.0) * 0.35;
     c = mix(c, vec3f(0.36, 0.27, 0.27), smoothstep(0.35, 1.0, wear) * (0.25 + 0.5 * fine));
@@ -299,12 +307,12 @@ const THIRD = array<vec3f, 10>(vec3f(0.5), vec3f(0.51, 0.51, 0.46), vec3f(0.52, 
     // battle damage: scorching, then glowing cracks
     let dmg = i.hull.a;
     let W = P * 0.45;
-    let burn = noise3(W * 0.55) * 0.65 + noise3(W * 1.8) * 0.35;
+    let burn = grain(W * 0.55) * 0.65 + grain(W * 1.8) * 0.35;
     let scorch = smoothstep(1.0 - dmg * 0.85, 1.12 - dmg * 0.85, burn);
     c *= 1.0 - scorch * 0.85;
     emit *= 1.0 - scorch * 0.9;
     rough = mix(rough, 0.9, scorch);
-    let crack = 1.0 - smoothstep(0.0, 0.07, abs(noise3(W * 1.4) - 0.5));
+    let crack = 1.0 - smoothstep(0.0, 0.07, abs(grain(W * 1.4) - 0.5));
     emit += vec3f(1.0, 0.32, 0.05) * crack * scorch * 2.4 * (0.7 + 0.3 * sin(F.eye.w * 9.0 + P.x * 0.6));
   }
   rough = clamp(rough, 0.07, 0.95);
