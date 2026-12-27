@@ -398,6 +398,7 @@ async function createRenderer(canvas, qualityName) {
   }
 
   const stats = { triangles: 0, instances: 0 };
+  const renderer = { skip: '' };   // the speed test leaves parts of the picture out
   const staged = new Float32Array(MAX_INSTANCES * INST_FLOATS);
   function draw(counts) {
     writeEnvironment();
@@ -420,7 +421,7 @@ async function createRenderer(canvas, qualityName) {
     if (shields) device.queue.writeBuffer(shieldBuffer, 0, shieldData, 0, shields * SHIELD_FLOATS);
 
     const enc = device.createCommandEncoder();
-    if (targets.far) full(enc, targets.far, skyFarPipe, skyBind);
+    if (targets.far && renderer.skip !== 'sky') full(enc, targets.far, skyFarPipe, skyBind);
     const pass = enc.beginRenderPass({
       colorAttachments: [SAMPLES > 1
         ? { view: targets.msaa, resolveTarget: targets.scene, loadOp: 'clear', storeOp: 'discard' }
@@ -439,15 +440,17 @@ async function createRenderer(canvas, qualityName) {
       pass.draw(m.verts, m.draw);
     }
     for (const m of meshes.values()) {
-      if (!m.draw || !m.hull) continue;
+      if (!m.draw || !m.hull || renderer.skip === 'hulls') continue;
       use(m.jumping ? fleetJumpPipe : fleetPipe);
       pass.setBindGroup(1, m.group);
       pass.setVertexBuffer(1, instanceBuffer, m.offset * INST_FLOATS * 4);
       for (const p of m.now) drawPart(pass, p, m.draw);
     }
-    pass.setPipeline(skyPipe);
-    pass.setBindGroup(0, targets.sky);
-    pass.draw(3);
+    if (renderer.skip !== 'sky') {
+      pass.setPipeline(skyPipe);
+      pass.setBindGroup(0, targets.sky);
+      pass.draw(3);
+    }
     pass.setBindGroup(0, plainBind);
     if (shields) {
       pass.setPipeline(shieldPipe);
@@ -455,18 +458,20 @@ async function createRenderer(canvas, qualityName) {
       pass.setVertexBuffer(1, shieldBuffer);
       pass.draw(sphere.length / 3, shields);
     }
-    if (sprites) {
+    if (sprites && renderer.skip !== 'sprites') {
       pass.setPipeline(spritePipe);
       pass.setVertexBuffer(0, spriteBuffer);
       pass.draw(6, sprites);
     }
     pass.end();
 
-    for (let i = 0; i < targets.mips.length; i++) full(enc, targets.mips[i], downPipe, targets.down[i]);
-    for (let i = targets.mips.length - 2; i >= 0; i--) full(enc, targets.mips[i], upPipe, targets.up[i], 'load');
+    if (renderer.skip !== 'bloom') {
+      for (let i = 0; i < targets.mips.length; i++) full(enc, targets.mips[i], downPipe, targets.down[i]);
+      for (let i = targets.mips.length - 2; i >= 0; i--) full(enc, targets.mips[i], upPipe, targets.up[i], 'load');
+    }
     full(enc, ctx.getCurrentTexture().createView(), finalPipe, targets.final);
     device.queue.submit([enc.finish()]);
   }
 
-  return { device, errors, meshes, addMesh, addHull, hullPart, portrait, frameData, spriteData, shieldData, resize, draw, setEnvironment, previewPlanet, quality: Q, stats, gpu: [adapter.info?.vendor, adapter.info?.architecture, adapter.info?.description, compat && 'compatibility mode'].filter(Boolean).join(' ') };
+  return Object.assign(renderer, { device, errors, meshes, addMesh, addHull, hullPart, portrait, frameData, spriteData, shieldData, resize, draw, setEnvironment, previewPlanet, quality: Q, stats, gpu: [adapter.info?.vendor, adapter.info?.architecture, adapter.info?.description, compat && 'compatibility mode'].filter(Boolean).join(' ') });
 }

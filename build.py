@@ -6,9 +6,9 @@ import pathlib
 
 here = pathlib.Path(__file__).parent
 # concatenation order matters
-FILES = ['crashlog.js', 'dmath.js', 'state.js', 'tech.js', 'ai.js', 'sim.js', 'powers.js', 'meshes.js', 'fleet-models.js', 'sockets.js', 'blueprints.js', 'shipyard.js',
+FILES = ['crashlog.js', 'dmath.js', 'state.js', 'profiler.js', 'tech.js', 'ai.js', 'sim.js', 'powers.js', 'meshes.js', 'fleet-models.js', 'sockets.js', 'blueprints.js', 'shipyard.js',
          'fleet/kit.js', 'fleet/human.js', 'fleet/alien.js', 'fleet/stations.js', 'fleet/hull.js', 'fleet/store.js', 'shaders.js', 'fleet/shader.js', 'render.js', 'fx.js', 'sound.js', 'fleet/guns.js',
-         'scene.js', 'hud.js', 'input.js', 'menu.js', 'admin.js', 'ship-pickers.js', 'protocol.js', 'fleet-presets.js', 'appearance.js', 'net.js', 'editors.js', 'edit-tools.js', 'sizes.js', 'yard-ui.js', 'tutorial.js', 'main.js']
+         'scene.js', 'hud.js', 'input.js', 'menu.js', 'admin.js', 'ship-pickers.js', 'protocol.js', 'fleet-presets.js', 'appearance.js', 'net.js', 'editors.js', 'edit-tools.js', 'sizes.js', 'speedtest.js', 'yard-ui.js', 'tutorial.js', 'main.js']
 
 data = {p.stem: json.loads(p.read_text(encoding='utf8')) for p in sorted((here / 'data').glob('*.json'))}
 

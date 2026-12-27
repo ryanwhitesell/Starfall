@@ -125,3 +125,30 @@ test('the log keeps server events and bounded player reports across a restart',a
   fs.appendFileSync(log.file,'{"half a li');
   assert.equal(createLog(dir).recent()[0].event,'player: script error');
 });
+
+test('performance measurements go to their own bounded file',async t=>{
+  const {createLog}=require('../log.cjs'), {createServer}=require('../server.cjs');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'starfall-profile-'));
+  const log=createLog(dir), server=createServer({log});
+  t.after(()=>{ server.close(); fs.rmSync(dir,{recursive:true,force:true}); });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const url='http://127.0.0.1:'+server.address().port;
+  const post=async(body,origin=url)=>(await fetch(url+'/api/profile',{method:'POST',headers:{origin},body:typeof body==='string'?body:JSON.stringify(body)})).status;
+  const sample={kind:'play',fps:31.5,frame:[30,50,60,90],ago:20,time:'never',parts:{draw:1}};
+  assert.equal(await post({page:'p',build:'b',device:{browser:'x'.repeat(9000)},samples:[sample,sample]}),202);
+  assert.equal(await post({samples:[sample]},'https://other.example.org'),403);
+  for(const bad of ['nonsense',{},{samples:[]},{samples:[null]},{samples:[{}]},{samples:Array(21).fill(sample)}]) assert.equal(await post(bad),400);
+  assert.equal(await post({samples:[{kind:'x'.repeat(70000)}]}),413);
+  const lines=log.profiles().trim().split('\n').map(l=>JSON.parse(l));
+  assert.equal(lines.length,2);
+  assert.equal(lines[0].fps,31.5);
+  assert.equal(lines[0].device.browser.length,4000);
+  const age=Date.now()-Date.parse(lines[0].time);
+  assert.ok(age>=20000 && age<40000);
+  assert.equal(log.recent().length,0);
+  // the newest whole lines when there is too much to hand over
+  assert.equal(log.profiles(log.profiles().length-10).trim().split('\n').length,1);
+  let last;
+  for(let i=0;i<250;i++) last=await post({samples:[sample]});
+  assert.equal(last,429);
+});

@@ -28,6 +28,7 @@ screens.admin = {
         <label>Show <select id="logFilter"><option value="problems">Problems</option><option value="all">Everything</option></select></label>
         <button type="button" id="logRefresh">Refresh</button>
         <button type="button" id="logSave">Download</button>
+        <button type="button" id="profileSave">Download performance data</button>
       </div>
       <p id="logCount" class="dim"></p>
       <div id="logList" class="adminLog"></div>
@@ -81,12 +82,19 @@ screens.admin = {
     }
     $('logFilter').onchange=showLogs;
     $('logRefresh').onclick=loadLogs;
-    $('logSave').onclick=()=>{
+    function download(name,text) {
       const link=document.createElement('a');
-      link.href=URL.createObjectURL(new Blob([entries.slice().reverse().map(e=>JSON.stringify(e)).join('\n')+'\n'],{type:'text/plain'}));
-      link.download='starfall-log.txt';
+      link.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));
+      link.download=name;
       link.click();
       setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+    }
+    $('logSave').onclick=()=>download('starfall-log.txt',entries.slice().reverse().map(e=>JSON.stringify(e)).join('\n')+'\n');
+    $('profileSave').onclick=async()=>{
+      try {
+        const {text}=await request('profile');
+        if (text) download('starfall-profile.txt',text); else message('No performance data yet.');
+      } catch (err) { message(err.message,true); }
     };
     back.onclick=()=>{
       if (token) request('logout').catch(()=>{});

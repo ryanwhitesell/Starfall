@@ -117,7 +117,7 @@ npm start
 
 Visit [localhost](http://localhost:3000/) in two browser windows. Rebuild and restart after source or data changes. Python only runs at build time. The server serves the game and designer from `dist/` and keeps the generated server rules private. To regenerate game data edit `tools/make_data.py`, run it and rebuild.
 
-For optional browser checks with Chrome installed, run `npm install --no-save --package-lock=false playwright-core@1.66.1`, then `node tools/smoke.cjs`, `node tools/smoke.cjs fleet` `node tools/editor-smoke.cjs` and `node tools/admin-smoke.cjs`. They launch temporary headless Chrome profiles with software WebGPU.
+For optional browser checks with Chrome installed, run `npm install --no-save --package-lock=false playwright-core@1.66.1`, then `node tools/smoke.cjs`, `node tools/smoke.cjs fleet` `node tools/editor-smoke.cjs`, `node tools/profile-smoke.cjs` and `node tools/admin-smoke.cjs`. They launch temporary headless Chrome profiles with software WebGPU.
 
 ## Server admin
 
@@ -132,6 +132,14 @@ On a fresh installation set `STARFALL_ADMIN_PASSWORD` for the first launch to en
 **Log** (shown once you sign in) lists what went wrong, newest first: script and graphics errors from players' browsers, tabs that crashed, lost connections, desyncs, held-up matches and server crashes. Open an entry for its details, or choose **Download** for a text copy.
 
 The log is written to the git-ignored `logs/starfall.log` beside `server.yaml`, 2 MB at most plus one older file. Read it on the server with `node tools/logs.cjs --problems`. When a match breaks, its setup and every order are saved next to it as `match-*.json`; the last ten are kept. The log holds player names, room ids, browser versions and graphics card names. It leaves out network addresses, chat, invitation secrets and passwords.
+
+### Performance measurements
+
+Every browser measures how smoothly the game runs and sends a short summary to the server twice a minute: frame times, how the work was divided, what was on screen, and the kind of device. No names, rooms or chat are included. It is on by default; a player can switch it off in **Settings**.
+
+**Settings → Run speed test** draws one fixed battle from three distances, then again with parts of the picture left out, and saves the result with the rest. It takes about a minute. Run it before and after a change to compare them.
+
+Measurements go to the git-ignored `logs/profile.jsonl`, 20 MB at most plus one older file. Choose **Download performance data** in Server admin, then sum the file up with `node tools/profile.cjs starfall-profile.txt`. On the server itself, `node tools/profile.cjs` needs no file.
 
 Player names, faction, sub-faction, available color, match title, listing preference and host rules are remembered per browser origin. Room secrets and admin credentials are excluded from player storage.
 

@@ -349,7 +349,7 @@ function createServer(options={}) {
   const originOK = req => origins.size
     ? origins.has(req.headers.origin)
     : req.headers.origin === 'http://' + req.headers.host;
-  const reports=[];
+  const reports=[], profiles=[];
   let draining=false, lastTick=Date.now();
   const metrics={disconnects:0,desyncs:0,stalls:0,maxTickDelayMs:0};
   const server=http.createServer(async(req,res)=>{
@@ -383,6 +383,27 @@ function createServer(options={}) {
         if (typeof event!=='string') return reply(400,{});
         const player=rooms.get(details.room)?.members.find(p=>p.slot===details.slot)?.name;
         log.write(level,'player: '+cleanText(event).slice(0,60),{player,...details});
+        return reply(202,{});
+      } catch { return reply(400,{}); }
+    }
+    if (path==='/api/profile' && req.method==='POST') {
+      if (!originOK(req)) return reply(403,{});
+      const now=Date.now();
+      while (profiles.length && profiles[0]<now-60000) profiles.shift();
+      if (profiles.length>=240) return reply(429,{});
+      profiles.push(now);
+      try {
+        let body='';
+        req.setEncoding('utf8');
+        for await (const chunk of req) {
+          body+=chunk;
+          if (body.length>65536) return reply(413,{});
+        }
+        const {page,build,device,samples}=JSON.parse(body);
+        if (!Array.isArray(samples) || !samples.length || samples.length>20 || !samples.every(s=>s && typeof s.kind==='string')) return reply(400,{});
+        log.profile(samples.map(({ago,time,...sample})=>({
+          time:new Date(now-1000*Math.max(0,Math.min(86400,Number(ago) || 0))).toISOString(),
+          page:cleanText(page).slice(0,20),build:cleanText(build).slice(0,20),device,...sample})));
         return reply(202,{});
       } catch { return reply(400,{}); }
     }

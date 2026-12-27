@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const LEVELS = ['info','warn','error'];
-const KEEP = 500, MAX_BYTES = 2e6, MAX_MATCHES = 10;
+const KEEP = 500, MAX_BYTES = 2e6, MAX_MATCHES = 10, MAX_PROFILE = 20e6;
 
 // Reports come from outside: plain values only, bounded in depth, count and length.
 function tidy(value, depth = 0) {
@@ -49,8 +49,26 @@ function createLog(dir) {
       return name;
     } catch (error) { console.error('Could not save the match:', error.message); }
   }
+  // Performance measurements from players' browsers, one per line, kept apart so that they never push out a crash.
+  const profileFile = dir && path.join(dir, 'profile.jsonl');
+  function profile(entries) {
+    if (!dir) return;
+    try {
+      if (fs.existsSync(profileFile) && fs.statSync(profileFile).size > MAX_PROFILE) fs.renameSync(profileFile, profileFile + '.1');
+      fs.appendFileSync(profileFile, entries.map(e => JSON.stringify(tidy(e)) + '\n').join(''));
+    } catch (error) { console.error('Could not save the measurements:', error.message); }
+  }
+  // the newest of them as text, whole lines only
+  function profiles(most = 8e6) {
+    let text = '';
+    for (const f of dir ? [profileFile, profileFile + '.1'] : []) {
+      try { text = fs.readFileSync(f, 'utf8') + text; } catch { /* nothing there yet */ }
+      if (text.length >= most) break;
+    }
+    return text.length > most ? text.slice(text.indexOf('\n', text.length - most) + 1) : text;
+  }
   return {
-    file, match,
+    file, match, profile, profiles,
     info: (event, details) => write('info', event, details),
     warn: (event, details) => write('warn', event, details),
     error: (event, details) => write('error', event, details),

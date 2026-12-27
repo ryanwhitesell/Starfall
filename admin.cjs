@@ -126,6 +126,7 @@ function createAdmin({file, active, restart, roomCount, instance, log}) {
     if (!sessions.has(token)) return error(401,'Session expired. Open Server admin again.');
     if (m.action==='logout') { sessions.delete(token); return reply(200,{}); }
     if (m.action==='logs') return reply(200,{entries:log.recent().reverse()});
+    if (m.action==='profile') return reply(200,{text:log.profiles()});
     if (busy) return error(409,'A server change is already in progress.');
     if (!['save','restart','update'].includes(m.action)) return error(400,'Unknown action.');
     busy=true;

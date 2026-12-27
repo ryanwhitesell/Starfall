@@ -19,6 +19,12 @@ crashlog.describe(() => ({
   fps: Math.round(fps), memoryMB: performance.memory && Math.round(performance.memory.usedJSHeapSize / 1e6), ping: G.net?.ping,
 }));
 
+profiler.describe({ browser: navigator.userAgent, cores: navigator.hardwareConcurrency, memoryGB: navigator.deviceMemory, screen: `${screen.width}x${screen.height}`, pixelRatio: devicePixelRatio, touch: !!G.touch, gpu: G.renderer.gpu }, () => ({
+  screen: currentScreen || 'battle', quality: G.renderer.quality.level, mode: G.started ? G.setup?.mode : undefined, map: G.started ? G.setup?.map?.name : undefined, online: !!G.net, paused: G.paused,
+  simTime: G.sim && Math.round(G.sim.time), ships: G.sim?.ships.length, shots: G.sim?.shots.length, sprites: G.fx.count(), triangles: Math.round(G.renderer.stats.triangles), instances: G.renderer.stats.instances,
+  zoom: Math.round(cam.dist), size: `${view.w}x${view.h}`, scale: Math.round(resolutionScale * 100) / 100, memoryMB: performance.memory && Math.round(performance.memory.usedJSHeapSize / 1e6), ping: G.net?.ping,
+}));
+
 // ships designed in the builder need their own meshes
 function loadCustomMeshes(custom) {
   for (const [id, ship] of Object.entries(custom?.ships || {})) addShipMesh(id, customModel(ship.design, ship.radius), ship.radius);
@@ -83,6 +89,7 @@ async function startMatch(setup, after = null, net = null) {
   screens.loading = { html: () => '<h2>Charting the sector…</h2>' };
   showScreen('loading');
   await new Promise((r) => setTimeout(r, 30));
+  const began = performance.now();
   try {
     await prepare(setup);
   } catch (error) {
@@ -105,6 +112,7 @@ async function startMatch(setup, after = null, net = null) {
   cam.dist = cam.wantDist = war ? 210 : 260;
   cam.pitch = 0.92;
   G.started = true;
+  if (!speedRun) profiler.add('match loaded', { seconds: Math.round((performance.now() - began) / 100) / 10, mode: setup.mode, map: setup.map.name, quality: G.renderer.quality.level });
   crashlog.note(`match: ${setup.mode} on ${setup.map.name}, ${net ? 'online' : 'solo'}, ${G.sim.ships.length} ships`);
   hud.ended = false;
   $('hud').hidden = false;
@@ -147,16 +155,18 @@ function frame(now) {
   crashlog.frame(now);
   const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
-  if (loading || !G.sim) return;
+  if (loading || !G.sim) { profiler.pause(); return; }
+  profiler.begin(now);
   if (real > 0) fps += (1 / real - fps) * Math.min(0.25, real * 3);
   const time = now / 1000;
   const Q = G.renderer.quality;
 
-  // weak devices trade resolution for frame rate
+  // weak devices trade resolution for frame rate; the speed test needs it to hold still
+  if (speedRun) { slowFor = 0; Object.assign(cam, speedRun.view); }
   slowFor = fps < 42 ? slowFor + real : fps > 56 ? Math.min(0, slowFor) - real : 0;
   if (slowFor > 1.5 && resolutionScale > 0.5) { resolutionScale = Math.max(0.5, resolutionScale - (fps < 25 ? 0.2 : 0.1)); slowFor = 0; }
   if (slowFor < -12 && resolutionScale < 1) { resolutionScale = Math.min(1, resolutionScale + 0.1); slowFor = 0; }
-  const scale = Math.min(Math.min(devicePixelRatio || 1, 2) * Q.scale, Q.maxWidth / innerWidth) * resolutionScale;
+  const scale = Math.min(Math.min(devicePixelRatio || 1, 2) * Q.scale, Q.maxWidth / innerWidth) * (speedRun ? speedRun.scale || 1 : resolutionScale);
   const bar = G.started ? Math.round($('bar').getBoundingClientRect().height) : 0;
   // Keep picking and HUD overlays in the playable area. The 3D world continues
   // underneath a translucent dock, which still owns its own pointer events.
@@ -171,6 +181,7 @@ function frame(now) {
 
   const t0 = performance.now();
   let steps = 0;
+  profiler.part('other');
   if (G.net && G.started) {
     steps = G.net.frame(real, stepSim);
     accumulator = G.net.phase;
@@ -185,18 +196,22 @@ function frame(now) {
       if (performance.now() - t0 > 40) { accumulator = 0; break; }
     }
   }
+  profiler.part('rules');
   if (steps) simMs += ((performance.now() - t0) / steps - simMs) * 0.05;
 
   if (G.started) panKeys(real);
   else if (G.preview) { panKeys(real); updateRange(real); updateSizes(); cam.yaw += real * (currentScreen === 'ships' && editorCam.spin ? 0.3 : 0); }
   else {
     cam.yaw += real * 0.02;
-    if (G.sim.winner !== -1 || G.sim.time > 90) { menuBattle(); return; }
+    if (G.sim.winner !== -1 || G.sim.time > 90) { profiler.pause(); menuBattle(); return; }
   }
   updateCamera(real, time);
   SOUND.update(real);
   const counts = buildScene(G.paused ? 1 : clamp(accumulator / DT, 0, 1), real, time);
+  profiler.part('scene');
   G.renderer.draw(counts);
+  profiler.part('draw');
+  profiler.watch(G.renderer.device.queue);
   if(G.preview && currentScreen==='ships' && liveSockets && G.sim.ships.length)
     $('socketOverlay')?.paint(G.sim.ships[0]);
   if (G.started) {
@@ -205,7 +220,9 @@ function frame(now) {
     if (miniTimer <= 0) { miniTimer = 0.1; drawMini(mini, mc); }
     updateHud(real, fps);
     updateTutorial();
+    profiler.part('panels');
   }
+  profiler.end();
 }
 
 // ---------------------------------------------------------------- wiring
@@ -237,6 +254,7 @@ $('watch').onclick = () => { $('end').hidden = true; };
 await menuBattle();
 $('boot').hidden = true;
 showScreen(location.hash.startsWith('#join=') ? 'online' : 'main');
+profiler.add('started', { seconds: Math.round(performance.now() / 100) / 10, quality: G.renderer.quality.level });
 requestAnimationFrame(frame);
 
 // hook for testing from the browser console
@@ -246,7 +264,7 @@ window.game = {
   screen: (x, z) => project(x, 0, z),
   // fills the frame's buffers once, for measuring what drawing them costs
   bufs: () => buildScene(1, 1 / 120, performance.now() / 1000),
-  start: startMatch,
+  start: startMatch, profiler, speedTest, get speedResult() { return speedResult; },
   // time whole frames without waiting on the screen: the biggest battle there is, from `at` seconds in
   async bench(at = 25, dist = 900, frames = 300) {
     const map = allMaps().maelstrom;
