@@ -210,7 +210,7 @@ for(const mode of ['skirmish','fleet']) test(mode+' seeded replay',()=>{
     for(const sim of sims) sim.step(i===3?[cmd]:[]);
     if(i%30===29) assert.equal(sims[0].hash(),sims[1].hash());
   }
-  assert.equal(sims[0].hash(),mode==='fleet'?4281400353:1177383975);
+  assert.equal(sims[0].hash(),mode==='fleet'?3513979195:2930271215);
 });
 
 test('thirty simulated minutes keep replay and hash buffers bounded',()=>{

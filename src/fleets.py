@@ -4,15 +4,27 @@ from copy import deepcopy
 
 # toughness by ship; measured with equal-number fights inside each class
 TOUGH=dict(
-    dart=1.09,delta_sabre=.8,glider=1.44,stingtail=.97,trisk=1.25,needlefish=.97,
-    anvil=1.19,gravedigger=.8,stingray=.8,bloat_ray=.72,alien_maw=1.25,shroud=1.25,
-    sawback=1.07,warhound=1.25,nightjar=.87,talon=1.14,wasp_queen=1,hookbill=.85,
-    longbow=.92,hammerhead=1.13,tuning_fork=1.02,brickwork=.8,vesper=1.09,
-    split_crown=.82,bellflower=.8,sabre_ray=1.14,broken_ring=1.25,
-    vengeance=.84,ravager=1.21,widow=1.18,
-    sovereign=1.39,citadel=1.32,trident_mass=1.14,orbital_hammer=1.36,warden_keel=1.5,umbra=1.2,
-    tide_sovereign=.82,sun_lance=.83,orchid=.78,dread_maw=.64,thorn_cathedral=1.25,brood_ark=.68,
-    eclipse_gate=.8,basilisk=.84,obelisk=1.1)
+    dart=1.09,delta_sabre=.8,glider=1.368,stingtail=.97,trisk=1.25,needlefish=1.018,
+    anvil=1.283,gravedigger=.8,stingray=.8,bloat_ray=0.752,alien_maw=1.221,shroud=1.166,
+    sawback=1.07,warhound=1.343,nightjar=0.888,talon=1.14,wasp_queen=0.927,hookbill=.85,
+    longbow=0.996,hammerhead=1.13,tuning_fork=1.099,brickwork=0.88,vesper=1.09,
+    split_crown=0.783,bellflower=0.736,sabre_ray=1.099,broken_ring=1.25,
+    vengeance=0.811,ravager=1.26,widow=1.215,
+    sovereign=1.615,citadel=1.32,trident_mass=1.189,orbital_hammer=1.601,warden_keel=1.54,umbra=1.238,
+    tide_sovereign=0.794,sun_lance=0.792,orchid=.78,dread_maw=0.55,thorn_cathedral=1.199,brood_ark=0.645,
+    eclipse_gate=0.761,basilisk=0.804,obelisk=0.898)
+
+# How much longer everything lasts than the numbers in data/ and below say. It scales health, healing, and the
+# attacks that belong to no gun (the Orbital Lance, mines, reactor blasts), so only the length of a fight changes.
+HEALTH=1.5
+
+def raise_health(data):
+    data['health']=HEALTH
+    for unit in [*data['ships'].values(),*data['structures'].values()]:
+        for part in ('hull','armor','shield'): unit[part]=round(unit[part]*HEALTH)
+        unit['shieldRegen']=round(unit['shieldRegen']*HEALTH,3)
+        for part in ('repair','recharge'):
+            if unit.get('aura',{}).get(part): unit['aura'][part]*=HEALTH
 
 def expand_fleets(data):
     weapons = data['weapons']
@@ -132,7 +144,7 @@ def expand_fleets(data):
         unique=groups[-1][-4:]
         units=[g[0] for g in groups[:5]]+[k for g in groups for k in g if k not in unique and k not in [r[0] for r in groups[:5]]]
         # fleet battles have no economy to even things out, so each branch is balanced for them alone
-        tough=dict(line=.941,ops=1.155,militia=1.256,engineers=1.154,zealot=.972,artisans=.964,vassal=1.247,silent=1.049)
+        tough=dict(line=.949,ops=1.165,militia=1.275,engineers=1.164,zealot=.959,artisans=.958,vassal=1.223,silent=1.048)
         subs={}
         for unit,(key,name,passive,title,effect,text) in zip(unique,branches[:4] if navy else branches[4:]):
             subs[key]=dict(name=name,unit=unit,passive=passive,durability=dict(line=1.05,ops=1.05,engineers=1.05,vassal=.9).get(key,1),fleetDurability=tough[key],
@@ -141,3 +153,4 @@ def expand_fleets(data):
             tech='Ballistics' if navy else 'Phase plasma',color=3 if navy else 4,
             hull=[.12,.14,.16] if navy else [.12,.035,.22],weaponColor=[1,.56,.15] if navy else [.1,.85,1],
             blurb='Damaged hulls hit harder. Drop Carriers board damaged targets.' if navy else 'Regenerating shields, cloaked fighters and phase jumps. Hookbills seize damaged ships.')
+    raise_health(data)

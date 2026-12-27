@@ -60,7 +60,7 @@ function createSim(data, setup) {
   const tier = setup.mode === 'fleet' ? (Number.isFinite(setup.tier) ? Math.max(0, Math.min(3, Math.floor(setup.tier))) : 0) : rules.tier;
   const BASE = baseDefs(content);
   const maxRadius = Math.max(...Object.values(BASE).flatMap(d => setup.players.map(p => (d.radius || 0) * sizeOf(content.balance, d.id, p.faction))));
-  const war = setup.mode !== 'fleet';
+  const war = setup.mode !== 'fleet', HEALTH = data.health || 1;
   const map = setup.map;
   const cap = setup.cap || 100;
   const sim = {
@@ -384,7 +384,7 @@ function createSim(data, setup) {
     }
     if (def.flags.explode) {
       sim.events.push({ t: 'burst', x: ship.x, y: ship.y, z: ship.z, radius: 12, p: ship.p });
-      blast(ship.p, ship.side, ship.x, ship.z, 12, 20, { damageType: 'explosive' });
+      blast(ship.p, ship.side, ship.x, ship.z, 12, 20 * HEALTH, { damageType: 'explosive' });
     }
   }
 
@@ -707,7 +707,7 @@ function createSim(data, setup) {
   // alloy per point of health restored
   function repairPrice(def) {
     const alloy = def.cost && def.cost.alloy ? def.cost.alloy : 0;
-    return alloy ? (alloy * REPAIR.share) / (def.hull + def.armor) : REPAIR.base;
+    return alloy ? (alloy * REPAIR.share) / (def.hull + def.armor) : REPAIR.base / HEALTH;
   }
   // what mending these would cost in all, and how many of them need it
   const sellable = (s, p) => s && s.alive && s.p === p && s.def.structure && s.progress >= 1 && s.def.kind !== 'nexus';
@@ -1316,7 +1316,7 @@ function createSim(data, setup) {
     for (const k of sim.strikes) {
       k.time -= DT;
       if (k.time > 0) continue;
-      blast(k.p, k.side, k.x, k.z, STRIKE.radius, STRIKE.damage, STRIKE, null);
+      blast(k.p, k.side, k.x, k.z, STRIKE.radius, STRIKE.damage * HEALTH, STRIKE, null);
       sim.events.push({ t: 'strike', x: k.x, z: k.z, p: k.p });
     }
     if (sim.strikes.length) sim.strikes = sim.strikes.filter((k) => k.time > 0);
@@ -1334,13 +1334,13 @@ function createSim(data, setup) {
           if (o.alive && o.side!==f.side && dlen(o.x-f.x,o.z-f.z)<f.radius+o.def.radius) f.time=0;
         });
         if (f.time<=0) {
-          blast(f.p,f.side,f.x,f.z,22,180,{damageType:'explosive'},null);
+          blast(f.p,f.side,f.x,f.z,22,180*HEALTH,{damageType:'explosive'},null);
           sim.events.push({t:'burst',x:f.x,y:0,z:f.z,radius:22,p:f.p});
         }
       }
       if (f.kind === 'repair' && !(sim.tick & 3)) near(f.x,f.z,f.radius,(o)=>{
         if (o.side===f.side && o.progress>=1 && dlen(o.x-f.x,o.z-f.z)<=f.radius)
-          o.hull=Math.min(o.def.hull,o.hull+24*DT*4);
+          o.hull=Math.min(o.def.hull,o.hull+24*HEALTH*DT*4);
       });
     }
     if (sim.fields.length) sim.fields = sim.fields.filter((f) => f.time > 0);
@@ -1404,7 +1404,7 @@ function createSim(data, setup) {
         } else if (aura.slow) {
           any = true;
           o.slow = Math.min(0.7, aura.slow * strength); o.slowTime = 0.25;
-          if (s.def.flags.drain) o.shield = Math.max(0, o.shield - 8 * strength * step);
+          if (s.def.flags.drain) o.shield = Math.max(0, o.shield - 8 * HEALTH * strength * step);
           if (pulse) o.stun = 2.2;
         }
       });
