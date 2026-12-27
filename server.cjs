@@ -342,7 +342,8 @@ function createServer(options={}) {
   const log=options.log || createLog();
   const rooms=new Map();
   const handleAdmin=active && admin.createAdmin({...options,instance,roomCount:()=>rooms.size,log});
-  const files=new Map(['index.html','starfall-designer.html'].map(f=>['/'+f,readFileSync(__dirname+'/dist/'+f)]));
+  const files=new Map(['index.html','starfall-designer.html','manifest.webmanifest','icon-192.png','icon-512.png'].map(f=>['/'+f,readFileSync(__dirname+'/dist/'+f)]));
+  const types={html:'text/html; charset=utf-8',webmanifest:'application/manifest+json',png:'image/png'};
   // TLS may terminate at the proxy. Match the browser origin independently
   // of the internal Host header, for both room creation and socket upgrades.
   const origins = active ? admin.origins(active) : new Set((process.env.ORIGIN || '').split(',').map(s=>s.trim()).filter(Boolean));
@@ -435,8 +436,8 @@ function createServer(options={}) {
     if (path==='/api/rooms') return reply(draining?503:200,[...rooms.values()]
       .filter(r=>!r.secret && r.d && !r.closed && !r.running && r.d.slots.some(s=>s.control==='open'))
       .map(r=>({id:r.id,name:r.name,players:r.members.length,mode:r.d.mode,build:BUILD})));
-    const file=files.get(path==='/'?'/index.html':path);
-    return file?reply(200,file,'text/html; charset=utf-8'):reply(404,{});
+    const name=path==='/'?'/index.html':path, file=files.get(name);
+    return file?reply(200,file,types[name.split('.').pop()]):reply(404,{});
   });
   const sockets=new WebSocketServer({server,path:'/ws',maxPayload:512000,
     verifyClient:({req})=>originOK(req)&&sockets.clients.size<800});

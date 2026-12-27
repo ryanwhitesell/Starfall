@@ -119,6 +119,10 @@ Visit [localhost](http://localhost:3000/) in two browser windows. Rebuild and re
 
 For optional browser checks with Chrome installed, run `npm install --no-save --package-lock=false playwright-core@1.66.1`, then `node tools/smoke.cjs`, `node tools/smoke.cjs fleet` `node tools/editor-smoke.cjs`, `node tools/profile-smoke.cjs` and `node tools/admin-smoke.cjs`. They launch temporary headless Chrome profiles with software WebGPU.
 
+## Installing it as an app
+
+On the HTTPS address, choose **Install app** in the main menu, or in Chrome's own menu **Install app** or **Add to Home screen**. On an iPad or iPhone use Safari's **Share → Add to Home Screen**. The app is the same game with its own icon and the whole screen: it still loads from the server, so it needs the connection and is always up to date.
+
 ## Server admin
 
 Open **Server admin** from the main menu over HTTPS or localhost. Settings are saved in the git-ignored `server.yaml` beside the server. Set `STARFALL_CONFIG` to choose another file. On first launch the server imports `HOST`, `PORT` and `ORIGIN` from the environment or legacy `.env.starfall`. The first origin becomes the external address and the others become aliases. After that, edit the YAML or use the menu.

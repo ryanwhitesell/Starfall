@@ -45,6 +45,9 @@ wrapped = ("(async()=>{\n" + js + "\n})().catch(e=>{console.error(e);dispatchEve
            "document.getElementById('error').textContent='Failed to start: '+e.message});")
 html = (here / 'src' / 'template.html').read_text(encoding='utf8').replace('/*SCRIPT*/', wrapped)
 (out / 'index.html').write_text(html, encoding='utf8')
+# what a browser needs to install the game as an app
+for name in ['manifest.webmanifest', 'icon-192.png', 'icon-512.png']:
+    (out / name).write_bytes((here / 'src' / 'app' / name).read_bytes())
 print(f'index.html: {len(html.encode()) / 1024:.1f} kB')
 
 # the designer page: tech tree and balance editor, using the game's own stat rules

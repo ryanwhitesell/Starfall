@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="sky" cx=".68" cy=".25" r=".95"><stop offset="0" stop-color="#1b3a66"/><stop offset=".5" stop-color="#0b1530"/><stop offset="1" stop-color="#03050a"/></radialGradient>
+    <linearGradient id="hull" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f7fc"/><stop offset="1" stop-color="#8794ab"/></linearGradient>
+    <linearGradient id="side" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7d8ba3"/><stop offset="1" stop-color="#39465e"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#d8fbff"/><stop offset=".3" stop-color="#3fd0f0"/><stop offset="1" stop-color="#3fd0f0" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <g fill="#fff"><circle cx="120" cy="135" r="4"/><circle cx="395" cy="120" r="5"/><circle cx="140" cy="330" r="3"/><circle cx="385" cy="300" r="3"/><circle cx="330" cy="95" r="3"/><circle cx="190" cy="100" r="3"/></g>
+  <ellipse cx="256" cy="385" rx="88" ry="54" fill="url(#glow)"/>
+  <path d="M256 96 L300 250 L392 350 L300 336 L256 372 L212 336 L120 350 L212 250 Z" fill="url(#side)"/>
+  <path d="M256 96 L284 262 L256 340 L228 262 Z" fill="url(#hull)"/>
+  <path d="M300 250 L392 350 L322 339 Z M212 250 L120 350 L190 339 Z" fill="#f0a83a"/>
+</svg>

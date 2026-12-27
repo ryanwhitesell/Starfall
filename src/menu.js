@@ -45,6 +45,11 @@ function wireMenu() {
 
 const option = (value, label, chosen) => `<option value="${value}" ${String(value) === String(chosen) ? 'selected' : ''}>${label}</option>`;
 
+// The browser offers to install the game once it has checked it can; the main menu passes that on.
+let installOffer = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installOffer = e; if ($('install')) $('install').hidden = false; });
+addEventListener('appinstalled', () => { installOffer = null; if ($('install')) $('install').hidden = true; });
+
 screens.main = {
   html: () => `
     <h1>Starfall <span>Reach</span></h1>
@@ -59,9 +64,18 @@ screens.main = {
       <button data-go="editors">Editors<small>Ships, weapons, maps and galaxies</small></button>
       <button data-go="settings">Settings<small>Graphics, sound and balance</small></button>
       <button data-go="admin">Server admin<small>Network settings, updates and restart</small></button>
+      <button id="install" ${installOffer ? '' : 'hidden'}>Install app<small>Its own icon and the whole screen</small></button>
     </div>
     <p class="dim">Solo games run locally after loading.</p>`,
-  wire(root) { root.querySelector('#learn').onclick = () => startMatch(tutorialSetup()); },
+  wire(root) {
+    root.querySelector('#learn').onclick = () => startMatch(tutorialSetup());
+    root.querySelector('#install').onclick = async () => {
+      const offer = installOffer;
+      installOffer = null;   // the browser lets each offer be used once
+      root.querySelector('#install').hidden = true;
+      await offer?.prompt();
+    };
+  },
 };
 
 // ---------------------------------------------------------------- match setup
