@@ -165,7 +165,8 @@ function drawScenery(time) {
         const a = i * 2.4 + time * (0.05 + (i % 3) * 0.02), d = 4 + (i * 2.3) % 14;
         fx.glow(n.x + Math.cos(a) * d, -8 + (i % 4), n.z + Math.sin(a) * d, 11 + (i % 3) * 4, i % 2 ? GAS : GAS2, 0.55, 0.25 + left * 0.35);
       }
-      for (let i = 0; i < 22 * left; i++) {
+      // sparks drift over an open field, and go once something is built on it
+      if (!n.owner) for (let i = 0; i < 22 * left; i++) {
         const a = i * 1.7 + time * (0.4 + (i % 5) * 0.08), d = 5 + (i * 3.1) % 16;
         fx.glow(n.x + Math.cos(a) * d, -5 + Math.sin(time + i) * 3, n.z + Math.sin(a) * d, 0.7, i % 2 ? GAS : GAS2, 3);
       }
@@ -651,13 +652,6 @@ function drawStructure(s, time, dt, look, px) {
       fx.particle({ x: ax, y: ay, z: az, size: 1.6, life: 0.1, color: [0.7, 0.85, 1.0], k: 4 });
     }
   }
-  // one orbiting light per upgrade tier, on its own ring
-  for (let i = 0; i < def.level; i++) {
-    const a = time * (0.7 + i * 0.25) * (i % 2 ? -1 : 1) + i * 2.1;
-    const r = def.radius * 1.15, h = y + 4 + i * 2.2;
-    fx.glow(x + Math.cos(a) * r, h, z + Math.sin(a) * r, 1.5, look.mark, 3);
-    fx.line(x + Math.cos(a) * r, h, z + Math.sin(a) * r, x + Math.cos(a - 0.5) * r, h, z + Math.sin(a - 0.5) * r, 0.3, look.mark, 2, 0.8);
-  }
   if (def.aura) {
     // faint until the tower is selected
     const color = def.aura.slow ? GAS : look.mark;
@@ -666,23 +660,7 @@ function drawStructure(s, time, dt, look, px) {
     const t = (time * 0.35 + s.id * 0.37) % 1;
     fx.ring(x, -3, z, def.aura.radius * (def.aura.slow ? 1 - t : t) + 1, color, 0.8, 0.25 * Math.sin(t * Math.PI) * show);
   }
-  if (s.node && s.node.amount > 0) {
-    if (def.extracts === 'alloy') {
-      for (let i = 0; i < (def.flags.drone ? 4 : 3); i++) {
-        // mining drones shuttle between the platform and the rocks
-        const a = time * 0.5 + i * 2.09 + s.id, swing = 0.5 + 0.5 * Math.sin(time * 0.9 + i * 2);
-        const d = 8 + swing * 11, dx = x + Math.cos(a) * d, dz = z + Math.sin(a) * d, dy = y - 1 - swing * 4;
-        fx.glow(dx, dy, dz, 1.1, look.engine, 2.2);
-        if (swing > 0.6) fx.line(dx, dy, dz, dx + Math.cos(a) * 3, dy - 5, dz + Math.sin(a) * 3, 0.22, ORE, 3, (swing - 0.6) * 2.5);
-      }
-    } else {
-      for (let i = 0; i < 14; i++) {
-        const t = (time * 0.35 + i / 14) % 1, a = i * 2.4 + t * 5, d = 17 * (1 - t) + 1;
-        fx.glow(x + Math.cos(a) * d, y - 4 + t * 8, z + Math.sin(a) * d, 0.9, i % 2 ? GAS : GAS2, 3, Math.sin(t * Math.PI));
-      }
-      fx.glow(x, y + 6, z, 4, GAS, 1.6);
-    }
-  }
+  if (s.node && s.node.amount > 0 && def.extracts !== 'alloy') fx.glow(x, y + 6, z, 4, GAS, 1.6);
   if (s.wreck) {
     fx.line(x, y + 3, z, s.wreck.x, -5, s.wreck.z, 0.35, ORE, 2.5, 0.7 + 0.3 * Math.sin(time * 20));
     fx.glow(s.wreck.x, -5, s.wreck.z, 3, ORE, 1.5);
