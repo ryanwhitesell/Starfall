@@ -7,6 +7,9 @@ const SPEED_STAGES = [
   ['Close up, no ships', 120, { skip: 'hulls' }], ['Close up, simplest ships', 120, { skip: 'detail' }], ['Close up, second time', 120],
   ['Close up, no background', 120, { skip: 'sky' }], ['Close up, no glow', 120, { skip: 'bloom' }], ['Close up, no shots or trails', 120, { skip: 'sprites' }],
   ['Close up, half resolution', 120, { scale: 0.5 }], ['Close up, third time', 120],
+  // the trial on Low: each view again with the ships drawn as pictures
+  ['Close up, ship pictures', 120, { pictures: true }], ['Normal zoom, ship pictures', 300, { pictures: true }], ['Zoomed out, ship pictures', 700, { pictures: true }],
+  ['Close up, fourth time', 120, { trial: true }], ['Close up, ship pictures again', 120, { pictures: true }],
 ];
 let speedResult = null, speedRun = null;
 
@@ -18,7 +21,8 @@ async function speedTest() {
   document.body.append(cover);
   $('speedStop').onclick = () => { run.stopped = true; };
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const R = G.renderer, stages = [];
+  const R = G.renderer, P = R.pictures, stages = [], plan = SPEED_STAGES.filter(([, , c]) => P || !(c?.pictures || c?.trial)), chosen = P?.on;
+  let drawing = null;
   let hidden = false;
   const look = () => { hidden ||= document.hidden; };
   document.addEventListener('visibilitychange', look);
@@ -27,6 +31,7 @@ async function speedTest() {
   try {
     const sides = ['human', 'alien'].map((f, i) => ({ faction: f, sub: Object.keys(DATA.factions[f].subs)[0], team: i, color: i, control: 'ai', name: '' }));
     await startMatch({ mode: 'fleet', map: DATA.maps.duel, seed: 4242, cap: 100, fleetSize: 60, players: sides }, 'speedtest');
+    if (P) P.on = false;
     // twenty seconds in, both fleets are in the thick of it
     G.paused = true;
     let rules = 0;
@@ -40,12 +45,21 @@ async function speedTest() {
     // look close once first, so that loading the detailed ships is not measured
     run.view = { x, z, dist: 120, wantDist: 120, yaw: 0.9, pitch: 0.75 };
     await wait(2500);
-    for (const [name, dist, change = {}] of SPEED_STAGES) {
+    for (const [name, dist, change = {}] of plan) {
       if (run.stopped) break;
-      $('speedStage').textContent = `Speed test ${stages.length + 1} of ${SPEED_STAGES.length}: ${name}`;
+      $('speedStage').textContent = `Speed test ${stages.length + 1} of ${plan.length}: ${name}`;
       run.view = { x, z, dist, wantDist: dist, yaw: 0.9, pitch: 0.75 };
       run.scale = change.scale || 1;
       R.skip = change.skip || '';
+      if (P) P.on = !!change.pictures;
+      if (change.pictures) {
+        // draw what this view needs before measuring it
+        const t = performance.now();
+        await wait(400);
+        while (P.waiting() && !run.stopped && performance.now() - t < 20000) await wait(100);
+        drawing ??= { seconds: Math.round((performance.now() - t) / 100) / 10 };
+        Object.assign(drawing, { ships: P.made, megabytes: Math.round(P.bytes / 1e6), waiting: P.waiting() });
+      }
       await wait(800);
       profiler.cut();
       await wait(3600);
@@ -53,12 +67,13 @@ async function speedTest() {
       if (cut.frames) stages.push({ name, frames: cut.frames, fps: cut.fps, frame: cut.frame, work: cut.work, gpu: cut.gpu, parts: cut.parts, triangles: cut.triangles, size: cut.size });
     }
     if (!run.stopped) {
-      speedResult = { rules: Math.round((rules / 300) * 100) / 100, quality: R.quality.level, ships: ships.length, hidden, stages };
+      speedResult = { rules: Math.round((rules / 300) * 100) / 100, quality: R.quality.level, ships: ships.length, hidden, pictures: drawing, stages };
       profiler.add('speed test', speedResult);
       speedResult.sent = await profiler.send();
     }
   } finally {
     R.skip = '';
+    if (P) P.on = chosen;
     speedRun = null;
     document.removeEventListener('visibilitychange', look);
     profiler.hold(false);

@@ -141,7 +141,9 @@ The log is written to the git-ignored `logs/starfall.log` beside `server.yaml`, 
 
 Every browser measures how smoothly the game runs and sends a short summary to the server twice a minute: frame times, how the work was divided, what was on screen, and the kind of device. No names, rooms or chat are included. It is on by default; a player can switch it off in **Settings**.
 
-**Settings → Run speed test** draws one fixed battle from three distances, then again with parts of the picture left out, and saves the result with the rest. It takes about a minute. Run it before and after a change to compare them.
+**Settings → Run speed test** draws one fixed battle from three distances, then again with parts of the picture left out, and saves the result with the rest. It takes a minute or two. Run it before and after a change to compare them.
+
+**Settings → Draw ships as pictures** is a trial for the Low setting. Each ship is drawn once in detail from 48 directions when it first appears, and the battle then shows the nearest picture instead of the solid model. Ships close to the camera stay solid. It is off by default, and the speed test measures it either way.
 
 Measurements go to the git-ignored `logs/profile.jsonl`, 20 MB at most plus one older file. Choose **Download performance data** in Server admin, then sum the file up with `node tools/profile.cjs starfall-profile.txt`. On the server itself, `node tools/profile.cjs` needs no file.
 

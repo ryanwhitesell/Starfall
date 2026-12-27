@@ -219,7 +219,7 @@ function buildScene(alpha, dt, time) {
 
   let nShields = 0;
   const sd = renderer.shieldData;
-  const margin = 80, busy = sim.ships.length > 700;
+  const margin = 80, busy = sim.ships.length > 700, pictures = renderer.pictures;
   const vx = view.eye[0], vy = view.eye[1], vz = view.eye[2], f = view.f, r = view.r, u = view.u;
   const halfW = view.th * view.aspect, halfH = view.bottom, pxPerUnit = view.screenH / (2 * view.th);
 
@@ -269,7 +269,8 @@ function buildScene(alpha, dt, time) {
       const jump = s.jumpTick === undefined ? 0 : Math.max(0,1-(sim.tick-s.jumpTick+alpha)/14);
       if (mesh?.hull) {
         const own = FLEET_FINISH[branch], paint = cloaked ? GHOST : style?.hull || (def.design && PAINTS[def.design.paint]?.[1]) || own?.[1] || look.hull, mark = cloaked ? 9 : own?.[0] || 0;
-        writeInstance(mesh, x, y, z, heading, 0, roll, def.scale || 1, paint, damage, look.engine, thrust, jump, mark, s.id);
+        const still = pictures?.on && !detailed && !cloaked && !jump && pictures.get(meshes.get(name), s.p, paint, mark, look.engine, def.radius / (def.scale || 1));
+        writeInstance(still || mesh, x, y, z, heading, 0, roll, def.scale || 1, paint, damage, look.engine, thrust, jump, mark, s.id);
         if (detailed) drawGuns(s, mesh, x, y, z, heading, roll, px, paint, damage, look.engine, mark, jump, now, G.paused ? 0 : dt * G.speed);
         if (jump <= 0.35 && !cloaked && px > 6 && !busy) drawCharge(s, x, y, z, heading, roll, now, dt);
       } else writeInstance(mesh, x, y, z, heading, 0, roll, def.scale || 1, hull, damage, accent, thrust, jump, livery, s.id);

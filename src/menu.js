@@ -463,9 +463,10 @@ screens.settings = {
     ${mouseControls()}
     <div class="row"><label><input type="checkbox" id="showFps" ${store.get('fps', true) ? 'checked' : ''}> Show frame rate and unit count</label></div>
     <p class="dim">Changing graphics reloads the game.</p>
+    ${G.renderer.pictures ? `<div class="row"><label><input type="checkbox" id="shipPictures" ${store.get('shipPictures', false) ? 'checked' : ''}> Draw ships as pictures, except close up (trial)</label></div>` : ''}
     <div class="row"><label><input type="checkbox" id="profile" ${store.get('profile', true) ? 'checked' : ''}> Send performance measurements to this server</label>
       <button id="speedTest">Run speed test</button></div>
-    <p class="dim">Measurements hold timings and the kind of device, no names or chat. The speed test takes about a minute.</p>
+    <p class="dim">Measurements hold timings and the kind of device, no names or chat. The speed test takes a minute or two.</p>
     <div class="row"><label>Balance file <input type="file" id="balanceFile" accept=".json,application/json"></label>
       <a href="/starfall-designer.html" target="_blank" rel="noopener">Open designer</a> <button id="balanceClear" ${store.get('balance', null) ? '' : 'disabled'}>Remove</button></div>
     <p class="dim" id="balanceNote">${store.get('balance', null) ? 'A balance file is active in new matches. In online games the host’s file is used.' : 'No balance file loaded. Standard values are active.'}</p>
@@ -474,6 +475,7 @@ screens.settings = {
     root.querySelector('#quality').onchange = (e) => { store.set('quality', e.target.value); location.reload(); };
     root.querySelector('#showFps').onchange = (e) => store.set('fps', e.target.checked);
     root.querySelector('#profile').onchange = (e) => store.set('profile', e.target.checked);
+    if (G.renderer.pictures) root.querySelector('#shipPictures').onchange = (e) => { store.set('shipPictures', e.target.checked); G.renderer.pictures.on = e.target.checked; };
     root.querySelector('#speedTest').onclick = speedTest;
     const note = root.querySelector('#balanceNote'), clear = root.querySelector('#balanceClear');
     root.querySelector('#balanceFile').onchange = async (e) => {

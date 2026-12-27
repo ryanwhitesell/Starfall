@@ -7,6 +7,7 @@ const mini = $('mini'), mc = mini.getContext('2d');
 G.renderer = await createRenderer(canvas, qualityName());
 G.fx = createFx(G.renderer);
 hullStore.start(G.renderer);
+if (G.renderer.pictures) G.renderer.pictures.on = store.get('shipPictures', false);
 installFleet();
 loadMeshes();
 
@@ -43,6 +44,7 @@ async function prepare(setup) {
   }
   G.setup = setup;
   G.sim = createSim(DATA, setup);
+  G.renderer.pictures?.clear();
   if(setup.mode!=='range'||!setup.custom?.ships?.s_view)loadCustomMeshes(setup.custom);
   loadShipStyles(setup.players);
   G.fx.clear();

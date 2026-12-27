@@ -354,6 +354,11 @@ async function createRenderer(canvas, qualityName) {
     meshes.set(name, { ...info, name, hull: true, group, buffer: { destroy }, data: new Float32Array(16 * INST_FLOATS), count: 0 });
   }
 
+  const pictures = Q.lite && createPictures({ device, module, buffer, meshes, meshLayout, hullLayout, drawPart, SCENE, SAMPLES,
+    meshEntries: [{ binding: 1, resource: view(textures.sky) }, { binding: 2, resource: sampler }, { binding: 3, resource: view(textures.ambient) }, ...grainEntries],
+    instanceLayout: attrs(INST_FLOATS, 'instance', [[3, 0, 4], [4, 4, 4], [5, 8, 4], [6, 12, 4], [7, 16, 4], [8, 20, 4]]),
+    hullVertex: { arrayStride: HULL_VERTEX, stepMode: 'vertex', attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'snorm8x4' }, { shaderLocation: 2, offset: 16, format: 'uint8x4' }] } });
+
   const scope = await device.popErrorScope();
   if (scope) throw new Error(scope.message);
 
@@ -414,6 +419,7 @@ async function createRenderer(canvas, qualityName) {
   const renderer = { skip: '' };   // the speed test leaves parts of the picture out
   const staged = new Float32Array(MAX_INSTANCES * INST_FLOATS);
   function draw(counts) {
+    if (pictures?.on) pictures.work();
     writeEnvironment();
     device.queue.writeBuffer(frameBuffer, 0, frameData);
     let offset = 0;
@@ -446,7 +452,7 @@ async function createRenderer(canvas, qualityName) {
     const use = (pipe) => { if (pipe !== set) pass.setPipeline(set = pipe); };
     pass.setBindGroup(0, meshBind);
     for (const m of meshes.values()) {
-      if (!m.draw || m.hull) continue;
+      if (!m.draw || m.hull || m.picture) continue;
       use(m.jumping ? meshJumpPipe : meshPipe);
       pass.setVertexBuffer(0, m.buffer);
       pass.setVertexBuffer(1, instanceBuffer, m.offset * INST_FLOATS * 4);
@@ -464,6 +470,8 @@ async function createRenderer(canvas, qualityName) {
       pass.setBindGroup(0, targets.sky);
       pass.draw(3);
     }
+    // their soft edges blend with whatever is behind them, so they come after the sky
+    if (pictures && renderer.skip !== 'hulls') { pass.setBindGroup(0, meshBind); pictures.draw(pass, instanceBuffer); }
     pass.setBindGroup(0, plainBind);
     if (shields) {
       pass.setPipeline(shieldPipe);
@@ -486,5 +494,5 @@ async function createRenderer(canvas, qualityName) {
     device.queue.submit([enc.finish()]);
   }
 
-  return Object.assign(renderer, { device, errors, meshes, addMesh, addHull, hullPart, portrait, frameData, spriteData, shieldData, resize, draw, setEnvironment, previewPlanet, quality: Q, stats, gpu: [adapter.info?.vendor, adapter.info?.architecture, adapter.info?.description, compat && 'compatibility mode'].filter(Boolean).join(' ') });
+  return Object.assign(renderer, { pictures, device, errors, meshes, addMesh, addHull, hullPart, portrait, frameData, spriteData, shieldData, resize, draw, setEnvironment, previewPlanet, quality: Q, stats, gpu: [adapter.info?.vendor, adapter.info?.architecture, adapter.info?.description, compat && 'compatibility mode'].filter(Boolean).join(' ') });
 }
