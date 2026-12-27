@@ -35,7 +35,8 @@ async function get(kind) {
   if (res.ok && body) return body;
   if (body) fail(res.status === 401 ? 'The game refused the key. It was replaced or never created: make a new one in Server admin.' : `The game answered ${res.status}: ${body.error || ''}`);
   if (res.status === 404) fail('The live server is older than this tool. Update it from Server admin.');
-  fail(`The proxy in front of ${url.host} answered ${res.status} before the game saw the request. Add the key there as a bearer token.`);
+  fail(`The proxy in front of ${url.host} answered ${res.status} before the game saw the request. ` + (res.status === 401 ? 'Add the key there as a bearer token.'
+    : res.status === 403 ? 'It blocks this computer whatever the key: check its access rules, such as allowed countries or addresses.' : 'Check that the proxy and the game are running.'));
 }
 
 (async () => {
