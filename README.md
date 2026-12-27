@@ -178,7 +178,7 @@ On the Fleet battle screen you can choose the ships each side brings, including 
 
 ## Sound
 
-The original score uses synthesized piano and solo violin. The game chooses faster pieces during combat. Volumes are under Settings and in the pause menu. Sound starts at your first click or tap.
+The original score is five pieces for synthesized piano, violin, cello and strings. Each starts quietly and fills out, and combat brings in drums and faster pieces. Volumes are under Settings and in the pause menu. Sound starts at your first click or tap.
 
 ### Controls
 
