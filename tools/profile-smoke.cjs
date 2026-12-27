@@ -34,7 +34,7 @@ const {execFileSync}=require('node:child_process');
     await page.waitForSelector('table.speed',{timeout:120000});
     if(real) await page.screenshot({path:path.join(os.tmpdir(),'speed2.png')});
     const test=read().find(e=>e.kind==='speed test');
-    assert.equal(test.stages.length,9);
+    assert.equal(test.stages.length,11);
     assert.ok(test.stages.every(s=>s.fps>0 && s.parts && 'draw' in s.parts));
     assert.equal(await page.evaluate(()=>game.G.renderer.skip),'');
     // switched off, nothing is sent

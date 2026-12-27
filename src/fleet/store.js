@@ -42,10 +42,21 @@ const hullStore = (() => {
   const ready = new Map(), wanted = new Map(), workers = [];
   let next = 0, renderer = null;
   const key = (unit, lod) => `${unit}/${lod}`;
+  // Only the corners these triangles use. Tablet graphics chips work through every corner between the first
+  // and the last one named, so a plain model that shares the detailed one's list would cost as much.
+  function compact(verts, index) {
+    const W = HULL_VERTEX / 4, all = new Uint32Array(verts), at = new Int32Array(all.length / W).fill(-1), out = new Uint32Array(index.length);
+    let kept = 0;
+    for (let i = 0; i < index.length; i++) out[i] = at[index[i]] < 0 ? (at[index[i]] = kept++) : at[index[i]];
+    const own = new Uint32Array(kept * W);
+    at.forEach((to, from) => { if (to >= 0) own.set(all.subarray(from * W, from * W + W), to * W); });
+    return { verts: own.buffer, index: out };
+  }
   function accept(unit, lod, h) {
     // a weak device draws every level one step plainer
     const full = renderer.hullPart(h), lite = renderer.quality.lite;
-    const entry = { ...h, ...full, slim: h.slim && renderer.hullPart({ verts: h.verts, index: (lite && h.lean) || h.slim }, full), mid: lite && h.lean && renderer.hullPart({ verts: h.verts, index: h.slim }, full), pieces: Object.fromEntries(Object.entries(h.pieces).map(([n, p]) => [n, { ...p, ...renderer.hullPart(p) }])) };
+    const level = (index) => renderer.hullPart(lite ? compact(h.verts, index) : { verts: h.verts, index }, lite ? undefined : full);
+    const entry = { ...h, ...full, slim: h.slim && level(lite && lod === 1 ? h.lean : h.slim), mid: lite && lod === 1 && level(h.slim), tiny: lite && lod === 2 && level(h.lean), pieces: Object.fromEntries(Object.entries(h.pieces).map(([n, p]) => [n, { ...p, ...renderer.hullPart(p) }])) };
     ready.set(key(unit, lod), entry);
     wanted.get(key(unit, lod))?.done();
     wanted.delete(key(unit, lod));
@@ -120,6 +131,10 @@ function addHullMesh(name, fn) {
   const medium = r.meshes.get(name).medium = r.meshes.get(name + ':mid');
   medium.low = r.meshes.get(name + ':low');
   medium.low.pieces = medium.name;
+  if (r.quality.lite) {
+    r.addHull(name + ':tiny', { ...info, lod: 2, parts: () => { const g = hullStore.get(unit, 2).tiny; return extra.length ? [g, extra[1]] : [g]; } });
+    r.meshes.get(name + ':far').tiny = r.meshes.get(name + ':tiny');
+  }
   meshNames.add(name);
 }
 // the stealth ships are painted nearly black
@@ -144,6 +159,10 @@ function stationMesh(key) {
   const mesh = r.meshes.get(key);
   (mesh.medium = r.meshes.get(key + ':mid')).low = r.meshes.get(key + ':low');
   mesh.far = r.meshes.get(key + ':far');
+  if (r.quality.lite) {
+    r.addHull(key + ':tiny', { ...info, lod: 2, parts: () => [hullStore.get(key, 2).tiny] });
+    mesh.far.tiny = r.meshes.get(key + ':tiny');
+  }
   return mesh;
 }
 // have every player's buildings ready: the plain shapes first, the detailed ones as they come

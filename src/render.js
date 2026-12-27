@@ -8,7 +8,7 @@ const HDR = 'rgba16float';
 
 // what each quality level costs
 const QUALITY = {
-  low: { level: 0, scale: 0.75, maxWidth: 1280, samples: 1, bloom: 4, sky: 1024, planet: 1024, sprites: 16000, particles: 0.35, shields: 80, lodPx: 44, midPx: 130, hullPx: 1e9, rocks: 0.35, lite: true },
+  low: { level: 0, scale: 0.75, maxWidth: 1280, samples: 1, bloom: 4, sky: 1024, planet: 1024, sprites: 16000, particles: 0.35, shields: 80, lodPx: 60, tinyPx: 22, midPx: 130, hullPx: 1e9, rocks: 0.35, lite: true },
   medium: { level: 1, scale: 0.9, maxWidth: 1920, samples: 1, bloom: 5, sky: 2048, planet: 1536, sprites: 36000, particles: 0.65, shields: 200, lodPx: 18, midPx: 44, hullPx: 150, rocks: 0.65 },
   high: { level: 2, scale: 1.0, maxWidth: 2560, samples: 4, bloom: 6, sky: 4096, planet: 2048, sprites: MAX_SPRITES, particles: 1.0, shields: MAX_SHIELDS, lodPx: 13, midPx: 44, hullPx: 120, rocks: 1.0 },
 };

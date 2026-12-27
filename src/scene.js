@@ -260,9 +260,10 @@ function buildScene(alpha, dt, time) {
       const livery = cloaked || !branchPaint[branch] ? 0 : def.faction==='human' ? (branch==='militia'?2:1) : branch==='silent' && !style?.hull ? 4 : 3;
       const hull = cloaked ? GHOST : style?.hull || (s.def.design && PAINTS[s.def.design.paint]?.[1]) || branchPaint[branch] || look.hull, accent = cloaked ? GHOST : branchTrim[branch] || look.accent;
       const roll = bank + dodgeRoll(s.id, time);
-      const detailed = px > Q.lodPx, now = sim.time + (alpha - 1) * DT;
+      const plain = G.renderer.skip === 'detail', detailed = px > Q.lodPx && !plain, now = sim.time + (alpha - 1) * DT;
       const name = style?.mesh || def.model;
       let mesh = meshes.get(detailed ? name : farName(name));
+      if (mesh?.tiny && (px < Q.tinyPx || plain)) mesh = mesh.tiny;
       if(detailed && px<(mesh?.hull?Q.hullPx:55) && !G.preview && mesh?.medium)mesh=(px<Q.midPx && mesh.medium.low) || mesh.medium;
       const damage = health < 1 ? clamp(1 - health, 0, 1) : 0;
       const jump = s.jumpTick === undefined ? 0 : Math.max(0,1-(sim.tick-s.jumpTick+alpha)/14);
@@ -557,7 +558,7 @@ function drawStructure(s, time, dt, look, px) {
   const damage = built ? clamp(1 - health, 0, 1) : 0;
   const rise = (0.35 + 0.65 * s.progress) * (def.scale || 1), grown = 0.35 + 0.65 * s.progress;
   const { x, y, z } = s;
-  const step = (key) => { const m = stationMesh(key); return !m ? undefined : px > Q.hullPx ? m : px > Q.midPx ? m.medium : px > (Q.lite ? 24 : 14) ? m.medium.low : m.far; };
+  const step = (key) => { const m = stationMesh(key); return !m ? undefined : px > Q.hullPx ? m : px > Q.midPx ? m.medium : px > (Q.lite ? 40 : 14) ? m.medium.low : (px < Q.tinyPx && m.far.tiny) || m.far; };
   const yaw = def.kind === 'gate' ? s.heading : G.sim.facing(s.p);
   const isSel = G.selected.has(s.id);
   if (isSel || G.inspect === s.id || hud.hoverBuilding === s) {

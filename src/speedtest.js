@@ -4,9 +4,9 @@
 // ============================================================================
 const SPEED_STAGES = [
   ['Zoomed out', 700], ['Normal zoom', 300], ['Close up', 120],
-  ['Close up, no ships', 120, { skip: 'hulls' }], ['Close up, no background', 120, { skip: 'sky' }],
-  ['Close up, no glow', 120, { skip: 'bloom' }], ['Close up, no shots or trails', 120, { skip: 'sprites' }],
-  ['Close up, half resolution', 120, { scale: 0.5 }], ['Close up again, now warm', 120],
+  ['Close up, no ships', 120, { skip: 'hulls' }], ['Close up, simplest ships', 120, { skip: 'detail' }], ['Close up, second time', 120],
+  ['Close up, no background', 120, { skip: 'sky' }], ['Close up, no glow', 120, { skip: 'bloom' }], ['Close up, no shots or trails', 120, { skip: 'sprites' }],
+  ['Close up, half resolution', 120, { scale: 0.5 }], ['Close up, third time', 120],
 ];
 let speedResult = null, speedRun = null;
 
