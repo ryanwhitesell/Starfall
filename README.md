@@ -68,7 +68,7 @@ Use **Download balance.json** to save your changes. Load the file under **Settin
 
 ### Ship and building sizes
 
-Open **Editors → Ship and building sizes** to see everything side by side at its true size and change each one from 25% to 300%. Buildings have a size for each faction. Sizes are saved in the browser and used in every new match you start. In online games the host's sizes apply. A larger ship keeps its hull, guns and range, but is easier to hit and needs more room. **Copy sizes and notes** gives the list as text.
+Open **Editors → Ship and building sizes** to see everything side by side at its true size and change each one from 1% to 1000%. Buildings have a size for each faction. Sizes are saved in the browser and used in every new match you start. In online games the host's sizes apply. A larger ship keeps its hull, guns and range, but is easier to hit and needs more room. **Copy sizes and notes** gives the list as text.
 
 The **Grid size** slider, there and in the toolbar along the top of the battle screen, sets the distance between the battlefield's grid lines.
 

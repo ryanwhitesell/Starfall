@@ -622,12 +622,22 @@ test('a desync is logged with both players and the whole match saved',()=>{
   assert.ok(saved[0].setup.seed>=0 && saved[0].turns.length===1);
 });
 
+test('matches run at the smallest and largest unit sizes',()=>{
+  const ids=[...Object.keys(DATA.ships),...Object.keys(DATA.structures).flatMap(k=>['human','alien'].map(f=>`${k}_${f}`))];
+  for(const size of [1,1000]) for(const mode of ['fleet','war']) {
+    const sim=createSim(DATA,{mode,map:DATA.maps.duel,seed:3,cap:60,balance:{units:Object.fromEntries(ids.map(id=>[id,{size}]))},
+      players:['human','alien'].map((faction,i)=>({faction,team:i,color:i,control:'ai',level:'normal'}))});
+    for(let i=0;i<1500;i++) sim.step([]);
+    for(const s of sim.ships) assert.ok([s.x,s.y,s.z,s.hull,s.def.radius].every(Number.isFinite),`${mode} ${size}% ${s.type}`);
+  }
+});
+
 test('unit sizes scale the hull, guns and collision, per faction for buildings, and stay in step',()=>{
   const units={longbow:{size:200},vengeance:{size:50},pdturret_alien:{size:150},wasp_queen:{size:9999}};
   const match=balance=>createSim(DATA,{mode:'fleet',map:DATA.maps.duel,seed:3,cap:60,balance,players:['human','alien'].map((faction,i)=>({faction,team:i,color:i,control:'ai',level:'normal'}))});
   const balance={units}, plain=match(null), sized=match(balance);
   const def=(id,f,b)=>(b?sized:plain).def(f==='human'?0:1,id);
-  assert.equal(sized.data.balance.units.wasp_queen.size,400);
+  assert.equal(sized.data.balance.units.wasp_queen.size,1000);
   assert.equal(match({units:{longbow:{size:100}}}).data.balance,null);
   assert.equal(match({all:{size:200}}).data.balance,null);
   const was=def('longbow','human',null), now=def('longbow','human',balance);

@@ -32,7 +32,7 @@ function updateCamera(dt, time) {
   e[0] += view.r[0] * slide; e[2] += view.r[2] * slide;
 
   const d = G.renderer.frameData, { f, r, u } = view;
-  const near = 2, far = 6000, sx = 1 / (view.th * view.aspect), sy = 1 / view.th, k = far / (far - near);
+  const near = 2, far = Math.max(6000, cam.dist * 2.5), sx = 1 / (view.th * view.aspect), sy = 1 / view.th, k = far / (far - near);
   const dot = (v) => v[0] * e[0] + v[1] * e[1] + v[2] * e[2];
   const er = dot(r), eu = dot(u), ef = dot(f);
   // column-major projection * view

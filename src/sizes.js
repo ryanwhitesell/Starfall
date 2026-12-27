@@ -2,7 +2,10 @@
 // Ship and building sizes: everything side by side at its true scale, with a slider each.
 // The percentages go into every match you start, together with the balance file.
 // ============================================================================
-const SIZE_LO = 25, SIZE_HI = 300;
+// Slider position (0 to 1000) to percent and back. Each step changes the size by the same proportion,
+// so making something half as big is as easy as making it twice as big.
+const slideToSize = (at) => clamp(Math.round(SIZE_LO * (SIZE_HI / SIZE_LO) ** (at / 1000)), SIZE_LO, SIZE_HI);
+const sizeToSlide = (pct) => Math.round(1000 * Math.log(pct / SIZE_LO) / Math.log(SIZE_HI / SIZE_LO));
 const SIZE_GROUPS = { human: 'Human ships', alien: 'Alien ships', ships: 'All ships', humanYard: 'Human buildings', alienYard: 'Alien buildings', all: 'Everything' };
 const SIZE_CLASSES = { interceptor: 'Fighters', bomber: 'Bombers', gunship: 'Corvettes', frigate: 'Frigates and cruisers', special: 'Support ships', capital: 'Capital ships', building: 'Buildings' };
 const sizeView = { group: 'human', picked: null, original: false, labels: new Map(), ready: false };
@@ -143,9 +146,9 @@ screens.sizes = {
   side: true,
   html() {
     const sizes = savedSizes(), items = sizeItems(sizeView.group);
-    const row = (key, name, value, extra = '') => `<div class="sizeRow ${extra}" ${key}><span>${esc(name)}</span><input type="range" min="${SIZE_LO}" max="${SIZE_HI}" step="5" value="${value}" aria-label="${esc(name)} size"><input type="number" min="${SIZE_LO}" max="${SIZE_HI}" value="${value}" aria-label="${esc(name)} size in percent"></div>`;
+    const row = (key, name, value, extra = '') => `<div class="sizeRow ${extra}" ${key}><span>${esc(name)}</span><input type="range" min="0" max="1000" step="1" value="${sizeToSlide(value)}" aria-valuetext="${value}%" aria-label="${esc(name)} size"><input type="number" min="${SIZE_LO}" max="${SIZE_HI}" value="${value}" aria-label="${esc(name)} size in percent"></div>`;
     return `<h2>Ship and building sizes</h2>
-      <p class="dim">Everything is shown at its true size beside the rest. Drag a slider, or type a percentage. Double-click a slider to reset it. Click a name in the view to find its slider. Camera: WASD, Q and E or right-drag, scroll.</p>
+      <p class="dim">Everything is shown at its true size beside the rest. Drag a slider, or type a percentage from ${SIZE_LO} to ${SIZE_HI} (100 is the original size). Double-click a slider to reset it. Click a name in the view to find its slider. Camera: WASD, Q and E or right-drag, scroll.</p>
       ${pick('sizeGroup', 'Show', sizeView.group, Object.entries(SIZE_GROUPS))}
       <label class="slider"><span>Grid size</span><input type="range" id="sizeGrid" min="10" max="200" step="5" value="${hudLayout.gridSize}"><output>${hudLayout.gridSize}</output></label>
       <label><input type="checkbox" id="sizeOriginal" ${sizeView.original ? 'checked' : ''}> Show the original sizes</label>
@@ -165,13 +168,20 @@ screens.sizes = {
     root.querySelector('#sizeGrid').oninput = (e) => { hudLayout.gridSize = +e.target.value; e.target.nextElementSibling.textContent = e.target.value; store.set('hudLayout', hudLayout); };
     const original = root.querySelector('#sizeOriginal');
     original.onchange = () => { sizeView.original = original.checked; applySizes(); };
+    // the slider under the pointer already sits where it was dragged
+    const show = (row, v) => {
+      const [range, number] = row.querySelectorAll('input');
+      if (slideToSize(+range.value) !== v) range.value = sizeToSlide(v);
+      range.setAttribute('aria-valuetext', `${v}%`);
+      number.value = v;
+    };
     const set = (ids, value) => {
       const sizes = savedSizes(), v = clamp(Math.round(value) || 100, SIZE_LO, SIZE_HI);
       for (const id of ids) {
         if (v === 100) delete sizes[id]; else sizes[id] = v;
         const row = root.querySelector(`[data-size="${id}"]`);
         row.classList.toggle('changed', v !== 100);
-        for (const input of row.querySelectorAll('input')) if (input !== document.activeElement || input.type === 'range') input.value = v;
+        show(row, v);
       }
       store.set('sizes', sizes);
       if (sizeView.original) sizeView.original = original.checked = false;
@@ -180,10 +190,10 @@ screens.sizes = {
     root.querySelectorAll('.sizeRow').forEach((row) => {
       const [range, number] = row.querySelectorAll('input'), id = row.dataset.size;
       const ids = id ? [id] : sizeItems(sizeView.group).filter((s) => s.cls === row.dataset.class).map((s) => s.id);
-      const put = (v) => { set(ids, v); if (!id) range.value = number.value = v; };
-      range.oninput = () => { if (id) pickSize(id); number.value = range.value; put(+range.value); };
-      range.ondblclick = () => { range.value = number.value = 100; put(100); };
-      number.onchange = () => { const v = clamp(Math.round(+number.value) || 100, SIZE_LO, SIZE_HI); range.value = number.value = v; put(v); };
+      const put = (v) => { set(ids, v); if (!id) show(row, v); };
+      range.oninput = () => { if (id) pickSize(id); put(slideToSize(+range.value)); };
+      range.ondblclick = () => put(100);
+      number.onchange = () => { put(clamp(Math.round(+number.value) || 100, SIZE_LO, SIZE_HI)); };
       if (id) row.onpointerdown = () => pickSize(id);
     });
     root.querySelector('#sizeNotes').oninput = (e) => store.set('sizeNotes', e.target.value.slice(0, 4000));

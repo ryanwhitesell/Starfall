@@ -47,12 +47,13 @@ function pointsFleet(ids, defs, points, cap = Infinity, sub) {
 
 // ------------------------------------------------------------ balance files
 // percentages from a balance file (100 = unchanged): for everyone, per faction, per unit
+const SIZE_LO = 1, SIZE_HI = 1000;
 const BALANCE_STATS = ['hull', 'armor', 'shield', 'damage', 'range', 'speed', 'cost', 'buildTime'];
 function cleanBalance(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const block = (b, unit) => {
     const out = {};
-    if (unit && b && Number.isFinite(b.size) && b.size !== 100) out.size = Math.max(25, Math.min(400, b.size));
+    if (unit && b && Number.isFinite(b.size) && b.size !== 100) out.size = Math.max(SIZE_LO, Math.min(SIZE_HI, b.size));
     for (const k of BALANCE_STATS) if (b && Number.isFinite(b[k]) && b[k] !== 100) out[k] = Math.max(10, Math.min(1000, b[k]));
     return out;
   };
