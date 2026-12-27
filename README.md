@@ -141,6 +141,14 @@ Every browser measures how smoothly the game runs and sends a short summary to t
 
 Measurements go to the git-ignored `logs/profile.jsonl`, 20 MB at most plus one older file. Choose **Download performance data** in Server admin, then sum the file up with `node tools/profile.cjs starfall-profile.txt`. On the server itself, `node tools/profile.cjs` needs no file.
 
+### Reading the data from another computer
+
+1. In Server admin choose **Create read-only key** and copy the key. Only its hash is stored, in `server.yaml`. The key reads the log, the performance data and the server's status; it cannot change anything. Creating another one replaces it.
+2. If a proxy asks visitors to sign in, let it also accept the same key as a bearer token. In NetBird: edit the service, **Authentication → Header Auth → Bearer Token**. NetBird removes that header before the game sees it, so the tool sends the key to the game in a second one, `X-Starfall-Key`.
+3. Put the address and key in the git-ignored `.env.remote` as `STARFALL_URL=https://…` and `STARFALL_KEY=…`.
+
+Then `node tools/fetch.cjs` fetches everything and sums it up. `node tools/fetch.cjs profile --device android` and `node tools/fetch.cjs log --last 100` narrow it down. Copies are kept in `logs/remote/`.
+
 Player names, faction, sub-faction, available color, match title, listing preference and host rules are remembered per browser origin. Room secrets and admin credentials are excluded from player storage.
 
 ## Deploying the website

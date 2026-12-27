@@ -362,8 +362,16 @@ function createServer(options={}) {
     if (path==='/health') return reply(draining?503:200,{build:BUILD,instance,rooms:rooms.size,draining,...metrics});
     if (path==='/api/admin' && handleAdmin) {
       if (!originOK(req)) return reply(403,{error:'Origin is not allowed.'});
-      try { return await handleAdmin(req,res,reply); }
+      try { return await handleAdmin.handle(req,res,reply); }
       catch (error) { log.error('admin error',describe(error)); return reply(500,{error:'Server administration unavailable.'}); }
+    }
+    if (path==='/api/data' && req.method==='GET') {
+      if (!handleAdmin?.canRead(req)) return reply(401,{error:'Unknown key.'});
+      const kind=new URL(req.url,'http://localhost').searchParams.get('kind');
+      if (kind==='profile') return reply(200,{text:log.profiles()});
+      if (kind==='log') return reply(200,{entries:log.recent()});
+      if (kind==='status') return reply(200,{build:BUILD,rooms:rooms.size,draining,uptimeSeconds:Math.round(process.uptime()),...metrics});
+      return reply(400,{error:'Ask for profile, log or status.'});
     }
     if (path==='/api/log' && req.method==='POST') {
       if (!originOK(req)) return reply(403,{});

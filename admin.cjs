@@ -91,8 +91,14 @@ function createAdmin({file, active, restart, roomCount, instance, log}) {
   const sessions = new Map();
   const attempts = [];
   const view = ({host,port,external})=>({host,port,external});
-  const status = ()=>({active:view(active), saved:view(saved), rooms:roomCount(), instance});
-  return async function admin(req,res,reply) {
+  const status = ()=>({active:view(active), saved:view(saved), rooms:roomCount(), instance, reader:!!saved.reader});
+  const digest = key=>crypto.createHash('sha256').update(key).digest();
+  // The read-only key opens the log and the measurements, and nothing else.
+  function canRead(req) {
+    const key=req.headers['x-starfall-key'];
+    return typeof key==='string' && /^[a-f0-9]{64}$/.test(saved.reader || '') && crypto.timingSafeEqual(digest(key),Buffer.from(saved.reader,'hex'));
+  }
+  return {canRead, async handle(req,res,reply) {
     const error = (code,message)=>reply(code,{error:message});
     if (req.method !== 'POST' || !req.headers['content-type']?.startsWith('application/json'))
       return error(405,'JSON POST required.');
@@ -128,6 +134,15 @@ function createAdmin({file, active, restart, roomCount, instance, log}) {
     if (m.action==='logs') return reply(200,{entries:log.recent().reverse()});
     if (m.action==='profile') return reply(200,{text:log.profiles()});
     if (busy) return error(409,'A server change is already in progress.');
+    if (m.action==='key') {
+      // Shown once; only its hash is kept. A new key replaces the old one at once.
+      const key=crypto.randomBytes(32).toString('base64url'), next={...saved,reader:digest(key).toString('hex')};
+      try { save(file,next); }
+      catch { return error(400,'Could not write server.yaml. Check file permissions.'); }
+      saved=next;
+      log.info('admin created a read-only key');
+      return reply(200,{key});
+    }
     if (!['save','restart','update'].includes(m.action)) return error(400,'Unknown action.');
     busy=true;
     try {
@@ -149,7 +164,7 @@ function createAdmin({file, active, restart, roomCount, instance, log}) {
       log.warn('admin '+m.action+' failed',{message:e.message});
       return error(400,e.message);
     }
-  };
+  }};
 }
 
 module.exports={load,save,validate,origins,createAdmin,update};

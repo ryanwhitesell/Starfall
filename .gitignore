@@ -10,3 +10,5 @@ node_modules/
 server.yaml
 server.yaml.*
 logs/
+.env.remote
+CLAUDE.md

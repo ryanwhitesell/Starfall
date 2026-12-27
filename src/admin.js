@@ -30,6 +30,11 @@ screens.admin = {
         <button type="button" id="logSave">Download</button>
         <button type="button" id="profileSave">Download performance data</button>
       </div>
+      <div class="row">
+        <button type="button" id="keyMake">Create read-only key</button>
+        <input id="keyText" readonly hidden size="46" aria-label="Read-only key">
+      </div>
+      <p class="dim" id="keyNote">Lets a script fetch the log and performance data, and nothing else.</p>
       <p id="logCount" class="dim"></p>
       <div id="logList" class="adminLog"></div>
     </section>
@@ -37,7 +42,7 @@ screens.admin = {
   wire() {
     const login=$('adminLogin'), form=$('adminConfig'), status=$('adminStatus'), back=$('adminBack');
     const password=$('adminPassword'), host=$('adminHost'), port=$('adminPort'), external=$('adminExternal');
-    let token='', busy=false, entries=[];
+    let token='', busy=false, entries=[], hasKey=false;
     function message(text, error=false) {
       status.className=error?'error':'dim';
       status.textContent=text;
@@ -56,6 +61,7 @@ screens.admin = {
       return result;
     }
     function populate(data) {
+      hasKey=data.reader;
       host.value=data.saved.host;
       port.value=data.saved.port;
       external.value=data.saved.external;
@@ -94,6 +100,17 @@ screens.admin = {
       try {
         const {text}=await request('profile');
         if (text) download('starfall-profile.txt',text); else message('No performance data yet.');
+      } catch (err) { message(err.message,true); }
+    };
+    $('keyMake').onclick=async()=>{
+      if (hasKey && !confirm('Replace the read-only key? The old one stops working at once.')) return;
+      try {
+        const {key}=await request('key');
+        hasKey=true;
+        $('keyText').value=key;
+        $('keyText').hidden=false;
+        $('keyText').select();
+        $('keyNote').textContent='Copy it now: it is not shown again.';
       } catch (err) { message(err.message,true); }
     };
     back.onclick=()=>{
