@@ -8,7 +8,7 @@ const HDR = 'rgba16float';
 
 // what each quality level costs
 const QUALITY = {
-  low: { level: 0, scale: 0.75, maxWidth: 1280, samples: 1, bloom: 4, sky: 1024, planet: 1024, sprites: 16000, particles: 0.35, shields: 80, lodPx: 60, tinyPx: 22, midPx: 130, hullPx: 1e9, rocks: 0.35, lite: true },
+  low: { level: 0, scale: 0.75, maxWidth: 1280, samples: 1, bloom: 3, sky: 1024, planet: 1024, sprites: 16000, particles: 0.35, shields: 80, lodPx: 60, tinyPx: 22, midPx: 130, hullPx: 1e9, rocks: 0.35, lite: true },
   medium: { level: 1, scale: 0.9, maxWidth: 1920, samples: 1, bloom: 5, sky: 2048, planet: 1536, sprites: 36000, particles: 0.65, shields: 200, lodPx: 18, midPx: 44, hullPx: 150, rocks: 0.65 },
   high: { level: 2, scale: 1.0, maxWidth: 2560, samples: 4, bloom: 6, sky: 4096, planet: 2048, sprites: MAX_SPRITES, particles: 1.0, shields: MAX_SHIELDS, lodPx: 13, midPx: 44, hullPx: 120, rocks: 1.0 },
 };
@@ -284,7 +284,9 @@ async function createRenderer(canvas, qualityName) {
     const scene = tex(w, h, SCENE, RT | TB).createView();
     const far = Q.lite && tex(Math.ceil(w / 2), Math.ceil(h / 2), SCENE, RT | TB).createView();
     const mips = [];
-    for (let i = 1; i <= Q.bloom; i++) mips.push(tex(Math.max(1, w >> i), Math.max(1, h >> i), SCENE, RT | TB).createView());
+    // Low starts the glow at a quarter of the size: every step is a whole pass, which tablets pay dearly for
+    const from = Q.lite ? 2 : 1;
+    for (let i = from; i < from + Q.bloom; i++) mips.push(tex(Math.max(1, w >> i), Math.max(1, h >> i), SCENE, RT | TB).createView());
     const group = (pipe, src, extra) => device.createBindGroup({
       layout: pipe.getBindGroupLayout(0),
       entries: [{ binding: 1, resource: src }, { binding: 2, resource: clampSampler }, ...(extra || [])],

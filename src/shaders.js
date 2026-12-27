@@ -723,7 +723,7 @@ fn tap(uv: vec2f) -> vec3f {
   let off = (i.uv - 0.5) * dot(i.uv - 0.5, i.uv - 0.5) * 0.0035;
   var c = tap(i.uv);
   if (!LITE) { c = vec3f(tap(i.uv + off).r, c.g, tap(i.uv - off).b); }
-  c += textureSampleLevel(bloomTex, samp, i.uv, 0.0).rgb * 0.1;
+  c += textureSampleLevel(bloomTex, samp, i.uv, 0.0).rgb * select(0.1, 0.133, LITE);   // three layers of glow there, not four
   c *= 0.93;
   // filmic curve, then a touch of contrast and saturation
   c = clamp((c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), vec3f(0.0), vec3f(1.0));
