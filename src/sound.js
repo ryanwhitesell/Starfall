@@ -294,6 +294,7 @@ function createSound() {
   };
 
   sound.click = () => { if (sound.ctx && ready('click')) voice({ wave: 'triangle', from: 900, to: 620, dur: 0.06, gain: 0.09 }); };
+  sound.ping = () => { if (sound.ctx) chime([84, 91], 0.11, 0.1); };
   sound.result = (won) => { if (sound.ctx) chime(won ? [62, 66, 69, 74, 78] : [62, 58, 55, 50], won ? 0.14 : 0.3, 0.14); };
 
   // ------------------------------------------------ music

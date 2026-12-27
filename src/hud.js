@@ -67,7 +67,7 @@ function resetHud() {
   hud.outline = null;
   hud.hoverBuilding = null;
   Object.assign(buildMenu, { tab: 'buildings', yard: 0, before: null });
-  G.placing = null; G.aiming = false; G.casting = false; G.attackArmed = false; G.warping = null;
+  G.placing = null; G.aiming = false; G.casting = false; G.attackArmed = false; G.warping = null; G.pinging = false;
   Object.assign(hud, { alertAt: null, alertUntil: 0, toast: '', toastUntil: 0, cache: {} });
   for (const id of ['research', 'buildingTip', 'alert', 'end']) $(id).hidden = true;
   for (const id of ['build', 'cards']) $(id).innerHTML = '';
@@ -76,7 +76,8 @@ function resetHud() {
 // Escape closes whatever is open; true if it did something
 function closePanels() {
   if (!$('research').hidden) { $('research').hidden = true; return true; }
-  if (G.placing) G.placing = null;
+  if (G.pinging) G.pinging = false;
+  else if (G.placing) G.placing = null;
   else if (G.aiming) G.aiming = false;
   else if (G.warping) G.warping = null;
   else if (G.casting) G.casting = false;
@@ -87,7 +88,7 @@ function closePanels() {
 function startPlacing(type) {
   if (G.sim.mode !== 'war') return;
   G.placing = G.placing === type ? null : type;
-  G.attackArmed = false; G.aiming = false; G.casting = false; G.warping = null;
+  G.attackArmed = false; G.aiming = false; G.casting = false; G.warping = null; G.pinging = false;
   $('research').hidden = true;
 }
 function placeAt(sx, sy, keep) {
@@ -106,7 +107,7 @@ function strikeAt(sx, sy) {
 }
 function startWarp(type) {
   G.warping = G.warping === type ? null : type;
-  G.placing = null; G.aiming = false; G.casting = false; G.attackArmed = false;
+  G.placing = null; G.aiming = false; G.casting = false; G.attackArmed = false; G.pinging = false;
   $('research').hidden = true;
 }
 // drop a waiting ship out of light speed at a point on the battlefield
@@ -154,7 +155,35 @@ function toggleRepair() {
   if (!quote.going && !quote.hurt) toast('Nothing selected needs repair', 1.5);
 }
 
+// a ping marks a spot on the map for your whole team; with nobody else in the match only you see it
+const PING_SECONDS = 5;
+function armPing() {
+  const on = !G.pinging;
+  closePanels();
+  G.pinging = on; G.attackArmed = false;
+  hud.timer = 0;
+}
+function pingAt(x, z) {
+  G.pinging = false;
+  if (G.net) G.net.mark(x, z); else showPing(G.me, x, z);
+}
+function showPing(p, x, z) {
+  const lim = G.sim.size;
+  if (!G.sim.players[p] || !Number.isFinite(x) || !Number.isFinite(z)) return;
+  G.pings.push({ p, x: clamp(x, -lim, lim), z: clamp(z, -lim, lim), at: performance.now() });
+  if (G.pings.length > 12) G.pings.shift();
+  if (p !== G.me) toast(`${G.setup.players[p].name} pinged the map`, 3);
+  SOUND.ping();
+}
+// the pings still showing, each with its age in seconds
+function livePings() {
+  const now = performance.now();
+  G.pings = G.pings.filter((p) => now - p.at < PING_SECONDS * 1000);
+  return G.pings.map((p) => ({ ...p, age: (now - p.at) / 1000 }));
+}
+
 function panelAction(act, arg) {
+  if (['open', 'aim', 'cast'].includes(act)) G.pinging = false;
   const yard = selectedYard(), site = selectedSite();
   if (act === 'waveAdd' || act === 'waveClear') issue({kind:act,...(arg && {type:arg})});
   else if (act === 'build') startPlacing(arg);
@@ -377,7 +406,7 @@ function applyLayout() {
     top.style.top = `${clamp(tp.y, 0, innerHeight - 24) / tz}px`;
   } else top.style.left = top.style.top = '';
   const topGrip = document.querySelector('.grip[data-i="3"]'), tr = top.getBoundingClientRect();
-  topGrip.style.left = `${tr.left + 4}px`; topGrip.style.top = `${tr.bottom + 2}px`;
+  topGrip.style.left = `${tr.right - 32}px`; topGrip.style.top = `${tr.bottom + 2}px`;
   const tools = $('barTools');
   tools.querySelector('#topScale').value = tz;
   tools.querySelector('#lockBar').textContent = hudLayout.locked ? 'Unlock' : 'Lock';
@@ -386,9 +415,13 @@ function applyLayout() {
   tools.querySelector('#lineBrightness').value = hudLayout.lineBrightness;
   tools.querySelector('#gridSize').value = hudLayout.gridSize;
   tools.querySelector('#gridSizeValue').textContent = hudLayout.gridSize;
-  // the little toolbar rides on the top edge of the bar, or sits low on the left when the windows float
-  const toolsTop = (hudLayout.floating ? innerHeight - 6 : $('bar').getBoundingClientRect().top) - tools.offsetHeight;
-  tools.style.top = `${Math.max(40, toolsTop)}px`;
+  // the sliders sit under the resource bar, or at the top edge when that bar has been dragged away;
+  // everything else along the top moves down to make room
+  const toolsHigh = tools.offsetHeight, toolsTop = !tp || tr.top < toolsHigh ? tr.bottom : 0;
+  tools.style.top = toolsTop ? `${toolsTop}px` : 'env(safe-area-inset-top)';
+  $('hud').style.setProperty('--under', `${Math.max(0, Math.round(tools.getBoundingClientRect().bottom - 38))}px`);
+  // the handle that resizes the command windows stays beside them
+  $('growBar').style.top = `${(hudLayout.floating ? innerHeight : bar.getBoundingClientRect().top) - 26}px`;
   BAR_PANELS.forEach((id, i) => {
     const grip = document.querySelector(`.grip[data-i="${i}"]`), r = $(id).getBoundingClientRect();
     grip.style.left = `${r.left + 4}px`; grip.style.top = `${r.top + 4}px`;
@@ -407,7 +440,7 @@ function wireLayout() {
   tools.querySelector('#gridSize').oninput = (e) => { hudLayout.gridSize = +e.target.value; saveLayout(); };
   tools.querySelector('#lineBrightness').oninput = (e) => { hudLayout.lineBrightness = +e.target.value; saveLayout(); };
   // dragging the corner up or down makes every window larger or smaller
-  const grow = tools.querySelector('#growBar');
+  const grow = $('growBar');
   grow.onpointerdown = (e) => {
     if (hudLayout.locked) return;
     e.preventDefault(); grow.setPointerCapture(e.pointerId);
@@ -478,7 +511,9 @@ function updateHud(dt, fps) {
   hud.timer -= dt;
   const now = performance.now() / 1000;
   let status = G.net?.waiting ? 'Waiting for players…' : G.paused ? 'PAUSED' : G.speed !== 1 ? `${G.speed}× speed` : '';
-  if (G.aiming) status = 'Orbital Lance: choose a target';
+  $('pingButton').classList.toggle('active', G.pinging);
+  if (G.pinging) status = `Ping: ${G.touch ? 'tap' : 'click'} the spot to mark (map or minimap)`;
+  else if (G.aiming) status = 'Orbital Lance: choose a target';
   else if (G.warping === 'wave') status = 'Choose a drop zone on the map or minimap';
   else if (G.warping) status = `Warp in ${sim.def(G.me, G.warping).name}: ${G.touch ? 'tap' : 'click'} where it should arrive (map or minimap)`;
   else if (G.casting) status = `${myPower().name}: ${G.touch ? 'tap' : 'click'} where to use it`;
@@ -507,7 +542,7 @@ function updateHud(dt, fps) {
   if ((sim.winner !== -1 || lost) && !hud.ended) {
     hud.ended = true;
     $('research').hidden = true;
-    G.placing = null; G.aiming = false; G.casting = false; G.warping = null;
+    G.placing = null; G.aiming = false; G.casting = false; G.warping = null; G.pinging = false;
     // knocked out while others fight on: offer to stay and watch
     $('watch').hidden = sim.winner !== -1;
     const won = sim.winner === me.side;
@@ -685,7 +720,7 @@ function drawOverlay(ov, overlay) {
     ov.fillStyle = 'rgba(90,255,160,.08)'; ov.strokeStyle = 'rgba(120,255,180,.8)';
     ov.fillRect(x, y, w, h); ov.strokeRect(x + 0.5, y + 0.5, w, h);
   }
-  overlay.style.cursor = G.attackArmed || G.placing || G.aiming || G.casting || G.warping ? 'crosshair' : 'default';
+  overlay.style.cursor = G.attackArmed || G.placing || G.aiming || G.casting || G.warping || G.pinging ? 'crosshair' : 'default';
 }
 
 // the minimap is turned so that your own base is at the bottom, as the camera starts out
@@ -712,6 +747,14 @@ function drawMini(mini, mc) {
     const d = s.def.structure ? 8 : s.def.cls === 2 ? 6 : s.def.cls === 1 ? 3.5 : 2.5;
     const [x, y] = to(s.x, s.z);
     mc.fillRect(x - d / 2, y - d / 2, d, d);
+  }
+  for (const p of livePings()) {
+    const [x, y] = to(p.x, p.z), wave = (p.age * 1.2) % 1;
+    mc.strokeStyle = mc.fillStyle = lookOf(p.p).css; mc.lineWidth = 3;
+    mc.beginPath(); mc.arc(x, y, 5, 0, TAU); mc.fill();
+    mc.globalAlpha = 1 - wave;
+    mc.beginPath(); mc.arc(x, y, 6 + wave * 26, 0, TAU); mc.stroke();
+    mc.globalAlpha = 1;
   }
   // camera footprint
   mc.strokeStyle = 'rgba(255,255,255,.55)';

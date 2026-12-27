@@ -225,6 +225,7 @@ class Room {
       rules:d.mode==='fleet'?undefined:{...d.rules,bonus:players.map(p=>p.bonus)}}};
     configureMatch(start.setup,d);
     check(JSON.stringify(start).length<=512000);
+    this.teams=players.map(p=>p.team);
     this.running=true;
     this.since=Date.now();
     this.record={build:BUILD,setup:start.setup,turns:[]};
@@ -238,6 +239,15 @@ class Room {
     if (m.t==='chat') {
       const text = cleanText(m.text);
       if (text) this.broadcast({t:'chat',p:p.slot,text});
+      return;
+    }
+    // A ping on the map goes to the sender's own team only, a few a second at most.
+    if (m.t==='mark') {
+      const now=Date.now(), fits=n=>Number.isFinite(n) && Math.abs(n)<=100000;
+      if (!this.running || !fits(m.x) || !fits(m.z) || now-(p.marked||0)<300) return;
+      p.marked=now;
+      for (const other of this.members)
+        if (this.teams[other.slot]===this.teams[p.slot]) send(other.ws,{t:'mark',p:p.slot,x:m.x,z:m.z});
       return;
     }
     if (!this.running) {

@@ -49,7 +49,7 @@ async function prepare(setup) {
   loadShipStyles(setup.players);
   G.fx.clear();
   dodges.clear();
-  G.selected = new Set(); G.groups = {}; G.commands = []; G.markers = []; G.paused = false; G.speed = 1;
+  G.selected = new Set(); G.groups = {}; G.commands = []; G.markers = []; G.pings = []; G.paused = false; G.speed = 1;
   accumulator = 0;
   resetHud();
   makeScenery();

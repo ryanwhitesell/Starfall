@@ -46,6 +46,7 @@ function createSession(name, room) {
     if (channel?.readyState === WebSocket.OPEN) channel.send(JSON.stringify(m));
   };
   net.chat = text => send({t:'chat',text:cleanText(text)});
+  net.mark = (x,z) => send({t:'mark',x:Math.round(x),z:Math.round(z)});
   net.pick = (faction,sub,color) => send({t:'pick',faction,sub,color,
     fleet:lastFleet({faction,sub,control:'net'})});
   net.styles = store.get('online.styles',{}) || {};
@@ -137,6 +138,7 @@ function createSession(name, room) {
         if (loaded) send({t:'ready'});
       }
 
+      if (m.t==='mark' && loaded) showPing(m.p,m.x,m.z);
       if (m.t==='chat') chatLine(nameOf(m.p),m.text,colorOf(m.p));
       if (m.t==='lobbyReady' && m.revision===revision) {
         net.readySlots=m.readySlots;

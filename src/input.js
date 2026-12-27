@@ -100,6 +100,7 @@ function dragPan(from, to) {
 
 // a tap on a touch screen means whatever makes most sense there
 function tap(x, y) {
+  if (G.pinging) { const g = groundAt(x, y); return g && pingAt(g.x, g.z); }
   if (G.aiming) return strikeAt(x, y);
   if (G.warping) { const g = groundAt(x, y); return g && warpAt(g.x, g.z); }
   if (G.casting) return castAt(x, y);
@@ -141,6 +142,7 @@ function bindInput(overlay, mini) {
       return;
     }
     if (e.button === 1) { e.preventDefault(); mouse.rotating = { x: e.clientX, y: e.clientY }; return; }
+    if (G.pinging) { if (e.button === 0) { const g = groundAt(e.clientX, e.clientY); if (g) pingAt(g.x, g.z); } else G.pinging = false; return; }
     if (G.aiming) { if (e.button === 0) strikeAt(e.clientX, e.clientY); else G.aiming = false; return; }
     if (G.warping) { if (e.button === 0) { const g = groundAt(e.clientX, e.clientY); if (g) warpAt(g.x, g.z, e.shiftKey); } else G.warping = null; return; }
     if (G.casting) { if (e.button === 0) castAt(e.clientX, e.clientY); else G.casting = false; return; }
@@ -253,7 +255,8 @@ function bindInput(overlay, mini) {
     if (e.code === 'Enter' && G.net) { e.preventDefault(); $('chatInput').focus(); }
     else if (e.code === 'Space') { e.preventDefault(); if (!G.net) G.paused = !G.paused; }
     else if (baseKey(e.code)) e.preventDefault();
-    else if (e.code === 'KeyF' && G.selected.size) G.attackArmed = true;
+    else if (e.code === 'KeyF' && G.selected.size) { G.attackArmed = true; G.pinging = false; }
+    else if (e.code === 'Minus') armPing();
     else if (e.code === 'Backquote' && G.selected.size) order('stop');
     else if (e.code === 'Escape') { if (!closePanels()) { if (G.inspect) G.inspect = 0; else if (G.selected.size || G.attackArmed) { G.attackArmed = false; G.selected = new Set(); } else togglePause(); } }
     else if (e.code === 'KeyZ') selectArmy();
@@ -275,6 +278,7 @@ function bindInput(overlay, mini) {
   let dragging = false;
   mini.addEventListener('pointerdown', (e) => {
     const p = miniPoint(e);
+    if (G.pinging) { if (e.button === 0) pingAt(p.x, p.z); else G.pinging = false; return; }
     if (G.warping) { if (e.button === 0) warpAt(p.x, p.z, e.shiftKey); else G.warping = null; return; }
     if (e.button === 2 || (e.pointerType === 'touch' && G.attackArmed)) { order(G.attackArmed ? 'attackMove' : 'move', p.x, p.z); G.attackArmed = false; return; }
     dragging = true;
@@ -315,7 +319,8 @@ function setBoxMode(on) {
 function actionButton(act) {
   if (act === 'army') selectArmy();
   else if (act === 'box') setBoxMode(!G.boxMode);
-  else if (act === 'attack') G.attackArmed = !G.attackArmed && G.selected.size > 0;
+  else if (act === 'attack') { G.attackArmed = !G.attackArmed && G.selected.size > 0; G.pinging = false; }
+  else if (act === 'ping') armPing();
   else if (act === 'stop') order('stop');
   else if (act === 'none') { G.selected = new Set(); G.attackArmed = false; closePanels(); }
   else if (act === 'in') zoom(0.75);

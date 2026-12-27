@@ -491,6 +491,13 @@ function drawMarkers(dt) {
     const k = 1 - m.age / 0.8;
     G.fx.ring(t ? t.x : m.x, t ? t.y : 0, t ? t.z : m.z, (t ? t.def.radius * 1.6 : 3) + k * 6, m.color, 2, k);
   }
+  // pings: a pillar of light with rings running outward, sized so it reads from any distance
+  for (const p of livePings()) {
+    const color = lookOf(p.p).engine, size = Math.max(10, cam.dist * 0.05), fade = Math.min(1, (PING_SECONDS - p.age) * 1.5);
+    G.fx.line(p.x, 0, p.z, p.x, size * 3, p.z, size * 0.035, color, 2.5, fade);
+    G.fx.ring(p.x, 0, p.z, size * 0.3, color, 2.5, fade);
+    for (const shift of [0, 0.5]) { const wave = (p.age * 1.2 + shift) % 1; G.fx.ring(p.x, 0, p.z, size * (0.3 + wave), color, 2, fade * (1 - wave)); }
+  }
 }
 
 // wrecks, barriers, lingering fields and incoming strikes

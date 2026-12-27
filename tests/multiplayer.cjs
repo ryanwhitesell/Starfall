@@ -98,6 +98,21 @@ test('guest planet reroll resets votes and survives settings edits and match sta
   for(const p of room.members) assert.equal(p.ws.messages.at(-1).setup.planetSeed,0);
 });
 
+test('map pings reach only the sender\'s team, and only while playing',()=>{
+  const r=roomWith(4), [host,ally,...foes]=r.members;
+  const marks=p=>p.ws.messages.filter(m=>m.t==='mark');
+  r.d.slots.forEach((s,i)=>{s.team=i<2?0:1;});
+  r.message(host,{t:'mark',x:1,z:2});
+  assert.equal(marks(host).length,0);
+  r.start({map:DATA.maps.maelstrom});
+  r.message(host,{t:'mark',x:120,z:-45});
+  r.message(host,{t:'mark',x:1,z:1});
+  r.message(ally,{t:'mark',x:'far',z:1});
+  r.message(ally,{t:'mark',x:1e9,z:1});
+  for(const p of [host,ally]) assert.deepEqual(marks(p),[{t:'mark',p:0,x:120,z:-45}]);
+  for(const p of foes) assert.equal(marks(p).length,0);
+});
+
 test('joining and leaving clears lobby votes',()=>{
   const r=roomWith(1), host=r.members[0];
   r.message(host,{t:'lobbyReady',value:true,revision:r.revision});
