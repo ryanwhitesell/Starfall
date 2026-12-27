@@ -219,7 +219,7 @@ function buildScene(alpha, dt, time) {
 
   let nShields = 0;
   const sd = renderer.shieldData;
-  const margin = 80, busy = sim.ships.length > 700, pictures = renderer.pictures;
+  const margin = 80, busy = sim.ships.length > 700, pictures = renderer.pictures?.on && renderer.pictures, midPx = pictures ? Math.max(Q.midPx, 90) : Q.midPx;
   const vx = view.eye[0], vy = view.eye[1], vz = view.eye[2], f = view.f, r = view.r, u = view.u;
   const halfW = view.th * view.aspect, halfH = view.bottom, pxPerUnit = view.screenH / (2 * view.th);
 
@@ -264,14 +264,14 @@ function buildScene(alpha, dt, time) {
       const name = style?.mesh || def.model;
       let mesh = meshes.get(detailed ? name : farName(name));
       if (mesh?.tiny && (px < Q.tinyPx || plain)) mesh = mesh.tiny;
-      if(detailed && px<(mesh?.hull?Q.hullPx:55) && !G.preview && mesh?.medium)mesh=(px<Q.midPx && mesh.medium.low) || mesh.medium;
+      if(detailed && (px<(mesh?.hull?Q.hullPx:55) || pictures) && !G.preview && mesh?.medium)mesh=(px<midPx && mesh.medium.low) || mesh.medium;
       const damage = health < 1 ? clamp(1 - health, 0, 1) : 0;
       const jump = s.jumpTick === undefined ? 0 : Math.max(0,1-(sim.tick-s.jumpTick+alpha)/14);
       if (mesh?.hull) {
         const own = FLEET_FINISH[branch], paint = cloaked ? GHOST : style?.hull || (def.design && PAINTS[def.design.paint]?.[1]) || own?.[1] || look.hull, mark = cloaked ? 9 : own?.[0] || 0;
-        const still = pictures?.on && !detailed && !cloaked && !jump && pictures.get(meshes.get(name), s.p, paint, mark, look.engine, def.radius / (def.scale || 1));
+        const still = pictures && px <= Q.picturePx && !plain && !G.preview && !cloaked && !jump && pictures.get(meshes.get(name), s.p, paint, mark, look.engine, def.radius / (def.scale || 1));
         writeInstance(still || mesh, x, y, z, heading, 0, roll, def.scale || 1, paint, damage, look.engine, thrust, jump, mark, s.id);
-        if (detailed) drawGuns(s, mesh, x, y, z, heading, roll, px, paint, damage, look.engine, mark, jump, now, G.paused ? 0 : dt * G.speed);
+        if (detailed && !still) drawGuns(s, mesh, x, y, z, heading, roll, px, paint, damage, look.engine, mark, jump, now, G.paused ? 0 : dt * G.speed);
         if (jump <= 0.35 && !cloaked && px > 6 && !busy) drawCharge(s, x, y, z, heading, roll, now, dt);
       } else writeInstance(mesh, x, y, z, heading, 0, roll, def.scale || 1, hull, damage, accent, thrust, jump, livery, s.id);
       if (jump > 0.35) continue;
@@ -559,7 +559,7 @@ function drawStructure(s, time, dt, look, px) {
   const damage = built ? clamp(1 - health, 0, 1) : 0;
   const rise = (0.35 + 0.65 * s.progress) * (def.scale || 1), grown = 0.35 + 0.65 * s.progress;
   const { x, y, z } = s;
-  const step = (key) => { const m = stationMesh(key); return !m ? undefined : px > Q.hullPx ? m : px > Q.midPx ? m.medium : px > (Q.lite ? 40 : 14) ? m.medium.low : (px < Q.tinyPx && m.far.tiny) || m.far; };
+  const step = (key) => { const m = stationMesh(key); return !m ? undefined : px > Q.hullPx && !G.renderer.pictures?.on ? m : px > Q.midPx ? m.medium : px > (Q.lite ? 40 : 14) ? m.medium.low : (px < Q.tinyPx && m.far.tiny) || m.far; };
   const yaw = def.kind === 'gate' ? s.heading : G.sim.facing(s.p);
   const isSel = G.selected.has(s.id);
   if (isSel || G.inspect === s.id || hud.hoverBuilding === s) {

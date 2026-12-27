@@ -22,7 +22,7 @@ crashlog.describe(() => ({
 
 profiler.describe({ browser: navigator.userAgent, cores: navigator.hardwareConcurrency, memoryGB: navigator.deviceMemory, screen: `${screen.width}x${screen.height}`, pixelRatio: devicePixelRatio, touch: !!G.touch, gpu: G.renderer.gpu }, () => ({
   screen: currentScreen || 'battle', quality: G.renderer.quality.level, mode: G.started ? G.setup?.mode : undefined, map: G.started ? G.setup?.map?.name : undefined, online: !!G.net, paused: G.paused,
-  simTime: G.sim && Math.round(G.sim.time), ships: G.sim?.ships.length, shots: G.sim?.shots.length, sprites: G.fx.count(), triangles: Math.round(G.renderer.stats.triangles), instances: G.renderer.stats.instances,
+  simTime: G.sim && Math.round(G.sim.time), ships: G.sim?.ships.length, shots: G.sim?.shots.length, sprites: G.fx.count(), triangles: Math.round(G.renderer.stats.triangles), instances: G.renderer.stats.instances, pictures: G.renderer.pictures?.on ? G.renderer.pictures.made : undefined,
   zoom: Math.round(cam.dist), size: `${view.w}x${view.h}`, scale: Math.round(resolutionScale * 100) / 100, memoryMB: performance.memory && Math.round(performance.memory.usedJSHeapSize / 1e6), ping: G.net?.ping,
 }));
 

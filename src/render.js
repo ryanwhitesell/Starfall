@@ -8,8 +8,8 @@ const HDR = 'rgba16float';
 
 // what each quality level costs
 const QUALITY = {
-  low: { level: 0, scale: 0.75, maxWidth: 1280, samples: 1, bloom: 3, sky: 1024, planet: 1024, sprites: 16000, particles: 0.35, shields: 80, lodPx: 60, tinyPx: 22, midPx: 130, hullPx: 1e9, rocks: 0.35, lite: true },
-  medium: { level: 1, scale: 0.9, maxWidth: 1920, samples: 1, bloom: 5, sky: 2048, planet: 1536, sprites: 36000, particles: 0.65, shields: 200, lodPx: 18, midPx: 44, hullPx: 150, rocks: 0.65 },
+  low: { level: 0, scale: 0.75, maxWidth: 1280, samples: 1, bloom: 3, sky: 1024, planet: 1024, sprites: 16000, particles: 0.35, shields: 80, lodPx: 60, picturePx: 60, pictureScale: 1.7, tinyPx: 22, midPx: 130, hullPx: 1e9, rocks: 0.35, lite: true },
+  medium: { level: 1, scale: 0.9, maxWidth: 1920, samples: 1, bloom: 5, sky: 2048, planet: 1536, sprites: 36000, particles: 0.65, shields: 200, lodPx: 18, picturePx: 60, pictureScale: 2.2, midPx: 44, hullPx: 150, rocks: 0.65 },
   high: { level: 2, scale: 1.0, maxWidth: 2560, samples: 4, bloom: 6, sky: 4096, planet: 2048, sprites: MAX_SPRITES, particles: 1.0, shields: MAX_SHIELDS, lodPx: 13, midPx: 44, hullPx: 120, rocks: 1.0 },
 };
 
@@ -354,7 +354,7 @@ async function createRenderer(canvas, qualityName) {
     meshes.set(name, { ...info, name, hull: true, group, buffer: { destroy }, data: new Float32Array(16 * INST_FLOATS), count: 0 });
   }
 
-  const pictures = Q.lite && createPictures({ device, module, buffer, meshes, meshLayout, hullLayout, drawPart, SCENE, SAMPLES,
+  const pictures = Q.picturePx && createPictures({ Q, device, module, buffer, meshes, meshLayout, hullLayout, drawPart, SCENE, SAMPLES,
     meshEntries: [{ binding: 1, resource: view(textures.sky) }, { binding: 2, resource: sampler }, { binding: 3, resource: view(textures.ambient) }, ...grainEntries],
     instanceLayout: attrs(INST_FLOATS, 'instance', [[3, 0, 4], [4, 4, 4], [5, 8, 4], [6, 12, 4], [7, 16, 4], [8, 20, 4]]),
     hullVertex: { arrayStride: HULL_VERTEX, stepMode: 'vertex', attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'snorm8x4' }, { shaderLocation: 2, offset: 16, format: 'uint8x4' }] } });

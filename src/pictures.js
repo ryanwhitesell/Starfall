@@ -61,59 +61,77 @@ const TURN = 6.2831853 / ${PICTURE.turns}.0;
 const TILTS = array<f32, ${PICTURE.tilts.length}>(${PICTURE.tilts.map((t) => t.toFixed(3)).join(', ')});
 struct VOut {
   @builtin(position) clip: vec4f,
-  @location(0) world: vec3f, @location(1) uv: vec2f,
-  @location(2) @interpolate(flat) layer: f32,
-  // the picture's own right, up and outward directions, turned with the ship
+  @location(0) world: vec3f, @location(1) uv: vec4f,          // in the nearest picture, and in the next one round
+  @location(2) @interpolate(flat) pick: vec3f,                  // their layers, and how far to fade to the second
+  // the pictures' own right, up and outward directions, turned with the ship
   @location(3) @interpolate(flat) r: vec3f, @location(4) @interpolate(flat) u: vec3f, @location(5) @interpolate(flat) d: vec3f,
-  @location(6) @interpolate(flat) accent: vec4f, @location(7) @interpolate(flat) damage: vec2f,
+  @location(6) @interpolate(flat) r2: vec3f, @location(7) @interpolate(flat) u2: vec3f, @location(8) @interpolate(flat) d2: vec3f,
+  @location(9) @interpolate(flat) accent: vec4f, @location(10) @interpolate(flat) damage: vec2f,
 }
+fn rightOf(a: f32) -> vec3f { return vec3f(sin(a), 0.0, -cos(a)); }
+fn upOf(a: f32, el: f32) -> vec3f { return vec3f(-cos(a) * sin(el), cos(el), -sin(a) * sin(el)); }
+fn outOf(a: f32, el: f32) -> vec3f { return vec3f(cos(a) * cos(el), sin(el), sin(a) * cos(el)); }
 @vertex fn vs(@builtin(vertex_index) k: u32,
   @location(3) m0: vec4f, @location(4) m1: vec4f, @location(5) m2: vec4f, @location(6) m3: vec4f, @location(7) hull: vec4f, @location(8) accent: vec4f) -> VOut {
   let corner = array<vec2f, 6>(vec2f(-1, -1), vec2f(1, -1), vec2f(-1, 1), vec2f(-1, 1), vec2f(1, -1), vec2f(1, 1))[k];
   let M = mat3x3f(m0.xyz, m1.xyz, m2.xyz);
   // where the camera is, seen from the ship
   let e = normalize((F.eye.xyz - m3.xyz) * M);
-  let turn = round(atan2(e.z, e.x) / TURN);
+  let around = atan2(e.z, e.x) / TURN;
+  let turn = round(around);
+  let off = around - turn;
+  let turn2 = turn + select(-1.0, 1.0, off >= 0.0);
   let tilt = asin(clamp(e.y, -1.0, 1.0));
   var best = 0;
   for (var t = 1; t < ${PICTURE.tilts.length}; t++) { if (abs(TILTS[t] - tilt) < abs(TILTS[best] - tilt)) { best = t; } }
   let a = turn * TURN;
+  let a2 = turn2 * TURN;
   let el = TILTS[best];
-  let ahead = vec3f(cos(a), 0.0, sin(a));
-  let r = vec3f(sin(a), 0.0, -cos(a));
+  let ahead = vec3f(cos(around * TURN), 0.0, sin(around * TURN));
+  let r = rightOf(around * TURN);
   // the picture lies along the deck, so it keeps turning smoothly between two directions, and leans up a
   // little for the height of the ship, which is what shows when the camera is low
-  let p = (r * corner.x + (vec3f(0.0, 0.35, 0.0) - ahead) * corner.y / (sin(el) + 0.35 * cos(el))) * I.reach.x;
-  let w = M * p + m3.xyz;
+  let p = (r * corner.x + (vec3f(0.0, 0.35, 0.0) - ahead) * corner.y / (sin(el) + 0.35 * cos(el))) * 1.04;
+  let w = M * p * I.reach.x + m3.xyz;
   let S = 1.0 / length(m0.xyz);
   var o: VOut;
   o.clip = F.viewProj * vec4f(w, 1.0);
   o.world = w;
-  o.uv = vec2f(corner.x, -corner.y) * 0.5 + 0.5;
-  let step = i32(turn) + ${PICTURE.turns * 2};
-  o.layer = f32(best * ${PICTURE.turns} + step % ${PICTURE.turns});
-  o.r = M * r * S;
-  o.u = M * vec3f(-ahead.x * sin(el), cos(el), -ahead.z * sin(el)) * S;
-  o.d = M * vec3f(ahead.x * cos(el), sin(el), ahead.z * cos(el)) * S;
+  o.uv = vec4f(dot(p, rightOf(a)), -dot(p, upOf(a, el)), dot(p, rightOf(a2)), -dot(p, upOf(a2, el))) * 0.5 + 0.5;
+  let base = best * ${PICTURE.turns};
+  o.pick = vec3f(f32(base + (i32(turn) + ${PICTURE.turns * 2}) % ${PICTURE.turns}), f32(base + (i32(turn2) + ${PICTURE.turns * 2}) % ${PICTURE.turns}), 0.5 * smoothstep(0.3, 0.5, abs(off)));
+  o.r = M * rightOf(a) * S;
+  o.u = M * upOf(a, el) * S;
+  o.d = M * outOf(a, el) * S;
+  o.r2 = M * rightOf(a2) * S;
+  o.u2 = M * upOf(a2, el) * S;
+  o.d2 = M * outOf(a2, el) * S;
   o.accent = accent;
   o.damage = vec2f(hull.a, m2.w);
   return o;
 }
 @fragment fn fs(i: VOut) -> @location(0) vec4f {
-  let paint = textureSampleBias(paintTex, smooth_, i.uv, i32(i.layer + 0.5), -0.5);
-  let form = textureSampleBias(formTex, smooth_, i.uv, i32(i.layer + 0.5), -0.5);
+  let paint1 = textureSampleBias(paintTex, smooth_, i.uv.xy, i32(i.pick.x + 0.5), -0.5);
+  let form1 = textureSampleBias(formTex, smooth_, i.uv.xy, i32(i.pick.x + 0.5), -0.5);
+  let paint2 = textureSampleBias(paintTex, smooth_, i.uv.zw, i32(i.pick.y + 0.5), -0.5);
+  let form2 = textureSampleBias(formTex, smooth_, i.uv.zw, i32(i.pick.y + 0.5), -0.5);
+  let fade = i.pick.z;
+  let paint = mix(paint1, paint2, fade);
   if (paint.a < 0.08) { discard; }
-  let q = form / paint.a;
+  let q = mix(form1, form2, fade) / paint.a;
   let root = paint.rgb / paint.a;
   let both = root * root * 4.0;
-  let flat_ = q.xy * 2.0 - 1.0;
-  let n = normalize(i.r * flat_.x + i.u * flat_.y + i.d * sqrt(max(1.0 - dot(flat_, flat_), 0.02)));
+  // each picture holds directions as seen from its own side
+  let flat1 = form1.xy / max(paint1.a, 0.01) * 2.0 - 1.0;
+  let flat2 = form2.xy / max(paint2.a, 0.01) * 2.0 - 1.0;
+  let n = normalize((i.r * flat1.x + i.u * flat1.y + i.d * sqrt(max(1.0 - dot(flat1, flat1), 0.02))) * paint1.a * (1.0 - fade)
+    + (i.r2 * flat2.x + i.u2 * flat2.y + i.d2 * sqrt(max(1.0 - dot(flat2, flat2), 0.02))) * paint2.a * fade);
   let view = normalize(F.eye.xyz - i.world);
   var c = both * (1.0 - q.z);
   var emit = both * q.z;
   // hurt ships char in patches and their light goes out
   if (i.damage.x > 0.05) {
-    let burn = noise3(vec3f(i.uv * 14.0, i.damage.y));
+    let burn = noise3(vec3f(i.uv.xy * 14.0, i.damage.y));
     let scorch = smoothstep(1.0 - i.damage.x * 0.85, 1.12 - i.damage.x * 0.85, burn);
     c *= 1.0 - scorch * 0.85;
     emit = emit * (1.0 - scorch * 0.9) + vec3f(1.0, 0.32, 0.05) * scorch * smoothstep(0.75, 0.95, burn) * 0.8;
@@ -149,7 +167,7 @@ struct VOut {
 
 // gpu: the parts of the renderer this needs
 function createPictures(gpu) {
-  const { device, module, buffer, meshes, meshLayout, hullLayout, meshEntries, instanceLayout, hullVertex, drawPart, SCENE, SAMPLES } = gpu;
+  const { Q, device, module, buffer, meshes, meshLayout, hullLayout, meshEntries, instanceLayout, hullVertex, drawPart, SCENE, SAMPLES } = gpu;
   const RT = GPUTextureUsage.RENDER_ATTACHMENT, TB = GPUTextureUsage.TEXTURE_BINDING, FMT = 'rgba8unorm';
   const pictures = { on: false, made: 0, bytes: 0, waiting: () => queue.length };
   let queue = [], all = [], tools = null, serial = 0;
@@ -222,7 +240,7 @@ function createPictures(gpu) {
     for (let i = 0; i < p.length; i += 3) reach = Math.max(reach, Math.hypot(p[i] * sx, p[i + 1] * sy, p[i + 2] * sz));
     reach *= 1.06;
     // as sharp as the ship can get on the screen before the solid model takes over
-    const cell = clamp(Math.round(Math.min(QUALITY.low.lodPx, radius * 12) * 1.7 * (reach / radius) / 16) * 16, 48, 144), layers = PICTURE.turns * PICTURE.tilts.length;
+    const cell = clamp(Math.round(Math.min(Q.picturePx, radius * 12) * Q.pictureScale * (reach / radius) / 16) * 16, 48, 176), layers = PICTURE.turns * PICTURE.tilts.length;
     const make = () => device.createTexture({ size: [cell, cell, layers], format: FMT, mipLevelCount: PICTURE.levels, usage: RT | TB });
     const textures = [make(), make()], info = buffer(16, GPUBufferUsage.UNIFORM), bytes = cell * cell * layers * 8 * 1.33;
     device.queue.writeBuffer(info, 0, new Float32Array([reach, 0, 0, 0]));
