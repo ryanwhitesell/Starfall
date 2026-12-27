@@ -1,5 +1,5 @@
 // Sums up the performance measurements players' browsers sent in.
-//   node tools/profile.cjs [file] [--device android] [--build abc123] [--since 2026-12-26T18:00] [--slowest 10]
+//   node tools/profile.cjs [file] [--device android] [--build abc123] [--since 2026-12-26T18:00, in UTC like the times shown] [--slowest 10]
 // Without a file it reads logs/profile.jsonl beside server.yaml. A file downloaded from Server admin works too.
 const fs = require('node:fs'), path = require('node:path');
 const args = process.argv.slice(2), value = (name, or) => { const i = args.indexOf(name); return i < 0 ? or : args[i + 1]; };
@@ -10,7 +10,7 @@ const all = files.flatMap(f => fs.readFileSync(f, 'utf8').split('\n')).flatMap(l
 
 const system = d => (/Android/.test(d?.browser) ? 'Android' : /iPhone|iPad/.test(d?.browser) ? 'iOS' : /Windows/.test(d?.browser) ? 'Windows' : /Mac OS/.test(d?.browser) ? 'Mac' : 'Other');
 const label = e => `${system(e.device)}, ${e.device?.screen} at ${e.device?.pixelRatio}x, ${String(e.device?.gpu || '?').trim()}`;
-const wanted = all.filter(e => label(e).toLowerCase().includes(value('--device', '').toLowerCase()) && String(e.build).startsWith(value('--build', '')) && Date.parse(e.time) >= Date.parse(value('--since', '2000-01-01')));
+const wanted = all.filter(e => label(e).toLowerCase().includes(value('--device', '').toLowerCase()) && String(e.build).startsWith(value('--build', '')) && e.time >= value('--since', ''));
 const median = list => { const s = list.filter(Number.isFinite).sort((a, b) => a - b); return s.length ? s[s.length >> 1] : NaN; };
 const n = (v, d = 1) => (Number.isFinite(v) ? v.toFixed(d) : '–');
 const table = rows => { const w = rows[0].map((_, i) => Math.max(...rows.map(r => String(r[i]).length))); for (const r of rows) console.log('  ' + r.map((c, i) => (i ? String(c).padStart(w[i]) : String(c).padEnd(w[i]))).join('  ')); };
